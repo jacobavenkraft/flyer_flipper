@@ -35,8 +35,8 @@ public class ProcessorTabsUiTests
 
         // Order comes from ProcessorOrder, not registration order. This is the shipped default;
         // reordering the pipeline is a planned enhancement.
-        Assert.Equal(["Channels", "Invert", "Grayscale", "Flip", "Rotate", "Resize"], app.ProcessorTabs.Tabs.Select(t => t.Header));
-        Assert.Equal(6, tabControl.ItemCount);
+        Assert.Equal(["Channels", "Invert", "Grayscale", "Flip", "Rotate", "Warp", "Resize"], app.ProcessorTabs.Tabs.Select(t => t.Header));
+        Assert.Equal(7, tabControl.ItemCount);
         var folderBox = window.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "FolderPathInput");
         Assert.True(folderBox.TranslatePoint(default, window)!.Value.Y < tabControl.TranslatePoint(default, window)!.Value.Y);
     }
@@ -136,6 +136,50 @@ public class ProcessorTabsUiTests
         Assert.False(oneEighty.IsChecked);
         Assert.True(window.GetVisualDescendants().OfType<RadioButton>()
             .Single(r => Equals(r.Content, "90° clockwise")).IsChecked);
+    }
+
+    [AvaloniaFact]
+    public void WarpInputs_ApplyImmediately_AndFollowRestoredSettings()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        Assert.True(app.ProcessorTabs.SelectTab("Warp"));
+        Dispatcher.UIThread.RunJobs();
+
+        window.GetVisualDescendants().OfType<CheckBox>().Single(c => Equals(c.Content, "Warp image")).IsChecked = true;
+
+        // These commit on Enter or focus loss (decision 15b), so type them as a user would.
+        Type(window, "HorizontalOffsetInput", "-30");
+        Type(window, "VerticalOffsetInput", "25");
+        Type(window, "RadiusInput", "150");
+        Type(window, "IntensityInput", "90");
+
+        Assert.Equal(
+            new WarpOptions(enabled: true, horizontalOffsetPercent: -30, verticalOffsetPercent: 25, radiusPercent: 150, intensityDegrees: 90),
+            app.WarpSettings.Current);
+
+        // Settings restored from disk have to move the inputs.
+        app.WarpSettings.Update(new WarpOptions(enabled: true, horizontalOffsetPercent: 5, verticalOffsetPercent: -5, radiusPercent: 80, intensityDegrees: -45));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(5, Input(window, "HorizontalOffsetInput").Value);
+        Assert.Equal(-5, Input(window, "VerticalOffsetInput").Value);
+        Assert.Equal(80, Input(window, "RadiusInput").Value);
+        Assert.Equal(-45, Input(window, "IntensityInput").Value);
+
+        static NumericUpDown Input(Window window, string name)
+            => window.GetVisualDescendants().OfType<NumericUpDown>().Single(n => n.Name == name);
+
+        void Type(Window w, string name, string text)
+        {
+            var box = Input(w, name).GetVisualDescendants().OfType<TextBox>().Single();
+            box.Focus();
+            box.SelectAll();
+            Dispatcher.UIThread.RunJobs();
+            w.KeyTextInput(text);
+            Dispatcher.UIThread.RunJobs();
+            Press(w, PhysicalKey.Enter);
+        }
     }
 
     [AvaloniaFact]

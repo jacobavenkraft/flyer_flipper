@@ -17,9 +17,10 @@ This is a session-resume checkpoint. Read this first (then `PLAN.md`) to pick up
 **Slice 5 (processor tabs + grayscale + resize + image scaling): DONE — approved** (commit `086a335`). Design choices: PLAN.md decision 15.
 **Slice 6 (settings persistence): DONE — approved** (commit `69d1396`). Design choices: PLAN.md decision 16.
 **Slice 7 (polish + Linux verification): DONE — MVP ACCEPTED by the user 2026-09-20.**
-**Slices 8–11: DONE — committed and confirmed by the user 2026-09-20.** Custom window chrome
-(`ad63d1e`), flip + rotate (`8419bfe`), channel map (`5af91b5`), colour invert (`e002bbd`).
-All post-MVP work. Suite at **366/366** on both platforms, both AOT publishes clean.
+**Slices 8–12: DONE — committed and confirmed by the user 2026-09-20.** Custom window chrome
+(`ad63d1e`), flip + rotate (`8419bfe`), channel map (`5af91b5`), colour invert (`e002bbd`), folder
+browse button (`3a84a42`). All post-MVP work. Suite at **371/371** on both platforms, both AOT
+publishes clean.
 
 Old Slice 7 status line, kept for the record:
 **Slice 7 (polish + Linux verification): WAS IN PROGRESS** (started 2026-09-18; resumed 2026-09-20). Linux environment: **WSL2** (user's choice), Ubuntu 26.04.1. Automated verification is **green on both platforms** — 275/275 tests on Windows and Linux, clean AOT publish for `win-x64` and `linux-x64`. The user's first Linux smoke test found two real defects (theme, window placement); both are **fixed and verified**, and it is back with the user for re-verification and MVP acceptance.
@@ -504,7 +505,7 @@ Scope per `PLAN.md § Slice 7`: polish + Linux verification + MVP acceptance.
 ### Commit state (as of 2026-09-20)
 
 **Everything is committed and pushed. The working tree is clean and `main` matches `origin/main`.**
-`HEAD` is `e002bbd`. Slices 1–11 are all committed and confirmed good by the user (2026-09-20).
+`HEAD` is `3a84a42`. Slices 1–12 are all committed and confirmed good by the user (2026-09-20).
 
 | Commit | What |
 |---|---|
@@ -515,6 +516,7 @@ Scope per `PLAN.md § Slice 7`: polish + Linux verification + MVP acceptance.
 | `8419bfe` | Flip and rotate processors — Slice 9 |
 | `5af91b5` | Channel map processor — Slice 10 |
 | `e002bbd` | Colour invert processor — Slice 11 |
+| `3a84a42` | Folder browse button — Slice 12 |
 
 > Check state with **Windows** `git status`, not with git inside WSL. The repo lives on `/mnt/d` and is
 > checked out CRLF, but WSL's git has its own `core.autocrlf` setting, so from the distro it reports
@@ -837,9 +839,9 @@ formal MVP acceptance. Do not start new work until they report back.
 2. Read the memory index at `C:\Users\jacob\.claude\projects\D--001-source\memory\MEMORY.md`.
    The per-slice manual verification gate (`feedback_per_slice_manual_verification.md`) governs how
    Slice 7 ends: hand off, then STOP for the user's MVP acceptance.
-3. Slices 1–11 are committed and pushed (`HEAD` = `e002bbd`) and all confirmed good by the user. The
-   MVP was accepted on 2026-09-20 at the end of Slice 7; slices 8–11 are post-MVP. The tree is clean.
-4. Re-establish the baseline on Windows: `dotnet test -c Release` should report **366/366**.
+3. Slices 1–12 are committed and pushed (`HEAD` = `3a84a42`) and all confirmed good by the user. The
+   MVP was accepted on 2026-09-20 at the end of Slice 7; slices 8–12 are post-MVP. The tree is clean.
+4. Re-establish the baseline on Windows: `dotnet test -c Release` should report **371/371**.
 5. The Linux toolchain is fully set up. To confirm it survived a WSL restart:
 
    ```bash
@@ -1276,6 +1278,182 @@ passed vacuously at first.
 
 ### Still to do
 
-- [ ] **Manual verification (STOP — user):** browse on Windows (expect the native dialog) and on Linux;
-      confirm it opens at the current folder, that picking loads the images, and that cancelling leaves
-      the typed path untouched.
+- [x] **Verified and committed by the user (`3a84a42`, 2026-09-20).**
+
+
+---
+
+## Slice 13 — warp processor (implemented 2026-09-21, awaiting verification)
+
+Per PLAN.md decision 25. A "Warp" tab: twist a circular region around a point, like water down a drain.
+
+### Parameters, and the one that was not specified
+
+Three settings as asked — horizontal offset, vertical offset, intensity. **A swirl also needs a radius,
+and that was not among them.** Rather than invent a fourth control, the radius is derived: half the
+shorter side of the image, i.e. the largest circle that fits, with the twist falling linearly from full
+strength at the centre to nothing at that edge so there is no hard circular seam. Raised with the user
+rather than buried; a user-set radius is the obvious next addition if the derived one is wrong.
+
+**The vertical offset convention is the mathematical one, not the screen one** — positive is *upwards*,
+the opposite of pixel row order — so the processor negates it when converting to pixel coordinates.
+That is the single easiest thing here to get backwards, so
+`OffsetsFollowTheStatedConvention` pins all four directions by asserting where the *unmoved* pixel
+(the centre of the swirl) ends up.
+
+Intensity is **whole degrees**, ±1080. Originally a `double`; made an `int` because a swirl gains
+nothing from fractional degrees and an integer cannot be NaN — NaN would have turned every sample
+coordinate into NaN and blanked the image, which had needed a validation rule to prevent.
+
+### How it works
+
+Reverse-mapped: for each *destination* pixel, rotate its offset from the centre by the twist angle for
+that radius and read the source there. Pushing pixels forwards instead would leave gaps wherever the
+spiral stretches them apart. Because the angle depends only on distance, no `Atan2` is needed — one
+square root and one `SinCos` per pixel.
+
+Sampling is **bilinear**, which is exactly correct on these buffers: they are premultiplied, and linear
+interpolation of premultiplied colour is the form that does not bleed colour out of transparent pixels.
+Two tests guard that — a fully transparent image stays fully transparent, and no colour channel ever
+exceeds its own alpha.
+
+### A real bug the UI test caught
+
+The first version of the tab committed its values **only on focus loss** — not on Enter or the spinner
+arrows, contrary to decision 15b and inconsistent with the Resize tab. It very nearly passed unnoticed:
+the two offset fields appeared to work in the test because typing into the *next* field moved focus off
+the previous one. Only the last field, intensity, exposed it.
+
+The cause: `ResizeSettingsView` has code-behind that explicitly pushes the binding on `Enter` and on
+`Spinned`, because `NumericUpDown` updates its `Value` while typing and the bindings therefore use
+`UpdateSourceTrigger=LostFocus`. `WarpSettingsView` had the same bindings but not that code-behind.
+Copied across, with the comment explaining why it exists. **Any future tab with a `NumericUpDown` needs
+it too** — it is not optional polish.
+
+### Verified
+
+| | Windows | Linux |
+|---|---|---|
+| Tests | **406/406** | **406/406** |
+| AOT publish | clean, no warnings | clean, no warnings |
+
+35 new tests. Tabs are now **Channels · Invert · Grayscale · Flip · Rotate · Warp · Resize**.
+
+### Still to do
+
+- [ ] **Manual verification (STOP — user):** does it look like a drain? Do the offsets move the centre
+      the way the convention says (positive vertical = up)? Does a negative intensity twist the other
+      way? Do the values survive a restart?
+- [ ] Decide whether the derived radius is right, or whether it should become a fourth setting.
+- [ ] Worth a glance at performance on a large folder: the warp is a per-pixel `Sqrt` + `SinCos` over
+      the full-size image, which is heavier than anything else in the pipeline so far.
+
+
+---
+
+## Slice 13, revision — warp settings became percentages (2026-09-21)
+
+### What the user found
+
+Testing the first cut: *"It looks like the warp has a hard-coded limit on the radius — at 1080° the
+spiral is VERY tight, but the outer border looks the same as at 360°."*
+
+Correct, and by construction. The radius was derived as `min(width, height) / 2`, computed independently
+of intensity; the angle is `twist * (1 - distance / radius)`. Intensity scales how much rotation happens
+*inside* the circle, never the circle. This was the derived-radius gap flagged when the slice was built —
+the user's testing confirmed the derived value was not what they wanted.
+
+### What changed, and why it is more than "add a radius"
+
+Adding a radius raised the units question, and the answer changed the other settings too. **This is a
+batch processor**: a folder can hold images of different sizes, and a radius in *pixels* covers most of a
+small flyer and a corner of a large one. The same argument applies to the offsets, which were also pixels.
+
+So offsets and radius are now **percentages of the source image**. Each is a percentage of a
+**half-extent, so 100% reaches the edge**:
+
+| Setting | 100% means |
+|---|---|
+| `Right+` | centre at the right-hand edge |
+| `Up+` | centre at the top edge |
+| `Radius` | the largest circle that fits (the old derived behaviour) |
+
+Intensity stays whole degrees — it is an angle, not a distance, so it was never size-dependent.
+
+Percentages are **decimals**: 1% of a large image is a coarse step for placing a drain.
+
+The properties were renamed (`HorizontalOffsetPercent` and friends), which also means a settings file
+written by the pixel version cannot be silently reinterpreted — the old keys no longer match and the
+defaults are used instead. That is the wanted outcome: `-30` meant 30 pixels and now means 30 percent.
+
+### Tests that encode the finding
+
+- `RadiusControlsHowFarTheSwirlReaches` — a smaller radius touches strictly fewer pixels.
+- `IntensityDoesNotChangeHowFarTheSwirlReaches` — 360° and 1080° leave exactly the same region untouched,
+  but differ inside it. The reported behaviour, now the specified one.
+- `TheSameSettingsCoverTheSameProportionOfDifferentlySizedImages` — the point of the whole change: one
+  setting covers the same share of a 21px and a 41px image.
+- `OffsetsFollowTheStatedConvention` gained 100% cases, pinning that 100% lands exactly on the edge.
+
+One of those failed first time and the **test** was wrong, not the processor: it computed the boundary as
+`20 * 0.7` for a 41px image where the processor uses `min(w, h) / 2 = 20.5`. Pixels between the two radii
+are legitimately inside the swirl.
+
+### Verified
+
+| | Windows | Linux |
+|---|---|---|
+| Tests | **417/417** | **417/417** |
+| AOT publish | clean, no warnings | clean, no warnings |
+
+### Still to do
+
+- [ ] **Manual verification (STOP — user):** the radius now changes the reach; 100% offsets put the centre
+      on the edges; negative intensity reverses the twist; values survive a restart.
+- [ ] Sanity-check across a folder of **differently sized images** — that is what the percentage change is
+      for, and the only way to see it working.
+- [ ] Still open from the first cut: performance on a large folder (per-pixel `Sqrt` + `SinCos`).
+
+
+---
+
+## Slice 13, second revision — the caps came off (2026-09-21)
+
+The user asked whether intensity should allow unlimited rotation: *"I know that above a certain level it
+is effectively not relevant, but there is no need to limit it, is there?"* — and then gave the reason
+behind it: *"The goal is to have fun, playful effects."*
+
+They were right, and the ±1080° cap was my aesthetic judgement rather than a technical constraint. The
+maths is `twist × (1 − distance / radius)` for any twist, and `SinCos` is happy with large angles.
+
+**Applied consistently**, not just to the setting asked about: the ±500% caps on the offsets and the
+radius were the same mistake. What remains is only what is genuinely incoherent:
+
+| Rejected | Why |
+|---|---|
+| NaN / infinity in any percentage | Every sample coordinate becomes NaN and the image blanks |
+| A radius of zero or less | Not a big swirl or a small one — not a circle |
+| An intensity that does not fit an `int` | The type cannot hold it |
+
+Everything else is accepted, however extreme. This is now **PLAN.md decision 27**, written as a project
+principle rather than a note on the warp, since it governs every processor: *a setting is rejected only
+when it is incoherent, never because the result would look strange.*
+
+The UI spinners still have a span (`SuggestedPercentRange`), but it is named and documented as an
+affordance for the arrow buttons, not a validation rule.
+
+New tests: `AnyAmountOfTwistIsAccepted` (up to `int.MaxValue`), `AnyFiniteOffsetIsAccepted`,
+`ANonPositiveRadiusIsRejected`, and `AnExtremeTwistStillProducesAValidImage`, which checks that at
+10,000, 1,000,000 and `int.MaxValue` degrees the output is still a valid premultiplied image — no NaN
+coordinates, no channel exceeding its alpha. Dissolving into noise is fine; producing a corrupt buffer
+would not be.
+
+Also recorded in Future enhancements: a **random noise / glitch processor**, which the user raised as
+worth having deliberately rather than only as a side effect of an extreme warp.
+
+### Verified
+
+| | Windows | Linux |
+|---|---|---|
+| Tests | **423/423** | **423/423** |
+| AOT publish | clean, no warnings | clean, no warnings |

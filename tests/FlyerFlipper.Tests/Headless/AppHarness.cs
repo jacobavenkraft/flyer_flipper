@@ -44,8 +44,9 @@ internal sealed class AppHarness : IDisposable
         Grayscale = new GrayscaleProcessor(GrayscaleSettings);
         Flip = new FlipProcessor(FlipSettings);
         Rotate = new RotateProcessor(RotateSettings);
+        Warp = new WarpProcessor(WarpSettings);
         Resize = new ResizeProcessor(ResizeSettings);
-        Pipeline = new ImageProcessingPipeline([ChannelMap, Invert, Grayscale, Flip, Rotate, Resize]);
+        Pipeline = new ImageProcessingPipeline([ChannelMap, Invert, Grayscale, Flip, Rotate, Warp, Resize]);
         Store = new ImageStore<Bitmap>(Catalog, Viewport, Loader, Pipeline, new SkiaThumbnailService(), new AvaloniaBitmapFactory());
         ImageSource = new ImageSourceViewModel(Catalog, FolderPicker);
         Grid = new ThumbnailGridViewModel(Store, Layout, Viewport);
@@ -56,6 +57,7 @@ internal sealed class AppHarness : IDisposable
             new ChannelMapControlProvider(ChannelMapSettings),
             new InvertControlProvider(InvertSettings),
             new RotateControlProvider(RotateSettings),
+            new WarpControlProvider(WarpSettings),
             new GrayscaleControlProvider(GrayscaleSettings),
             new FlipControlProvider(FlipSettings),
         ]);
@@ -74,6 +76,8 @@ internal sealed class AppHarness : IDisposable
 
     public ProcessorSettings<RotateOptions> RotateSettings { get; } = new(new RotateOptions());
 
+    public ProcessorSettings<WarpOptions> WarpSettings { get; } = new(new WarpOptions());
+
     public GrayscaleProcessor Grayscale { get; }
 
     public ResizeProcessor Resize { get; }
@@ -85,6 +89,8 @@ internal sealed class AppHarness : IDisposable
     public FlipProcessor Flip { get; }
 
     public RotateProcessor Rotate { get; }
+
+    public WarpProcessor Warp { get; }
 
     public ImageProcessingPipeline Pipeline { get; }
 

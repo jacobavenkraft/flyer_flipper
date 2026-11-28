@@ -17,6 +17,8 @@ namespace FlyerFlipper.Core.Processors;
 /// channels first changes which colours dominate the resulting luma, whereas after grayscale every
 /// channel is already equal and moving them around would do nothing at all. <see cref="Invert"/> sits
 /// between the two, so it inverts the channels the user chose and its result is what grayscale weighs.
+/// <see cref="Warp"/> comes after the other geometry but before <see cref="Resize"/>, so its offsets
+/// are measured in the image's own full-size pixels rather than in whatever the resize produced.
 /// </para>
 /// </remarks>
 public static class ProcessorOrder
@@ -30,6 +32,8 @@ public static class ProcessorOrder
     public const int Flip = 120;
 
     public const int Rotate = 150;
+
+    public const int Warp = 170;
 
     public const int Resize = 200;
 }

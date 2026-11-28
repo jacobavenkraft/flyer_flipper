@@ -1,0 +1,67 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:FlyerFlipper.UI.ViewModels.Processors"
+             x:Class="FlyerFlipper.UI.Views.Processors.WarpSettingsView"
+             x:DataType="vm:WarpSettingsViewModel">
+
+  <UserControl.Styles>
+    <Style Selector="TextBlock.label">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="MinWidth" Value="64"/>
+    </Style>
+    <Style Selector="TextBlock.unit">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Opacity" Value="0.7"/>
+      <Setter Property="FontSize" Value="12"/>
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Spacing="6" Margin="0,8,0,0">
+    <CheckBox Content="Warp image" IsChecked="{Binding Enabled}"/>
+
+    <StackPanel Margin="20,4,0,0" Spacing="6" IsEnabled="{Binding Enabled}">
+      <TextBlock Text="All measured as a percentage of the image, so the same settings suit any size. 100% reaches the edge."
+                 Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
+
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <TextBlock Classes="label" Text="Right +"/>
+        <NumericUpDown x:Name="HorizontalOffsetInput"
+                       Value="{Binding HorizontalOffsetPercent, UpdateSourceTrigger=LostFocus}"
+                       Minimum="{Binding OffsetMinimum}" Maximum="{Binding OffsetMaximum}"
+                       Increment="5" FormatString="0.#" Width="130"/>
+        <TextBlock Classes="unit" Text="% from centre"/>
+      </StackPanel>
+
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <TextBlock Classes="label" Text="Up +"/>
+        <NumericUpDown x:Name="VerticalOffsetInput"
+                       Value="{Binding VerticalOffsetPercent, UpdateSourceTrigger=LostFocus}"
+                       Minimum="{Binding OffsetMinimum}" Maximum="{Binding OffsetMaximum}"
+                       Increment="5" FormatString="0.#" Width="130"/>
+        <TextBlock Classes="unit" Text="% from centre"/>
+      </StackPanel>
+
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <TextBlock Classes="label" Text="Radius"/>
+        <NumericUpDown x:Name="RadiusInput"
+                       Value="{Binding RadiusPercent, UpdateSourceTrigger=LostFocus}"
+                       Minimum="{Binding RadiusMinimum}" Maximum="{Binding RadiusMaximum}"
+                       Increment="10" FormatString="0.#" Width="130"/>
+        <TextBlock Classes="unit" Text="% (100 = largest circle that fits)"/>
+      </StackPanel>
+
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <TextBlock Classes="label" Text="Intensity"/>
+        <NumericUpDown x:Name="IntensityInput"
+                       Value="{Binding IntensityDegrees, UpdateSourceTrigger=LostFocus}"
+                       Minimum="{Binding IntensityMinimum}" Maximum="{Binding IntensityMaximum}"
+                       Increment="15" FormatString="0" Width="130"/>
+        <TextBlock Classes="unit" Text="degrees"/>
+      </StackPanel>
+    </StackPanel>
+
+    <TextBlock Text="Twists the image inside that circle, strongest at the centre and fading to nothing at the circle's edge. Negative intensity twists the other way."
+               Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
+  </StackPanel>
+
+</UserControl>

@@ -54,6 +54,10 @@ internal static class Program
         builder.Services.AddSingleton<IImageProcessor, RotateProcessor>();
         builder.Services.AddSingleton<IProcessorControlProvider, RotateControlProvider>();
 
+        builder.Services.AddSingleton(new ProcessorSettings<WarpOptions>(new WarpOptions()));
+        builder.Services.AddSingleton<IImageProcessor, WarpProcessor>();
+        builder.Services.AddSingleton<IProcessorControlProvider, WarpControlProvider>();
+
         builder.Services.AddSingleton(new ProcessorSettings<ResizeOptions>(new ResizeOptions()));
         builder.Services.AddSingleton<IImageProcessor, ResizeProcessor>();
         builder.Services.AddSingleton<IProcessorControlProvider, ResizeControlProvider>();

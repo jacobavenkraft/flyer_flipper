@@ -36,6 +36,9 @@ The pre-existing repo `D:\001_source\AvaloniaControls` establishes the user's ba
 | 22 | **Channel map processor (decided 2026-09-20; Slice 10).** A third post-MVP processor: each output colour channel reads its value from any source channel. Modelled as **destination ← source, one source per destination** rather than the user's source → destination(s) phrasing — the two have identical expressive power (sending blue everywhere is just naming blue for each output), but one-source-per-destination makes a destination with two sources unrepresentable. **No combination is rejected**: collapsing every channel onto one is legitimate and the result is meant to look like that. Alpha is not remappable. Implemented by **moving bytes, not via an `SKColorFilter` matrix** — Skia applies colour matrices to *unpremultiplied* colours, so a matrix would divide by alpha and multiply back, rounding every partially transparent pixel and destroying colour where alpha is 0; moving whole channels within a premultiplied pixel needs no arithmetic and stays exact. **Default order 50, before grayscale**, so the two compose: rearranging channels changes the resulting luma, whereas after grayscale every channel is equal and a remap would do nothing. As with decision 21, that is a default only. |
 | 23 | **Invert processor (decided 2026-09-20; Slice 11).** A fourth post-MVP processor: replace every colour with its opposite. Single on/off setting, no per-channel options. **Default order 75 — after the channel map, before grayscale**, as the user specified: it inverts the channels the user chose, and grayscale then weighs the inverted result. Like the channel map it works **on the bytes**, and the arithmetic is <c>alpha − value</c>, **not** <c>255 − value</c>: the buffers are premultiplied, so a stored channel is <c>colour × alpha</c> and inverting the colour gives <c>(1 − colour) × alpha</c> = <c>alpha − stored</c>. The naive form is correct only for fully opaque pixels and otherwise yields a colour larger than its own alpha — an invalid premultiplied pixel that renders as a bright halo. Alpha itself is untouched. |
 | 24 | **Folder browse button (decided 2026-09-20; Slice 12).** A "…" button beside the folder box opens the platform's own folder picker, via Avalonia's `StorageProvider.OpenFolderPickerAsync`. **No custom browser and no platform branching were needed** — probes confirmed `CanPickFolder` is true everywhere that matters: Windows resolves `Win32StorageProvider` (the native dialog), a real Linux desktop uses the XDG portal, and even WSLg — which has no portal — gets Avalonia's `FallbackStorageProvider`. The view model depends on an `IFolderPicker` interface so it stays testable without a window; the implementation finds the window at call time, as `AvaloniaApplicationShutdown` does. Picking a folder sets the path **and loads it**; cancelling changes nothing, in particular it does not clear a path already typed. |
+| 25 | **Warp processor (decided 2026-09-21; Slice 13).** A swirl: a circular region is twisted around a point, as if drawn down a drain. Four settings — horizontal offset, vertical offset, **radius**, intensity. Implemented as a **reverse map** (for each destination pixel, rotate its offset and read the source), since pushing pixels forwards leaves gaps where the spiral stretches them apart, with **bilinear** sampling — correct on premultiplied buffers, which is what makes it safe here. The twist is strongest at the centre and falls linearly to nothing at the radius, so there is no hard seam. Intensity is **whole degrees**, ±1080, negative twisting the other way; whole degrees because a swirl gains nothing from finer steps and an integer cannot be NaN. Default order **170**, after the other geometry and before resize. |
+| 26 | **Warp settings are percentages, not pixels (decided 2026-09-21, revising decision 25).** Offsets and radius are **percentages of the source image**, not pixel counts, because this is a batch processor over folders that hold different-sized images and the same settings should mean the same thing to all of them — a pixel radius that covers a small flyer barely dents a large one. Each percentage is of a **half-extent, so 100% reaches the edge**: `Right+ = 100` puts the centre at the right-hand edge, `Up+ = 100` at the top edge, `Radius = 100` is the largest circle that fits. Offsets keep the **mathematical** convention the user gave — positive vertical is *upwards*, the opposite of pixel row order, so the processor negates it. Percentages are decimals, since 1% of a large image is a coarse step for placing a drain. Originally shipped as pixels with a derived radius (decision 25); the user's testing found the reach could not be changed, which is what prompted both the radius control and the switch to percentages. |
+| 27 | **Processor settings are not capped for taste (decided 2026-09-21).** The point of these processors is **fun, playful effects**, not tasteful ones. A setting is rejected only when it is *incoherent* — not a number at all (NaN, infinity), outside the range its type can hold, or geometrically meaningless (a radius of zero or less). Nothing is limited because the result would look strange, be unrecognisable, or dissolve into noise: those are legitimate results someone may be after. Stated by the user twice — "we are not trying to baby the user" over the channel map, and again over the warp intensity cap, which was removed along with the offset and radius caps for the same reason. Where a UI spinner needs a span, that span is an affordance for the arrow buttons, **not** a validation rule, and is named so in the code. |
 
 ---
 
@@ -233,7 +236,7 @@ Per decision 23.
 - **Manual verification (STOP — wait for user):** confirm inverted images look right, that inverting
   twice returns the original, and that the setting survives a restart.
 
-### Slice 12 — Folder browse button (implemented; awaiting manual verification)
+### Slice 12 — Folder browse button (verified; committed `3a84a42`)
 
 Per decision 24.
 
@@ -243,6 +246,18 @@ Per decision 24.
 - **Manual verification (STOP — wait for user):** browse to a folder on Windows and on Linux; confirm
   the dialog opens at the current folder, that picking loads the images, and that cancelling leaves the
   typed path alone.
+
+### Slice 13 — Warp processor, percentage-based (implemented; awaiting manual verification)
+
+Per decision 25.
+
+- `Core/Processors/WarpOptions`, and a new `ProcessorOrder.Warp` (170).
+- `Imaging/Processors/WarpProcessor` — reverse-mapped swirl, bilinear, stride-aware.
+- `UI`: a "Warp" tab with two offset fields and an intensity field.
+- **Automated verification:** full suite green on both platforms; both AOT publishes clean.
+- **Manual verification (STOP — wait for user):** confirm the swirl looks like a drain; that the radius
+  now changes how far the effect reaches; that 100% offsets land the centre on the edges; that intensity
+  sign flips the direction; and that the values survive a restart.
 
 ---
 
@@ -289,6 +304,11 @@ Items discussed during planning but explicitly deferred out of MVP. Captured her
   for the window surface before the placement restore moves it. Both are compositor behaviour, not app
   bugs, and neither occurs on Windows. WSLg verifies the app's logic on Linux but not its window-manager
   behaviour; a Hyper-V Linux VM (decision 17's named fallback) would settle both.
+- **Random noise / glitch processor.** Raised by the user 2026-09-21 while discussing the warp dissolving
+  into noise at extreme twists: deliberate noise is worth having as an effect in its own right. Open
+  questions if it is built: what kind (per-pixel grain, channel-shifted glitch bands, block displacement),
+  whether it is seeded so a folder processes reproducibly, and whether the amount is a percentage like the
+  warp's settings.
 - **Re-check the Linux startup shadow flash on a real desktop.** Under WSLg the compositor draws a drop
   shadow for the window surface at its first position before the placement restore moves it, so a shadow
   briefly flashes even though the window itself is hidden. It follows surface geometry, so neither
