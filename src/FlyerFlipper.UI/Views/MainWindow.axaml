@@ -22,6 +22,7 @@
   <Window.KeyBindings>
     <KeyBinding Gesture="Ctrl+Shift+O" Command="{Binding ToggleOrientationCommand}"/>
     <KeyBinding Gesture="Ctrl+Shift+V" Command="{Binding ToggleViewportModeCommand}"/>
+    <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveImage.SaveImageAsCommand}"/>
   </Window.KeyBindings>
 
   <!--
@@ -34,6 +35,11 @@
 
     <Menu DockPanel.Dock="Top">
       <MenuItem Header="_File">
+        <!-- Single view only (decision 28f); the command's CanExecute disables it in the grid. -->
+        <MenuItem Header="_Save Image As…"
+                  Command="{Binding SaveImage.SaveImageAsCommand}"
+                  InputGesture="Ctrl+S"/>
+        <Separator/>
         <MenuItem Header="E_xit" Command="{Binding ExitCommand}"/>
       </MenuItem>
       <MenuItem Header="_View">
@@ -92,6 +98,40 @@
         <Panel IsVisible="{Binding IsSingleMode}">
           <views:SingleImageView DataContext="{Binding SingleImage}"/>
         </Panel>
+
+        <!-- Save status (decision 28f): "Saving…", "Saved name", or an error that stays until dismissed. -->
+        <Border x:Name="SaveStatus"
+                DataContext="{Binding SaveImage}"
+                IsVisible="{Binding HasStatus}"
+                Background="#C0000000"
+                CornerRadius="12"
+                Padding="12,6"
+                Margin="16"
+                MaxWidth="560"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top">
+          <Border.Styles>
+            <!-- A light red that stays readable on the dark backing in both themes. -->
+            <Style Selector="TextBlock.error">
+              <Setter Property="Foreground" Value="#FF9E9E"/>
+            </Style>
+          </Border.Styles>
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsSaving}"
+                         Width="48" MinWidth="0" VerticalAlignment="Center"/>
+            <TextBlock x:Name="SaveStatusText"
+                       Text="{Binding StatusMessage}"
+                       Foreground="White"
+                       Classes.error="{Binding IsError}"
+                       TextWrapping="Wrap"
+                       VerticalAlignment="Center"/>
+            <Button Content="✕" Padding="6,0" VerticalAlignment="Center"
+                    Background="Transparent" Foreground="White"
+                    IsVisible="{Binding !IsSaving}"
+                    Command="{Binding DismissStatusCommand}"
+                    ToolTip.Tip="Dismiss"/>
+          </StackPanel>
+        </Border>
       </Panel>
     </DockPanel>
   </DockPanel>

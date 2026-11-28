@@ -1,0 +1,194 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using FlyerFlipper.Core.Export;
+using FlyerFlipper.Core.Imaging;
+using FlyerFlipper.Core.Source;
+using FlyerFlipper.Core.Viewport;
+using FlyerFlipper.UI.Dialogs;
+
+namespace FlyerFlipper.UI.ViewModels;
+
+/// <summary>
+/// File → Save Image As… (decision 28f): writes the image shown in single view, fully processed, to a
+/// file the user picks. Also owns the short-lived status message shown over the viewport.
+/// </summary>
+public sealed partial class SaveImageViewModel : ObservableObject, IDisposable
+{
+    /// <summary>How long a "Saved" message stays up. Errors stay until the next save.</summary>
+    public static readonly TimeSpan SuccessMessageDuration = TimeSpan.FromSeconds(4);
+
+    private readonly IViewportModeService _viewport;
+    private readonly IProcessedImageWriter _writer;
+    private readonly ISaveFilePicker _picker;
+    private readonly IChoiceDialog _choices;
+    private readonly TimeProvider _timeProvider;
+
+    /// <summary>Where the last save went this session; the next dialog starts there.</summary>
+    private string? _lastSaveFolder;
+
+    /// <summary>Bumped for every new message, so a stale auto-hide does not clear a newer one.</summary>
+    private int _messageVersion;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStatus))]
+    private string? _statusMessage;
+
+    [ObservableProperty]
+    private bool _isError;
+
+    [ObservableProperty]
+    private bool _isSaving;
+
+    public SaveImageViewModel(
+        IViewportModeService viewport,
+        IProcessedImageWriter writer,
+        ISaveFilePicker picker,
+        IChoiceDialog choices,
+        TimeProvider timeProvider)
+    {
+        _viewport = viewport;
+        _writer = writer;
+        _picker = picker;
+        _choices = choices;
+        _timeProvider = timeProvider;
+        _viewport.ModeChanged += OnViewportModeChanged;
+        _viewport.CurrentImageChanged += OnViewportChanged;
+    }
+
+    public bool HasStatus => StatusMessage is not null;
+
+    /// <summary>The folder the next dialog opens in, for tests.</summary>
+    internal string? NextStartFolder(ImageReference source) => _lastSaveFolder ?? Path.GetDirectoryName(source.FullPath);
+
+    // AsyncRelayCommand disallows concurrent runs, so CanExecute is also false while a save is under way.
+    [RelayCommand(CanExecute = nameof(CanSaveImageAs))]
+    private async Task SaveImageAsAsync()
+    {
+        // Captured now: the user may move to another image while the dialog or the save is in progress.
+        if (_viewport.CurrentImage is not { } source)
+        {
+            return;
+        }
+
+        // Same format as the source by default (decision 28c), keeping its own name (".jpeg" stays ".jpeg").
+        // A source we could not write falls back to PNG, which loses nothing.
+        var (defaultFormat, suggestedName) = ImageFileFormats.TryFromPath(source.FullPath, out var sourceFormat)
+            ? (sourceFormat, source.FileName)
+            : (ImageFileFormat.Png, Path.GetFileNameWithoutExtension(source.FullPath) + ImageFileFormats.Extension(ImageFileFormat.Png));
+
+        if (await PickTargetAsync(new SaveFileRequest(suggestedName, NextStartFolder(source), defaultFormat)) is not { } target)
+        {
+            return;
+        }
+
+        var (destination, format) = (target.Path, target.Format);
+
+        IsSaving = true;
+        ShowMessage($"Saving {Path.GetFileName(destination)}…", isError: false, autoHide: false);
+        try
+        {
+            await _writer.WriteAsync(source, destination, new ImageEncodeOptions(format));
+            _lastSaveFolder = Path.GetDirectoryName(destination);
+            ShowMessage($"Saved {Path.GetFileName(destination)}", isError: false, autoHide: true);
+        }
+        catch (Exception ex) when (ex is ImageLoadException or ImageEncodeException or IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            ShowError($"Could not save {Path.GetFileName(destination)}: {ex.Message}");
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    /// <summary>
+    /// Asks where to save until the answer is a file that is free or that the user agrees to replace.
+    /// Returns null when the user cancels the dialog, or after reporting an unusable answer.
+    /// </summary>
+    /// <remarks>
+    /// The dialog's own overwrite prompt is off: it asks about the name the dialog returns, which is not
+    /// always the name we save under (decision 28f). So the app always asks itself, about the final name.
+    /// Answering "No" goes back to the dialog, as the native prompt does, opened on that final name, its
+    /// folder and its type, so cancelling the dialog is still the only way to abandon the save.
+    /// </remarks>
+    private async Task<SaveTarget?> PickTargetAsync(SaveFileRequest request)
+    {
+        while (true)
+        {
+            var answer = await _picker.PickSaveFileAsync(request);
+            if (answer is null || string.IsNullOrWhiteSpace(answer.Path))
+            {
+                return null;
+            }
+
+            if (SaveFileNameRules.Resolve(answer.Path, answer.SelectedFormat, request.SuggestedFileName, out var error) is not { } target)
+            {
+                ShowError(error!);
+                return null;
+            }
+
+            if (!File.Exists(target.Path) || await ConfirmReplaceAsync(target.Path))
+            {
+                return target;
+            }
+
+            request = new SaveFileRequest(Path.GetFileName(target.Path), Path.GetDirectoryName(target.Path), target.Format);
+        }
+    }
+
+    private async Task<bool> ConfirmReplaceAsync(string path)
+    {
+        const int replace = 0;
+        const int no = 1;
+        var choice = await _choices.ShowAsync(new ChoiceRequest(
+            "Replace file?",
+            $"{Path.GetFileName(path)} already exists in {Path.GetDirectoryName(path)}. Replace it?",
+            ["Replace", "No"],
+            CancelIndex: no));
+        return choice == replace;
+    }
+
+    private bool CanSaveImageAs() => _viewport.Mode == ViewportMode.Single && _viewport.CurrentImage is not null;
+
+    [RelayCommand]
+    private void DismissStatus()
+    {
+        _messageVersion++;
+        StatusMessage = null;
+        IsError = false;
+    }
+
+    private void ShowError(string message) => ShowMessage(message, isError: true, autoHide: false);
+
+    private void ShowMessage(string message, bool isError, bool autoHide)
+    {
+        var version = ++_messageVersion;
+        StatusMessage = message;
+        IsError = isError;
+        if (autoHide)
+        {
+            _ = HideAfterDelayAsync(version);
+        }
+    }
+
+    private async Task HideAfterDelayAsync(int version)
+    {
+        // Resumes on the captured (UI) context, where the properties must be set.
+        await Task.Delay(SuccessMessageDuration, _timeProvider);
+        if (version == _messageVersion)
+        {
+            StatusMessage = null;
+            IsError = false;
+        }
+    }
+
+    private void OnViewportModeChanged(object? sender, ViewportMode e) => SaveImageAsCommand.NotifyCanExecuteChanged();
+
+    private void OnViewportChanged(object? sender, EventArgs e) => SaveImageAsCommand.NotifyCanExecuteChanged();
+
+    public void Dispose()
+    {
+        _viewport.ModeChanged -= OnViewportModeChanged;
+        _viewport.CurrentImageChanged -= OnViewportChanged;
+    }
+}

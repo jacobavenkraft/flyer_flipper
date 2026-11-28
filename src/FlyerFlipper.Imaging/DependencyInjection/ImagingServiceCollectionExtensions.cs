@@ -1,3 +1,4 @@
+using FlyerFlipper.Core.Export;
 using FlyerFlipper.Core.Imaging;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -9,6 +10,7 @@ public static class ImagingServiceCollectionExtensions
     {
         services.AddSingleton<IImageLoader, SkiaImageLoader>();
         services.AddSingleton<IThumbnailService, SkiaThumbnailService>();
+        services.AddSingleton<IImageEncoder, SkiaImageEncoder>();
         return services;
     }
 }

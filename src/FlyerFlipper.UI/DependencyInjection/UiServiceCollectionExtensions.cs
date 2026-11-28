@@ -21,10 +21,13 @@ public static class UiServiceCollectionExtensions
         services.AddSingleton<IImageStore<Bitmap>, ImageStore<Bitmap>>();
 
         services.AddSingleton<IFolderPicker, StorageProviderFolderPicker>();
+        services.AddSingleton<ISaveFilePicker, StorageProviderSaveFilePicker>();
+        services.AddSingleton<IChoiceDialog, WindowChoiceDialog>();
         services.AddSingleton<ImageSourceViewModel>();
         services.AddSingleton<ThumbnailGridViewModel>();
         services.AddSingleton<SingleImageViewModel>();
         services.AddSingleton<ProcessorTabHostViewModel>();
+        services.AddSingleton<SaveImageViewModel>();
 
         // Settings persistence (decision 16).
         services.TryAddSingleton(TimeProvider.System);

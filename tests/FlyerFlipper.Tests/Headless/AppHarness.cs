@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Avalonia.Threading;
 using FlyerFlipper.Core.Application;
+using FlyerFlipper.Core.Export;
 using FlyerFlipper.Core.Imaging;
 using FlyerFlipper.Core.Layout;
 using FlyerFlipper.Core.Source;
@@ -15,6 +16,7 @@ using FlyerFlipper.UI.Imaging;
 using FlyerFlipper.UI.Processors;
 using FlyerFlipper.UI.ViewModels;
 using FlyerFlipper.UI.Views;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using FlyerFlipper.Tests.TestSupport;
 
@@ -61,7 +63,9 @@ internal sealed class AppHarness : IDisposable
             new GrayscaleControlProvider(GrayscaleSettings),
             new FlipControlProvider(FlipSettings),
         ]);
-        MainViewModel = new MainWindowViewModel(Layout, Viewport, Mock.Of<IApplicationShutdown>(), ImageSource, Grid, Single, ProcessorTabs);
+        Writer = new ProcessedImageWriter(Loader, Pipeline, new SkiaImageEncoder());
+        SaveImage = new SaveImageViewModel(Viewport, Writer, SaveFilePicker, Choices, Time);
+        MainViewModel = new MainWindowViewModel(Layout, Viewport, Mock.Of<IApplicationShutdown>(), ImageSource, Grid, Single, ProcessorTabs, SaveImage);
     }
 
     public ProcessorSettings<GrayscaleOptions> GrayscaleSettings { get; } = new(new GrayscaleOptions());
@@ -108,6 +112,17 @@ internal sealed class AppHarness : IDisposable
 
     /// <summary>Returns whatever <see cref="NextPickedFolder"/> holds; null means the user cancelled.</summary>
     public StubFolderPicker FolderPicker { get; } = new();
+
+    /// <summary>Returns whatever <see cref="StubSaveFilePicker.NextPath"/> holds; null means the user cancelled.</summary>
+    public StubSaveFilePicker SaveFilePicker { get; } = new();
+
+    public StubChoiceDialog Choices { get; } = new();
+
+    public FakeTimeProvider Time { get; } = new();
+
+    public ProcessedImageWriter Writer { get; }
+
+    public SaveImageViewModel SaveImage { get; }
 
     public ImageSourceViewModel ImageSource { get; }
 
@@ -161,6 +176,7 @@ internal sealed class AppHarness : IDisposable
     {
         Window?.Close();
         MainViewModel.Dispose();
+        SaveImage.Dispose();
         Single.Dispose();
         Grid.Dispose();
         Store.Dispose();

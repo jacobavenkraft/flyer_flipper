@@ -1,6 +1,6 @@
 # Flyer Flipper — Progress log
 
-Last updated: 2026-09-20
+Last updated: 2026-11-27
 
 This is a session-resume checkpoint. Read this first (then `PLAN.md`) to pick up where we left off.
 
@@ -21,6 +21,10 @@ This is a session-resume checkpoint. Read this first (then `PLAN.md`) to pick up
 (`ad63d1e`), flip + rotate (`8419bfe`), channel map (`5af91b5`), colour invert (`e002bbd`), folder
 browse button (`3a84a42`). All post-MVP work. Suite at **371/371** on both platforms, both AOT
 publishes clean.
+**Slice 13 (warp processor, percentage-based, uncapped): DONE — committed (`3b248fe`) and approved
+by the user 2026-11-27.** Suite at **423/423** on both platforms, both AOT publishes clean.
+**Slice 14a (save current image): IMPLEMENTED 2026-11-28 — manual checklist all verified by the user 2026-11-28; awaiting explicit approval.** Not
+committed. Suite at **510/510** on both platforms, both AOT publishes clean. Slice 14b (export all) not started.
 
 Old Slice 7 status line, kept for the record:
 **Slice 7 (polish + Linux verification): WAS IN PROGRESS** (started 2026-09-18; resumed 2026-09-20). Linux environment: **WSL2** (user's choice), Ubuntu 26.04.1. Automated verification is **green on both platforms** — 275/275 tests on Windows and Linux, clean AOT publish for `win-x64` and `linux-x64`. The user's first Linux smoke test found two real defects (theme, window placement); both are **fixed and verified**, and it is back with the user for re-verification and MVP acceptance.
@@ -1457,3 +1461,165 @@ worth having deliberately rather than only as a side effect of an extreme warp.
 |---|---|---|
 | Tests | **423/423** | **423/423** |
 | AOT publish | clean, no warnings | clean, no warnings |
+
+
+---
+
+## Slice 13 — verified and committed (2026-11-27)
+
+The user committed the warp processor as `3b248fe` and approved Slice 13 on 2026-11-27. The "still to
+do" lists in the three Slice 13 sections above are satisfied; they are kept as a record of what was
+checked, not as open work.
+
+Processor tabs now ship as **Channels · Invert · Grayscale · Flip · Rotate · Warp · Resize**
+(`ProcessorOrder` 50 / 75 / 100 / 120 / 150 / 170 / 200).
+
+**Next (superseded 2026-11-28 — see Slice 14a below):** candidates offered to the user were: save/export
+processed images; random noise / glitch processor; richer source
+selection (recursive + wildcards). All are in PLAN.md "Future enhancements". The pipeline item there was
+widened on 2026-11-27 to a fully customizable pipeline (multiple instances per processor, reorder, toggle,
+per-instance settings); the user wants it tracked, not built yet.
+
+
+---
+
+## Slice 14a — save current image (implemented 2026-11-28, awaiting verification)
+
+Per PLAN.md decision 28. The user chose: two slices (save current, then export all); export to a chosen
+folder with original names; **same format as the source, overridable**; ask once about existing files
+(14b). Asked why BMP could not be saved: SkiaSharp has no BMP *encoder* (it only decodes BMP), so we
+wrote our own — the user accepted that, and "same as source" now covers all four readable formats.
+
+### Shape
+
+| Layer | What |
+|---|---|
+| `Core/Export` | `ImageFileFormat` + `ImageFileFormats` (extensions, `.jpeg` accepted), `ImageEncodeOptions` (format, quality 0–100, default 90), `IImageEncoder` + `ImageEncodeException`, `IProcessedImageWriter` / `ProcessedImageWriter` |
+| `Imaging` | `SkiaImageEncoder` (PNG/JPEG/WebP via Skia) and `BmpEncoder` (ours: 24-bit when opaque, 32-bit `BITMAPV4HEADER` with alpha mask otherwise; un-premultiplies; bottom-up rows) |
+| `UI/Dialogs` | `ISaveFilePicker` + `StorageProviderSaveFilePicker`; shared `StorageLocations` helper (folder picker refactored onto it) |
+| `UI/ViewModels` | `SaveImageViewModel`: `SaveImageAsCommand`, status message (auto-hides after 4 s on success via `TimeProvider`; errors stay until dismissed) |
+| `UI/Views/MainWindow.axaml` | File → *Save Image As…* (Ctrl+S) and a status toast at the top of the viewport |
+| `App/Program.cs` | `IProcessedImageWriter` registered; the encoder is registered in `AddFlyerFlipperImaging` |
+
+The writer reloads the source at full resolution and runs the current pipeline (decision 28b), encodes
+to a hidden `.<name>.<guid>.tmp` beside the target, then `File.Move(overwrite: true)`. Saving over the
+source file itself works because the decode finishes first.
+
+### Worth knowing
+
+- **Headless menu items in a closed menu do not re-read `CanExecute`.** They are not in the visual tree
+  until the menu opens. The existing *Toggle Viewport Mode* item shows the same thing. The menu test opens
+  the File menu before asserting. Not a bug in the real app.
+- **NU1903 on `Microsoft.DotNet.ILCompiler` 10.0.12** now appears on Release build and publish — a NuGet
+  security advisory (GHSA-p3jp-9v83-76w9) against the pinned AOT compiler package, not caused by this
+  slice. Raised with the user; no version change made.
+- **Visual Studio breaks on `OperationCanceledException` as "user-unhandled" — expected, not a bug.**
+  (Not specific to this slice; raised by the user 2026-11-28.) Changing a processor setting while images
+  are still processing cancels the earlier run. The exception is thrown inside the `Task.Run` lambdas in
+  `ImageStore` (by `ThrowIfCancellationRequested` in the pipeline and processors) and caught where they
+  are awaited, with `catch (OperationCanceledException) when (token.IsCancellationRequested)`. With
+  *Just My Code* on, the debugger sees it leave our lambda into .NET's task code and breaks before the
+  `await` catches it; pressing Continue reaches the catch. **Fix is a debugger setting, not code:** untick
+  "Break when this exception type is user-unhandled" (or Exception Settings → CLR Exceptions →
+  `System.OperationCanceledException`, plus `TaskCanceledException`). Do not "fix" it by catching inside
+  the lambdas and returning a sentinel — that only serves the debugger and weakens the standard
+  cancellation pattern.
+
+### First WSLg run (user, 2026-11-28) — the file type and the name disagreed
+
+The app runs under WSLg, and the save dialog opens there (so the fallback provider's `CanSave` is true).
+The user found that **changing the file type in the managed dialog does not change the extension** in the
+name box, so the suggested `.jpg` stayed while PNG was selected. The app then saved by extension, so the
+file was a JPEG called `.jpg`: not corrupt, but not what was asked for. Windows' dialog rewrites the
+extension itself, so the problem does not occur there.
+
+Fixed per the user's go-ahead (PLAN.md decision 28f amendment):
+
+- `StorageProviderSaveFilePicker` now calls **`SaveFilePickerWithResultAsync`**, available in Avalonia
+  11.3.22, which also returns `SelectedFileType`. It maps that back to an `ImageFileFormat` and also sets
+  `SuggestedFileType`. `ISaveFilePicker` now returns a `SaveFileResult(Path, SelectedFormat?)`.
+- **`Core/Export/SaveFileNameRules.Resolve`** applies the four agreed cases:
+  - The suggested extension with another type selected → the type wins and the extension is replaced.
+  - Name and type agree → unchanged.
+  - An extension the user typed → kept, as on Windows.
+  - No extension → the selected type's extension is added (`name.` too).
+  - An unwritable extension is still an error.
+- **`IChoiceDialog` + `ChoiceDialogWindow`** is a reusable modal with its own chrome. It has one button
+  per choice; the first is the default (Enter), and Escape or closing gives the cancel answer. When the
+  app renamed the target and the new name exists, `SaveImageViewModel` asks *Replace / Cancel*. Cancel
+  writes nothing and shows nothing. It is built for Slice 14b's three-way prompt too.
+- Headless gotcha: send only the key *press* to a dialog that the key closes. The release then fails with
+  "TopLevel must be a headless window", because the window is gone.
+
+### Second WSLg run (user, 2026-11-28) — the dialog's prompt asked about the wrong file
+
+The type/extension fix worked. But the managed dialog's own overwrite prompt checks the name *it*
+returns. So with `name.jpg` suggested and the type switched to PNG:
+- If `name.jpg` existed, the dialog asked about overwriting it, and then `name.png` was written.
+- If both existed, there were two prompts: the dialog's, then ours.
+
+The user also pointed out that our prompt runs after the dialog has closed, so its Cancel could not
+return to the dialog the way the native "No" does.
+
+Agreed and done:
+- **`ShowOverwritePrompt = false`.**
+- `SaveImageViewModel.PickTargetAsync` loops:
+  1. Pick a file and resolve it with `SaveFileNameRules`.
+  2. If that file exists, ask *Replace / No*. Escape or closing the prompt counts as No.
+  3. "No" **reopens the dialog** on the final name, folder and type.
+  4. Cancelling the dialog is the only way out without saving.
+- So there is exactly one prompt, about the file really written, on Windows and WSLg.
+- `SaveTarget.Renamed` was removed, since nothing uses it now.
+
+Accepted trade-offs, discussed with the user:
+- Windows now shows our prompt instead of its native one.
+- A Linux **desktop portal** (a real GNOME or KDE desktop) may still prompt on its own, because the
+  portal spec has no option to turn that off. A double prompt is still possible there when the app
+  renames. Not testable under WSLg.
+- Where it can happen at all: practically never on Windows, since the native dialog rewrites the
+  extension itself. Yes under WSLg. Probably yes under GNOME, whose GTK dialog does not rewrite it either
+  (believed, not verified). Usually not under KDE, which rewrites it by default.
+
+### Third WSLg run (user, 2026-11-28) — the Replace prompt appeared in the monitor's top-left corner
+
+The user asked for the prompt to be centred on the main window, or on the monitor if that is not possible.
+The cause is decision 19's again: X11 under WSLg discards a position set before the window is mapped, and
+`WindowStartupLocation.CenterOwner` is applied before mapping. The fix uses the same approach as the main
+window's placement restore:
+
+- **`WindowPlacementRules.CenterDialog`** (Core, pure) centres on the owner, or on the screen when there is
+  no usable owner (for example, it is minimized). It then clamps the dialog wholly onto the screen's
+  working area. A dialog bigger than the screen keeps its top-left visible. `WindowArea` was added beside
+  `ScreenArea`.
+- **`UI/Dialogs/DialogPositioner.CenterOn`** keeps `CenterOwner` as the first guess and holds the dialog
+  at `Opacity = 0`. On `Opened`, if the dialog already reports the target (Windows), it is revealed at
+  once. Otherwise it assigns the position and re-checks every 150 ms, up to 5 times, applying
+  `OriginCorrection` for WSLg's 32 px read-back offset, then reveals it. The target comes from the owner's
+  *reported* position and is compared with the dialog's reported position, so both are in the same origin.
+- `WindowChoiceDialog` calls it, so Slice 14b's prompt gets it too.
+- **Headless cannot reproduce WSLg's discard**: the headless dialog is already at the target on `Opened`
+  (the Windows path). The retry path is proven only by the user's WSLg run.
+
+### Verified
+
+| | Windows | Linux |
+|---|---|---|
+| Tests | **510/510** | **510/510** |
+| AOT publish | clean (only NU1903, above) | clean (only NU1903, above) |
+
+### Still to do
+
+- [x] **Each format:** saving as JPG, PNG, BMP and WebP all work, confirmed by the user, 2026-11-28.
+- [x] **Basics (user, 2026-11-28):** each saved file matches the screen at full resolution;
+      cancelling writes nothing; the menu item is disabled in the grid; Ctrl+S works.
+- [x] **Replacing, on both platforms (user, 2026-11-28):** saving over an existing file shows only the app's *Replace file?*
+      prompt (Windows' own no longer appears). "No" reopens the save dialog on that name, and cancelling
+      that dialog writes nothing.
+- [x] **On WSLg (user, 2026-11-28):** switch the file type without touching the name; the file saves under the new type's
+      extension. Repeat with only the *old* name existing: no prompt. Repeat with both existing: exactly
+      one prompt, naming the new file. Also type a name with no extension.
+- [x] **Prompt placement on WSLg:** confirmed working by the user, 2026-11-28. The *Replace file?* prompt
+      is centred on the main window, so the post-map retry path works.
+- [x] **Prompt placement on Windows (user, 2026-11-28):** the prompt is centred on the main window. With the main window
+      partly off-screen, it stays fully on the monitor.
+- [x] ~~Try the save dialog on Linux~~ — opens under WSLg (user, 2026-11-28); led to the fixes above.

@@ -13,6 +13,9 @@ public sealed record WindowPlacement(int X, int Y, double Width, double Height, 
 /// <summary>A screen's working area in screen pixels, with its DPI scaling factor.</summary>
 public readonly record struct ScreenArea(int X, int Y, int Width, int Height, double Scaling = 1.0);
 
+/// <summary>A window's bounds in screen pixels.</summary>
+public readonly record struct WindowArea(int X, int Y, int Width, int Height);
+
 public static class WindowPlacementRules
 {
     /// <summary>Minimum size a restored window may have, in device-independent pixels.</summary>
@@ -105,5 +108,30 @@ public static class WindowPlacementRules
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Where to put a dialog of <paramref name="width"/> × <paramref name="height"/> pixels: centred on
+    /// <paramref name="owner"/> when there is one, otherwise centred on <paramref name="screen"/>; then moved,
+    /// if needed, so that it lies wholly inside <paramref name="screen"/>. A dialog too big for the screen is
+    /// aligned to its top-left corner, so its title and first lines stay visible.
+    /// </summary>
+    /// <param name="owner">The owning window's bounds in screen pixels, or null to centre on the screen.</param>
+    /// <param name="width">Dialog width in screen pixels.</param>
+    /// <param name="height">Dialog height in screen pixels.</param>
+    /// <param name="screen">The working area of the screen the dialog belongs on.</param>
+    public static (int X, int Y) CenterDialog(WindowArea? owner, int width, int height, ScreenArea screen)
+    {
+        var (areaX, areaY, areaWidth, areaHeight) = owner is { } o
+            ? (o.X, o.Y, o.Width, o.Height)
+            : (screen.X, screen.Y, screen.Width, screen.Height);
+
+        var x = areaX + ((areaWidth - width) / 2);
+        var y = areaY + ((areaHeight - height) / 2);
+
+        // Max before Min: when the dialog is wider than the screen the two bounds cross, and the left edge wins.
+        x = Math.Max(screen.X, Math.Min(x, screen.X + screen.Width - width));
+        y = Math.Max(screen.Y, Math.Min(y, screen.Y + screen.Height - height));
+        return (x, y);
     }
 }
