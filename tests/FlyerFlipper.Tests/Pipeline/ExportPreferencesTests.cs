@@ -23,6 +23,10 @@ public class ExportPreferencesTests
         => Assert.Null(new ExportPreferences { Current = new ExportSettings { OutputFolder = "  " } }.Current.OutputFolder);
 
     [Fact]
+    public void ABlankSaveFolder_IsNoFolder()
+        => Assert.Null(new ExportPreferences { Current = new ExportSettings { SaveFolder = "  " } }.Current.SaveFolder);
+
+    [Fact]
     public void Changed_IsRaisedOnlyForARealChange()
     {
         var preferences = new ExportPreferences();

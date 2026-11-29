@@ -152,6 +152,52 @@ public class SaveImageUiTests : IDisposable
         Assert.Equal(_temp.Path, app.SaveFilePicker.LastRequest!.StartIn);
     }
 
+    [AvaloniaFact]
+    public async Task TheSaveFolder_IsRemembered_SoItSurvivesARestart()
+    {
+        using var app = await SingleViewAsync();
+        app.SaveFilePicker.NextPath = Path.Combine(_temp.Path, "first.png");
+
+        await SaveAsync(app);
+
+        // Kept in the persisted preferences, not only in memory.
+        Assert.Equal(_temp.Path, app.Export.Current.SaveFolder);
+    }
+
+    [AvaloniaFact]
+    public async Task ARememberedSaveFolder_IsWhereTheDialogStarts()
+    {
+        using var app = await SingleViewAsync();
+        app.Export.Current = new ExportSettings(SaveFolder: _temp.Path);
+
+        await SaveAsync(app);
+
+        Assert.Equal(_temp.Path, app.SaveFilePicker.LastRequest!.StartIn);
+    }
+
+    [AvaloniaFact]
+    public async Task BeforeTheFirstSave_TheDialogStartsInTheExportFolder()
+    {
+        using var app = await SingleViewAsync();
+        app.Export.Current = new ExportSettings(OutputFolder: _temp.Path);
+
+        await SaveAsync(app);
+
+        Assert.Equal(_temp.Path, app.SaveFilePicker.LastRequest!.StartIn);
+    }
+
+    [AvaloniaFact]
+    public async Task RememberedFoldersThatAreGone_FallBackToTheImagesFolder()
+    {
+        using var app = await SingleViewAsync();
+        var gone = Path.Combine(_temp.Path, "deleted");
+        app.Export.Current = new ExportSettings(OutputFolder: gone, SaveFolder: gone);
+
+        await SaveAsync(app);
+
+        Assert.Equal(AppHarness.Folder, app.SaveFilePicker.LastRequest!.StartIn);
+    }
+
     [AvaloniaTheory]
     [InlineData("saved.tif", "Cannot save as '.tif'")]
     [InlineData("saved", "has no extension")]

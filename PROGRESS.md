@@ -26,7 +26,7 @@ by the user 2026-11-27.** Suite at **423/423** on both platforms, both AOT publi
 **Slice 14a (save current image): DONE — committed (`d1fe2a4`) and approved by the user 2026-11-28.** Suite at
 **510/510** on both platforms, both AOT publishes clean.
 **Slice 14b (export all): IMPLEMENTED 2026-11-28 — checklist passed by the user 2026-11-29; user still reviewing, awaiting approval.** Not committed.
-Suite at **563/563** on Windows (Save-As-in-grid change, 2026-11-29); 562/562 on both platforms and both AOT publishes clean before it.
+Suite at **568/568** on Windows (Save As review changes, 2026-11-29); 562/562 on both platforms and both AOT publishes clean before it.
 
 Old Slice 7 status line, kept for the record:
 **Slice 7 (polish + Linux verification): WAS IN PROGRESS** (started 2026-09-18; resumed 2026-09-20). Linux environment: **WSL2** (user's choice), Ubuntu 26.04.1. Automated verification is **green on both platforms** — 275/275 tests on Windows and Linux, clean AOT publish for `win-x64` and `linux-x64`. The user's first Linux smoke test found two real defects (theme, window placement); both are **fixed and verified**, and it is back with the user for re-verification and MVP acceptance.
@@ -1699,3 +1699,16 @@ amended. Tests: availability in both views, and the grid saving the selected thu
 
 - [ ] **Manual check:** in the grid, select a thumbnail, then use Ctrl+S or the File menu. The dialog
       suggests that image's name, and the saved file is that image, processed.
+
+### Change during review (user, 2026-11-29): Save As remembers its folder across restarts
+
+The user found Save As always opening in the source folder. That was by design: the last save folder
+was kept only until the app closed. By the user's choice (*last save, remembered*), the folder is now
+stored as `ExportSettings.SaveFolder` (`export.saveFolder` in `settings.json`). The dialog opens there,
+or before the first save in the Export All folder, or else in the image's folder. A remembered folder
+that has been deleted is skipped. The Export dialog now updates the preferences with `with`, so it no
+longer wipes the save folder. Decision 28f is amended. Suite at **568/568** on Windows.
+
+- [ ] **Manual check:** Save As somewhere other than the source folder, then restart the app. Save As
+      opens in that folder. With no saved folder but an export folder set, it opens in the export
+      folder.

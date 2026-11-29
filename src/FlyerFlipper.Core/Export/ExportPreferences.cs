@@ -1,8 +1,8 @@
 namespace FlyerFlipper.Core.Export;
 
 /// <summary>
-/// The saved export choices (decision 28g): where Export All last wrote, and the format and quality that
-/// both Export All and Save As use. A plain snapshot for the settings file.
+/// The saved export choices (decision 28g): where Export All and Save As last wrote, and the format and
+/// quality that both use. A plain snapshot for the settings file.
 /// </summary>
 /// <remarks>
 /// Positional on purpose: the source-generated (AOT) serializer sets init-only properties to default(T)
@@ -11,10 +11,12 @@ namespace FlyerFlipper.Core.Export;
 /// <param name="OutputFolder">The folder Export All last wrote to.</param>
 /// <param name="Format">The format to write; null means each image keeps its source's format.</param>
 /// <param name="Quality">JPEG and WebP quality, 0–100.</param>
+/// <param name="SaveFolder">The folder Save As last wrote to; its dialog opens there next time.</param>
 public sealed record ExportSettings(
     string? OutputFolder = null,
     ImageFileFormat? Format = null,
-    int Quality = ImageEncodeOptions.DefaultQuality);
+    int Quality = ImageEncodeOptions.DefaultQuality,
+    string? SaveFolder = null);
 
 /// <summary>The live export choices, shared by Save As, Export All and settings persistence.</summary>
 public sealed class ExportPreferences
@@ -49,6 +51,7 @@ public sealed class ExportPreferences
     private static ExportSettings Sanitize(ExportSettings value) => value with
     {
         OutputFolder = string.IsNullOrWhiteSpace(value.OutputFolder) ? null : value.OutputFolder,
+        SaveFolder = string.IsNullOrWhiteSpace(value.SaveFolder) ? null : value.SaveFolder,
         Format = value.Format is { } format && !Enum.IsDefined(format) ? null : value.Format,
         Quality = value.Quality is < 0 or > 100 ? ImageEncodeOptions.DefaultQuality : value.Quality,
     };

@@ -24,9 +24,6 @@ public sealed partial class SaveImageViewModel : ObservableObject, IDisposable
     private readonly ExportPreferences _preferences;
     private readonly TimeProvider _timeProvider;
 
-    /// <summary>Where the last save went this session; the next dialog starts there.</summary>
-    private string? _lastSaveFolder;
-
     /// <summary>Bumped for every new message, so a stale auto-hide does not clear a newer one.</summary>
     private int _messageVersion;
 
@@ -59,8 +56,17 @@ public sealed partial class SaveImageViewModel : ObservableObject, IDisposable
 
     public bool HasStatus => StatusMessage is not null;
 
-    /// <summary>The folder the next dialog opens in, for tests.</summary>
-    internal string? NextStartFolder(ImageReference source) => _lastSaveFolder ?? Path.GetDirectoryName(source.FullPath);
+    /// <summary>
+    /// The folder the next dialog opens in (decision 28f, amended 2026-11-29): where Save As last wrote,
+    /// remembered across restarts; before the first save, the Export All folder; else the image's own
+    /// folder. A remembered folder that has since gone is skipped.
+    /// </summary>
+    internal string? NextStartFolder(ImageReference source)
+    {
+        var saved = _preferences.Current;
+        return new[] { saved.SaveFolder, saved.OutputFolder }.FirstOrDefault(Directory.Exists)
+            ?? Path.GetDirectoryName(source.FullPath);
+    }
 
     // AsyncRelayCommand disallows concurrent runs, so CanExecute is also false while a save is under way.
     [RelayCommand(CanExecute = nameof(CanSaveImageAs))]
@@ -91,7 +97,7 @@ public sealed partial class SaveImageViewModel : ObservableObject, IDisposable
         try
         {
             await _writer.WriteAsync(source, destination, new ImageEncodeOptions(format, _preferences.Current.Quality));
-            _lastSaveFolder = Path.GetDirectoryName(destination);
+            _preferences.Current = _preferences.Current with { SaveFolder = Path.GetDirectoryName(destination) };
             ShowMessage($"Saved {Path.GetFileName(destination)}", isError: false, autoHide: true);
         }
         catch (Exception ex) when (ex is ImageLoadException or ImageEncodeException or IOException or UnauthorizedAccessException or NotSupportedException)

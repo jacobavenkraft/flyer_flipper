@@ -160,7 +160,7 @@ public sealed partial class ExportViewModel : ObservableObject
         var folder = Path.GetFullPath(OutputFolder.Trim());
 
         // Remembered as soon as they are used, so a cancelled export still keeps them.
-        _preferences.Current = new ExportSettings { OutputFolder = folder, Format = SelectedFormat.Format, Quality = Quality };
+        _preferences.Current = _preferences.Current with { OutputFolder = folder, Format = SelectedFormat.Format, Quality = Quality };
 
         var existing = ExistingFileAction.Overwrite;
         var existingCount = items.Count(i => i.Problem is null && File.Exists(i.DestinationPath));

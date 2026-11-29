@@ -175,6 +175,7 @@ public class JsonSettingsStoreTests : IDisposable
             OutputFolder = @"D:\out",
             Format = FlyerFlipper.Core.Export.ImageFileFormat.Webp,
             Quality = 72,
+            SaveFolder = @"E:\saved",
         };
 
         store.Save(new AppSettings { Export = export });
