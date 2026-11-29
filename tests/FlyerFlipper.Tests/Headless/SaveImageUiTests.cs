@@ -35,26 +35,42 @@ public class SaveImageUiTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task SaveImageAs_IsOnlyAvailableInSingleView()
+    public async Task SaveImageAs_IsAvailableWheneverThereIsACurrentImage_InEitherView()
     {
         using var app = new AppHarness();
-        await app.LoadFolderAsync(2);
+        Assert.False(app.SaveImage.SaveImageAsCommand.CanExecute(null)); // nothing loaded
 
-        Assert.False(app.SaveImage.SaveImageAsCommand.CanExecute(null));
+        await app.LoadFolderAsync(2);
+        Assert.True(app.SaveImage.SaveImageAsCommand.CanExecute(null)); // the grid, first image selected
 
         app.Viewport.ShowSingle(0);
         Assert.True(app.SaveImage.SaveImageAsCommand.CanExecute(null));
 
         app.Viewport.ShowGrid();
-        Assert.False(app.SaveImage.SaveImageAsCommand.CanExecute(null));
+        Assert.True(app.SaveImage.SaveImageAsCommand.CanExecute(null));
+
+        await app.LoadFolderAsync(0);
+        Assert.False(app.SaveImage.SaveImageAsCommand.CanExecute(null)); // an empty folder
     }
 
     [AvaloniaFact]
-    public async Task FileMenu_OffersSaveImageAs_DisabledInTheGrid()
+    public async Task InTheGrid_SaveAs_SavesTheSelectedThumbnail()
+    {
+        using var app = new AppHarness();
+        await app.LoadFolderAsync(3);
+        app.Viewport.Select(2);
+        app.SaveFilePicker.NextPath = null; // cancel: only the request matters here
+
+        await app.SaveImage.SaveImageAsCommand.ExecuteAsync(null);
+
+        Assert.Equal("image02.png", app.SaveFilePicker.LastRequest!.SuggestedFileName);
+    }
+
+    [AvaloniaFact]
+    public async Task FileMenu_OffersSaveImageAs_OnceImagesAreLoaded()
     {
         using var app = new AppHarness();
         var window = app.ShowWindow();
-        await app.LoadFolderAsync(2);
 
         // Opened first: an item in a closed menu is not in the visual tree, and only re-reads its
         // command's CanExecute once it is (the existing View-menu items behave the same way).
@@ -67,7 +83,7 @@ public class SaveImageUiTests : IDisposable
         Assert.False(item.IsEffectivelyEnabled);
         file.Close();
 
-        app.Viewport.ShowSingle(0);
+        await app.LoadFolderAsync(2); // the grid, first image selected
         file.Open();
         Dispatcher.UIThread.RunJobs();
         Assert.True(item.IsEffectivelyEnabled);

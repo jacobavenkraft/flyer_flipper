@@ -9,7 +9,7 @@ using FlyerFlipper.UI.Dialogs;
 namespace FlyerFlipper.UI.ViewModels;
 
 /// <summary>
-/// File → Save Image As… (decision 28f): writes the image shown in single view, fully processed, to a
+/// File → Save Image As… (decision 28f): writes the current image (the one shown in single view, or the selected thumbnail in the grid), fully processed, to a
 /// file the user picks. Also owns the short-lived status message shown over the viewport.
 /// </summary>
 public sealed partial class SaveImageViewModel : ObservableObject, IDisposable
@@ -54,7 +54,6 @@ public sealed partial class SaveImageViewModel : ObservableObject, IDisposable
         _choices = choices;
         _preferences = preferences;
         _timeProvider = timeProvider;
-        _viewport.ModeChanged += OnViewportModeChanged;
         _viewport.CurrentImageChanged += OnViewportChanged;
     }
 
@@ -152,7 +151,7 @@ public sealed partial class SaveImageViewModel : ObservableObject, IDisposable
         return choice == replace;
     }
 
-    private bool CanSaveImageAs() => _viewport.Mode == ViewportMode.Single && _viewport.CurrentImage is not null;
+    private bool CanSaveImageAs() => _viewport.CurrentImage is not null;
 
     [RelayCommand]
     private void DismissStatus()
@@ -186,13 +185,10 @@ public sealed partial class SaveImageViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void OnViewportModeChanged(object? sender, ViewportMode e) => SaveImageAsCommand.NotifyCanExecuteChanged();
-
     private void OnViewportChanged(object? sender, EventArgs e) => SaveImageAsCommand.NotifyCanExecuteChanged();
 
     public void Dispose()
     {
-        _viewport.ModeChanged -= OnViewportModeChanged;
         _viewport.CurrentImageChanged -= OnViewportChanged;
     }
 }

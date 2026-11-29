@@ -26,7 +26,7 @@ by the user 2026-11-27.** Suite at **423/423** on both platforms, both AOT publi
 **Slice 14a (save current image): DONE — committed (`d1fe2a4`) and approved by the user 2026-11-28.** Suite at
 **510/510** on both platforms, both AOT publishes clean.
 **Slice 14b (export all): IMPLEMENTED 2026-11-28 — checklist passed by the user 2026-11-29; user still reviewing, awaiting approval.** Not committed.
-Suite at **562/562** on both platforms, both AOT publishes clean.
+Suite at **563/563** on Windows (Save-As-in-grid change, 2026-11-29); 562/562 on both platforms and both AOT publishes clean before it.
 
 Old Slice 7 status line, kept for the record:
 **Slice 7 (polish + Linux verification): WAS IN PROGRESS** (started 2026-09-18; resumed 2026-09-20). Linux environment: **WSL2** (user's choice), Ubuntu 26.04.1. Automated verification is **green on both platforms** — 275/275 tests on Windows and Linux, clean AOT publish for `win-x64` and `linux-x64`. The user's first Linux smoke test found two real defects (theme, window placement); both are **fixed and verified**, and it is back with the user for re-verification and MVP acceptance.
@@ -1687,3 +1687,15 @@ the Slice 14b entry lists the pieces.
       picker and the existing-files prompt open over it.
 - [x] **Persistence (user, 2026-11-29):** reopen the dialog, then restart the app: folder, format and quality are kept.
       Save As now defaults to the export format when one is chosen.
+
+### Change during review (user, 2026-11-29): Save As works in the grid
+
+Save As was single-view only by design (decision 28f). At the user's request it now also works in the
+grid, saving the selected (highlighted) thumbnail. That is the same current image single view opens,
+and the first image is selected whenever a folder loads, so it is disabled only when no image is
+loaded. Nothing in the save path depended on single view, since it reloads from disk. Decision 28f is
+amended. Tests: availability in both views, and the grid saving the selected thumbnail. Suite at
+**563/563** on Windows.
+
+- [ ] **Manual check:** in the grid, select a thumbnail, then use Ctrl+S or the File menu. The dialog
+      suggests that image's name, and the saved file is that image, processed.

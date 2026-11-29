@@ -36,7 +36,7 @@
 
     <Menu DockPanel.Dock="Top">
       <MenuItem Header="_File">
-        <!-- Single view only (decision 28f); the command's CanExecute disables it in the grid. -->
+        <!-- The current image: single view's, or the selected thumbnail (decision 28f, amended 2026-11-29). -->
         <MenuItem Header="_Save Image As…"
                   Command="{Binding SaveImage.SaveImageAsCommand}"
                   InputGesture="Ctrl+S"/>
