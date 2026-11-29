@@ -142,8 +142,30 @@ public class ExportPlannerTests : IDisposable
     public void NoFolder_IsAnError(string? folder) => Assert.Equal("Choose a folder to export to.", Refusal(folder));
 
     [Fact]
-    public void AMissingFolder_IsAnError()
-        => Assert.StartsWith("The folder '", Refusal(Path.Combine(_temp.Path, "missing")));
+    public void AMissingFolder_IsPlanned_ForTheCallerToCreate()
+    {
+        var missing = Path.Combine(_temp.Path, "new", "out");
+
+        var items = ExportPlanner.Plan([Image("a.png")], new ImageSourceQuery(Root), missing, null, out var error);
+
+        Assert.Null(error);
+        Assert.Equal(Path.Combine(missing, "a.png"), items![0].DestinationPath);
+        Assert.False(Directory.Exists(missing)); // planning creates nothing
+    }
+
+    [Theory]
+    [InlineData("out")]
+    [InlineData("./out")]
+    public void ARelativePath_IsAnError(string folder)
+        => Assert.Equal($"'{folder}' is not a full folder path.", Refusal(folder));
+
+    [Fact]
+    public void AFile_IsNotAFolder()
+    {
+        var file = _temp.CreateFile("out.txt");
+
+        Assert.Equal($"'{file}' is a file, not a folder.", Refusal(file));
+    }
 
     [Fact]
     public void NoImages_IsAnError() => Assert.Equal("There are no images to export.", Refusal(Output, images: []));

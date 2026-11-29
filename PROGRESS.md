@@ -26,7 +26,7 @@ by the user 2026-11-27.** Suite at **423/423** on both platforms, both AOT publi
 **Slice 14a (save current image): DONE — committed (`d1fe2a4`) and approved by the user 2026-11-28.** Suite at
 **510/510** on both platforms, both AOT publishes clean.
 **Slice 14b (export all): IMPLEMENTED 2026-11-28 — checklist passed by the user 2026-11-29; user still reviewing, awaiting approval.** Not committed.
-Suite at **568/568** on Windows (Save As review changes, 2026-11-29); 562/562 on both platforms and both AOT publishes clean before it.
+Suite at **573/573** on both platforms after the 2026-11-29 review changes, both AOT publishes clean.
 
 Old Slice 7 status line, kept for the record:
 **Slice 7 (polish + Linux verification): WAS IN PROGRESS** (started 2026-09-18; resumed 2026-09-20). Linux environment: **WSL2** (user's choice), Ubuntu 26.04.1. Automated verification is **green on both platforms** — 275/275 tests on Windows and Linux, clean AOT publish for `win-x64` and `linux-x64`. The user's first Linux smoke test found two real defects (theme, window placement); both are **fixed and verified**, and it is back with the user for re-verification and MVP acceptance.
@@ -1641,7 +1641,7 @@ the Slice 14b entry lists the pieces.
 | Where do format and quality live? | In the Export dialog. They persist (`settings.json` → `export`), and Save As uses them too: its dialog defaults to that type, and it writes at that quality. *Same as source* leaves Save As as it was. |
 | Folder loaded with subfolders? | The subfolder structure is recreated under the output folder. A folder inside the image folder is refused, not only the image folder itself. |
 | Two images, one output name (`a.jpg` + `a.png` → PNG)? | The second is not written and is listed in the summary. No renaming. |
-| Output folder missing? | An error. The Windows folder picker can create one; the WSLg fallback picker may not. |
+| Output folder missing? | *(Changed 2026-11-29, see below.)* Offered for creation. |
 | Settings changing mid-export? | Can't: the dialog is modal. |
 
 ### Worth knowing
@@ -1712,3 +1712,19 @@ longer wipes the save folder. Decision 28f is amended. Suite at **568/568** on W
 - [ ] **Manual check:** Save As somewhere other than the source folder, then restart the app. Save As
       opens in that folder. With no saved folder but an export folder set, it opens in the export
       folder.
+
+### Change during review (user, 2026-11-29): Export All offers to create a missing folder
+
+The folder box takes typed paths, so a folder that does not exist is no longer an error. The app asks
+*Create folder?*: "The folder "X" does not exist. Do you want to create it before exporting?". *Yes*
+creates it, with any missing parents, then carries on. Nothing in a new folder exists yet, so the
+existing-files prompt never follows. *No* returns to the options, creates nothing, and does not
+remember the folder. `ExportPlanner` no longer requires the folder to exist, but now refuses a
+relative path (it would resolve against the app's start folder) and a path naming a file. A creation
+failure (e.g. access denied) is shown in the dialog. Decision 28g(5) is amended.
+
+Verified after all three review changes: **573/573** on Windows and Linux (WSL); `win-x64` and
+`linux-x64` AOT publishes clean (only the pre-existing NU1903 advisory).
+
+- [ ] **Manual check:** type a folder that does not exist, nested two levels deep. *Yes* creates it and
+      exports; *No* returns to the dialog with nothing created. A relative path such as `out` is refused.

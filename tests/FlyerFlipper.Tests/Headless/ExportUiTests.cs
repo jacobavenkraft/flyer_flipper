@@ -206,6 +206,43 @@ public class ExportUiTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task AMissingFolder_YesCreatesIt_AndExports()
+    {
+        using var app = await LoadedAsync();
+        app.Choices.NextAnswer = "Yes";
+        var folder = Path.Combine(OutputFolder, "new", "exports");
+        var dialog = Dialog(app);
+        dialog.OutputFolder = folder;
+
+        await ExportAsync(dialog);
+
+        var request = Assert.Single(app.Choices.Requests);
+        Assert.Equal("Create folder?", request.Title);
+        Assert.Equal($"The folder \"{folder}\" does not exist. Do you want to create it before exporting?", request.Message);
+        Assert.Equal(["Yes", "No"], request.Choices);
+        Assert.True(File.Exists(Path.Combine(folder, "image00.png")));
+        Assert.True(dialog.IsFinished);
+        Assert.Equal(folder, app.Export.Current.OutputFolder);
+    }
+
+    [AvaloniaFact]
+    public async Task AMissingFolder_NoGoesBackToTheOptions_CreatingNothing()
+    {
+        using var app = await LoadedAsync();
+        app.Choices.NextAnswer = "No";
+        var folder = Path.Combine(OutputFolder, "new");
+        var dialog = Dialog(app);
+        dialog.OutputFolder = folder;
+
+        await ExportAsync(dialog);
+
+        Assert.True(dialog.IsOptions);
+        Assert.False(Directory.Exists(folder));
+        Assert.Null(app.Export.Current.OutputFolder); // not remembered: nothing was exported there
+        Assert.True(dialog.ExportCommand.CanExecute(null));
+    }
+
+    [AvaloniaFact]
     public async Task AFailingImage_IsListed_AndTheOthersAreExported()
     {
         using var app = await LoadedAsync();

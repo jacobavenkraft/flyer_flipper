@@ -157,7 +157,13 @@ public sealed partial class ExportViewModel : ObservableObject
             return;
         }
 
-        var folder = Path.GetFullPath(OutputFolder.Trim());
+        var folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(OutputFolder.Trim()));
+
+        // A typed folder may not exist yet (decision 28g, amended 2026-11-29): offer to create it.
+        if (!Directory.Exists(folder) && !await CreateFolderAsync(folder))
+        {
+            return; // back to the options
+        }
 
         // Remembered as soon as they are used, so a cancelled export still keeps them.
         _preferences.Current = _preferences.Current with { OutputFolder = folder, Format = SelectedFormat.Format, Quality = Quality };
@@ -206,6 +212,33 @@ public sealed partial class ExportViewModel : ObservableObject
     private bool CanEditOptions() => Stage == ExportStage.Options;
 
     private bool CanExport() => Stage == ExportStage.Options && !string.IsNullOrWhiteSpace(OutputFolder);
+
+    /// <summary>Asks to create the missing <paramref name="folder"/>; false when declined or it failed.</summary>
+    private async Task<bool> CreateFolderAsync(string folder)
+    {
+        const int yes = 0;
+        const int no = 1;
+        var choice = await _choices.ShowAsync(new ChoiceRequest(
+            "Create folder?",
+            $"The folder \"{folder}\" does not exist. Do you want to create it before exporting?",
+            ["Yes", "No"],
+            CancelIndex: no));
+        if (choice != yes)
+        {
+            return false;
+        }
+
+        try
+        {
+            Directory.CreateDirectory(folder);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            ErrorMessage = $"Could not create the folder: {ex.Message}";
+            return false;
+        }
+    }
 
     private async Task<ExistingFileAction?> AskAboutExistingAsync(int existingCount, int total, string folder)
     {

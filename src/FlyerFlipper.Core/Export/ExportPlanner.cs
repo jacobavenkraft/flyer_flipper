@@ -19,7 +19,7 @@ public static class ExportPlanner
     /// <summary>
     /// Plans exporting <paramref name="images"/>, found by <paramref name="query"/>, to
     /// <paramref name="outputFolder"/>. Returns null with <paramref name="error"/> set when the export as a
-    /// whole cannot go ahead. Single images that cannot be exported carry an <see cref="ExportItem.Problem"/>.
+    /// whole cannot go ahead. The output folder need not exist yet. Single images that cannot be exported carry an <see cref="ExportItem.Problem"/>.
     /// </summary>
     /// <param name="format">The format to write, or null to keep each source's own.</param>
     public static IReadOnlyList<ExportItem>? Plan(
@@ -41,6 +41,14 @@ public static class ExportPlanner
         if (string.IsNullOrWhiteSpace(outputFolder))
         {
             error = "Choose a folder to export to.";
+            return null;
+        }
+
+        // A relative path would resolve against wherever the app was started from, and the folder may be
+        // created (decision 28g, amended 2026-11-29), so only a full path is accepted.
+        if (!IsFullPath(outputFolder.Trim()))
+        {
+            error = $"'{outputFolder.Trim()}' is not a full folder path.";
             return null;
         }
 
@@ -68,9 +76,10 @@ public static class ExportPlanner
             return null;
         }
 
-        if (!Directory.Exists(output))
+        // A missing folder is fine: the caller offers to create it. A file of that name is not.
+        if (File.Exists(output))
         {
-            error = $"The folder '{output}' does not exist.";
+            error = $"'{output}' is a file, not a folder.";
             return null;
         }
 
@@ -120,6 +129,18 @@ public static class ExportPlanner
     /// <summary>Windows and macOS file systems ignore case by default; Linux's do not.</summary>
     public static StringComparer PathComparer { get; } =
         OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
+
+    private static bool IsFullPath(string path)
+    {
+        try
+        {
+            return Path.IsPathFullyQualified(path);
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
 
     private static string Normalize(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
 
