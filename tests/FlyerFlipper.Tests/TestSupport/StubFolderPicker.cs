@@ -13,7 +13,7 @@ internal sealed class StubFolderPicker : IFolderPicker
     /// <summary>The <c>startIn</c> value of the most recent call.</summary>
     public string? LastStartIn { get; private set; }
 
-    public Task<string?> PickFolderAsync(string? startIn)
+    public Task<string?> PickFolderAsync(string? startIn, string? title = null)
     {
         Calls++;
         LastStartIn = startIn;

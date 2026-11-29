@@ -13,7 +13,7 @@ public sealed class StorageProviderSaveFilePicker : ISaveFilePicker
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (StorageLocations.MainTopLevel() is not { StorageProvider: { CanSave: true } storage })
+        if (StorageLocations.TopLevelForDialogs() is not { StorageProvider: { CanSave: true } storage })
         {
             return null;
         }

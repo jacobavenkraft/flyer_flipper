@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.Json;
+using FlyerFlipper.Core.Export;
 using FlyerFlipper.Core.Layout;
 using FlyerFlipper.Core.Pipeline;
 using FlyerFlipper.Core.Settings;
@@ -28,6 +29,7 @@ public sealed class SettingsCoordinator : IDisposable
     private readonly ImageSourceViewModel _imageSource;
     private readonly ProcessorTabHostViewModel _tabs;
     private readonly IWindowPlacementSource _windowPlacement;
+    private readonly ExportPreferences _export;
     private readonly TimeProvider _timeProvider;
 
     private AppSettings _loaded = new();
@@ -45,6 +47,7 @@ public sealed class SettingsCoordinator : IDisposable
         ImageSourceViewModel imageSource,
         ProcessorTabHostViewModel tabs,
         IWindowPlacementSource windowPlacement,
+        ExportPreferences export,
         TimeProvider timeProvider)
     {
         _store = store;
@@ -55,6 +58,7 @@ public sealed class SettingsCoordinator : IDisposable
         _imageSource = imageSource;
         _tabs = tabs;
         _windowPlacement = windowPlacement;
+        _export = export;
         _timeProvider = timeProvider;
     }
 
@@ -92,6 +96,8 @@ public sealed class SettingsCoordinator : IDisposable
                 Trace.WriteLine($"Ignoring invalid saved settings for '{processor.SettingsId}'.");
             }
         }
+
+        _export.Current = _loaded.Export ?? new ExportSettings();
 
         if (_loaded.ActiveProcessorTab is { } tab)
         {
@@ -178,6 +184,7 @@ public sealed class SettingsCoordinator : IDisposable
             ScaleMode = _viewport.ScaleMode,
             ActiveProcessorTab = _tabs.SelectedHeader ?? _loaded.ActiveProcessorTab,
             Window = _windowPlacement.Current ?? _loaded.Window,
+            Export = _export.Current,
             Processors = processors,
         };
     }
@@ -208,6 +215,7 @@ public sealed class SettingsCoordinator : IDisposable
         _viewport.CurrentImageChanged += OnChanged;
         _viewport.ScaleModeChanged += OnScaleModeChanged;
         _windowPlacement.Changed += OnChanged;
+        _export.Changed += OnChanged;
         _tabs.PropertyChanged += OnTabsPropertyChanged;
         foreach (var processor in _processors)
         {
@@ -297,6 +305,7 @@ public sealed class SettingsCoordinator : IDisposable
         _viewport.CurrentImageChanged -= OnChanged;
         _viewport.ScaleModeChanged -= OnScaleModeChanged;
         _windowPlacement.Changed -= OnChanged;
+        _export.Changed -= OnChanged;
         _tabs.PropertyChanged -= OnTabsPropertyChanged;
         foreach (var processor in _processors)
         {

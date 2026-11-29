@@ -14,7 +14,18 @@ internal static class StorageLocations
     public static Window? MainWindow()
         => (Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
 
-    public static TopLevel? MainTopLevel() => TopLevel.GetTopLevel(MainWindow());
+    /// <summary>
+    /// The window a new dialog belongs to: the most recently opened one still showing, which is the
+    /// Export dialog while that is open, else the main window. A dialog owned by a window hidden behind
+    /// a modal one would open underneath it.
+    /// </summary>
+    public static Window? TopWindow()
+    {
+        var desktop = Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime;
+        return desktop?.Windows.LastOrDefault(w => w.IsVisible) ?? desktop?.MainWindow;
+    }
+
+    public static TopLevel? TopLevelForDialogs() => TopLevel.GetTopLevel(TopWindow());
 
     /// <summary>The folder at <paramref name="path"/>, or null when there is none to start in.</summary>
     public static async Task<IStorageFolder?> TryGetFolderAsync(IStorageProvider storage, string? path)

@@ -165,4 +165,41 @@ public class JsonSettingsStoreTests : IDisposable
         Assert.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), path);
         Assert.EndsWith(Path.Combine("FlyerFlipper", "settings.json"), path);
     }
+
+    [Fact]
+    public void ExportSettings_RoundTrip_WithTheFormatByName()
+    {
+        var store = new JsonSettingsStore(SettingsPath);
+        var export = new FlyerFlipper.Core.Export.ExportSettings
+        {
+            OutputFolder = @"D:\out",
+            Format = FlyerFlipper.Core.Export.ImageFileFormat.Webp,
+            Quality = 72,
+        };
+
+        store.Save(new AppSettings { Export = export });
+
+        Assert.Equal(export, store.Load().Export);
+        Assert.Contains("\"format\": \"Webp\"", File.ReadAllText(SettingsPath));
+    }
+
+    [Fact]
+    public void AnOlderFile_HasNoExportSettings()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
+        File.WriteAllText(SettingsPath, """{"version":1,"lastFolder":"D:\flyers"}""");
+
+        Assert.Null(new JsonSettingsStore(SettingsPath).Load().Export); // the coordinator then uses the defaults
+    }
+
+    [Fact]
+    public void APartialExportEntry_KeepsTheDefaultsForWhatIsMissing()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
+        File.WriteAllText(SettingsPath, """{"version":1,"export":{"format":"Png"}}""");
+
+        Assert.Equal(
+            new FlyerFlipper.Core.Export.ExportSettings { Format = FlyerFlipper.Core.Export.ImageFileFormat.Png },
+            new JsonSettingsStore(SettingsPath).Load().Export);
+    }
 }

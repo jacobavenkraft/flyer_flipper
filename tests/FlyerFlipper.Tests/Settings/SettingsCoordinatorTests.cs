@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Avalonia.Controls;
+using FlyerFlipper.Core.Export;
 using FlyerFlipper.Core.Layout;
 using FlyerFlipper.Core.Pipeline;
 using FlyerFlipper.Core.Processors;
@@ -75,7 +76,7 @@ public class SettingsCoordinatorTests
             ImageSource = new ImageSourceViewModel(Catalog, new StubFolderPicker());
             Tabs = new ProcessorTabHostViewModel([new HeaderOnlyProvider("Grayscale", 100), new HeaderOnlyProvider("Resize", 200)]);
             Coordinator = new SettingsCoordinator(
-                Store, Catalog, Layout, Viewport, [Grayscale, Resize, new DiagnosticLoggingProcessorStub()], ImageSource, Tabs, Window, Time);
+                Store, Catalog, Layout, Viewport, [Grayscale, Resize, new DiagnosticLoggingProcessorStub()], ImageSource, Tabs, Window, Export, Time);
         }
 
         public InMemorySettingsStore Store { get; }
@@ -83,6 +84,8 @@ public class SettingsCoordinatorTests
         public ImageCatalog Catalog { get; }
 
         public LayoutModeService Layout { get; } = new();
+
+        public ExportPreferences Export { get; } = new();
 
         public ViewportModeService Viewport { get; }
 
@@ -350,5 +353,20 @@ public class SettingsCoordinatorTests
         var saved = Assert.Single(f.Store.Saves);
         Assert.Equal(new WindowPlacement(1, 2, 900, 600, false), saved.Window);
         Assert.Equal(@"D:\flyers", saved.LastFolder);
+    });
+
+    [Fact]
+    public void ExportSettings_AreRestored_AndSavedWhenTheyChange() => SingleThreadedContext.Run(async () =>
+    {
+        var saved = new ExportSettings { OutputFolder = @"D:\out", Format = ImageFileFormat.Bmp, Quality = 60 };
+        using var f = new Fixture(new AppSettings { Export = saved });
+        await f.StartAsync();
+
+        Assert.Equal(saved, f.Export.Current);
+
+        f.Export.Current = saved with { Quality = 80 };
+        await f.ElapseSaveDelayAsync();
+
+        Assert.Equal(saved with { Quality = 80 }, Assert.Single(f.Store.Saves).Export);
     });
 }

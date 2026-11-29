@@ -6,6 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 using FlyerFlipper.Core.Application;
 using FlyerFlipper.Core.Layout;
 using FlyerFlipper.Core.Viewport;
+using FlyerFlipper.UI.Dialogs;
 
 namespace FlyerFlipper.UI.ViewModels;
 
@@ -16,6 +17,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private readonly ILayoutModeService _layoutMode;
     private readonly IViewportModeService _viewport;
     private readonly IApplicationShutdown _shutdown;
+    private readonly IExportDialog _exportDialog;
 
     [ObservableProperty]
     private Dock _controlsDock;
@@ -34,11 +36,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ThumbnailGridViewModel thumbnailGrid,
         SingleImageViewModel singleImage,
         ProcessorTabHostViewModel processorTabs,
-        SaveImageViewModel saveImage)
+        SaveImageViewModel saveImage,
+        IExportDialog exportDialog)
     {
         _layoutMode = layoutMode;
         _viewport = viewport;
         _shutdown = shutdown;
+        _exportDialog = exportDialog;
         ImageSource = imageSource;
         ThumbnailGrid = thumbnailGrid;
         SingleImage = singleImage;
@@ -92,6 +96,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private bool CanToggleViewportMode() => IsSingleMode || _viewport.ImageCount > 0;
 
+    /// <summary>File → Export All… (decision 28g): every image in the loaded folder, through the modal dialog.</summary>
+    [RelayCommand(CanExecute = nameof(CanExportAll))]
+    private Task ExportAllAsync() => _exportDialog.ShowAsync();
+
+    private bool CanExportAll() => _viewport.ImageCount > 0;
+
     [RelayCommand]
     private void Exit() => _shutdown.Shutdown();
 
@@ -107,7 +117,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ToggleViewportModeCommand.NotifyCanExecuteChanged();
     }
 
-    private void OnCurrentImageChanged(object? sender, EventArgs e) => ToggleViewportModeCommand.NotifyCanExecuteChanged();
+    private void OnCurrentImageChanged(object? sender, EventArgs e)
+    {
+        ToggleViewportModeCommand.NotifyCanExecuteChanged();
+        ExportAllCommand.NotifyCanExecuteChanged();
+    }
 
     private void ApplyOrientation(LayoutOrientation orientation)
     {

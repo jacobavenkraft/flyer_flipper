@@ -1,4 +1,5 @@
 using System.Text.Json;
+using FlyerFlipper.Core.Export;
 using FlyerFlipper.Core.Layout;
 using FlyerFlipper.Core.Viewport;
 
@@ -31,6 +32,9 @@ public sealed record AppSettings
     public string? ActiveProcessorTab { get; init; }
 
     public WindowPlacement? Window { get; init; }
+
+    /// <summary>Export folder, format and quality (decision 28g). Null in files written before Slice 14b.</summary>
+    public ExportSettings? Export { get; init; }
 
     /// <summary>Each configurable processor's settings JSON, keyed by its settings id.</summary>
     public IReadOnlyDictionary<string, JsonElement> Processors { get; init; } = new Dictionary<string, JsonElement>();

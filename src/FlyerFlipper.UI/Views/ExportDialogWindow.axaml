@@ -1,0 +1,122 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:FlyerFlipper.UI.ViewModels"
+        x:Class="FlyerFlipper.UI.Views.ExportDialogWindow"
+        x:DataType="vm:ExportViewModel"
+        Title="Export All Images"
+        Width="540"
+        SizeToContent="Height"
+        CanResize="False"
+        ShowInTaskbar="False"
+        SystemDecorations="None">
+
+  <!-- Draws its own frame, like the main window and the choice dialog (decision 20). -->
+  <Border BorderThickness="1"
+          Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+          BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}">
+    <Border.Styles>
+      <Style Selector="TextBlock.error">
+        <Setter Property="Foreground" Value="{DynamicResource SystemControlErrorTextForegroundBrush}"/>
+      </Style>
+      <Style Selector="TextBlock.secondary">
+        <Setter Property="Opacity" Value="0.75"/>
+      </Style>
+    </Border.Styles>
+
+    <StackPanel Margin="16,12,16,16" Spacing="12">
+      <!-- No OS title bar, so the title row moves the window. -->
+      <TextBlock x:Name="ExportTitle" Text="Export All Images" FontWeight="SemiBold" Background="Transparent"/>
+
+      <!-- Options -->
+      <StackPanel x:Name="OptionsPage" Spacing="10" IsVisible="{Binding IsOptions}">
+        <TextBlock Classes="secondary" Text="{Binding SourceDescription}" TextWrapping="Wrap"/>
+
+        <StackPanel Spacing="4">
+          <TextBlock Text="Export to folder"/>
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBox x:Name="OutputFolderInput"
+                     Text="{Binding OutputFolder}"
+                     Watermark="Choose a folder other than the image folder"/>
+            <Button x:Name="BrowseOutputButton"
+                    Grid.Column="1"
+                    Margin="6,0,0,0"
+                    Content="…"
+                    ToolTip.Tip="Browse for a folder"
+                    Command="{Binding BrowseCommand}"/>
+          </Grid>
+        </StackPanel>
+
+        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" >
+          <TextBlock Text="Format" VerticalAlignment="Center" Margin="0,0,12,0"/>
+          <ComboBox x:Name="FormatInput"
+                    Grid.Column="1"
+                    MinWidth="200"
+                    ItemsSource="{Binding FormatOptions}"
+                    SelectedItem="{Binding SelectedFormat}">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:ExportFormatOption">
+                <TextBlock Text="{Binding Label}"/>
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+
+          <TextBlock Grid.Row="1" Text="Quality" VerticalAlignment="Center" Margin="0,8,12,0"
+                     IsEnabled="{Binding QualityApplies}"/>
+          <Grid Grid.Row="1" Grid.Column="1" ColumnDefinitions="*,Auto" Margin="0,8,0,0"
+                IsEnabled="{Binding QualityApplies}"
+                ToolTip.Tip="JPEG and WebP only; also used by Save Image As">
+            <Slider x:Name="QualityInput"
+                    Minimum="0" Maximum="100"
+                    SmallChange="1" LargeChange="10"
+                    TickFrequency="1" IsSnapToTickEnabled="True"
+                    Value="{Binding Quality}"/>
+            <TextBlock Grid.Column="1" Text="{Binding Quality}" MinWidth="32"
+                       TextAlignment="Right" VerticalAlignment="Center" Margin="8,0,0,0"/>
+          </Grid>
+        </Grid>
+
+        <TextBlock x:Name="ExportError"
+                   Classes="error"
+                   Text="{Binding ErrorMessage}"
+                   IsVisible="{Binding HasError}"
+                   TextWrapping="Wrap"/>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+          <Button x:Name="StartExportButton" Classes="accent" Content="Export" MinWidth="88"
+                  HorizontalContentAlignment="Center" IsDefault="{Binding IsOptions}"
+                  Command="{Binding ExportCommand}"/>
+          <Button x:Name="CloseOptionsButton" Content="Cancel" MinWidth="88"
+                  HorizontalContentAlignment="Center" IsCancel="{Binding IsOptions}"
+                  Command="{Binding CancelCommand}"/>
+        </StackPanel>
+      </StackPanel>
+
+      <!-- Progress -->
+      <StackPanel x:Name="ProgressPage" Spacing="10" IsVisible="{Binding IsRunning}">
+        <TextBlock x:Name="ExportProgressText" Text="{Binding ProgressText}" TextTrimming="CharacterEllipsis"/>
+        <ProgressBar Minimum="0" Maximum="{Binding ProgressMaximum}" Value="{Binding ProgressValue}"/>
+        <Button x:Name="CancelExportButton" Content="Cancel" MinWidth="88" HorizontalAlignment="Right"
+                HorizontalContentAlignment="Center" IsCancel="{Binding IsRunning}"
+                IsEnabled="{Binding !IsCancelling}"
+                Command="{Binding CancelCommand}"/>
+      </StackPanel>
+
+      <!-- Summary -->
+      <StackPanel x:Name="SummaryPage" Spacing="10" IsVisible="{Binding IsFinished}">
+        <TextBlock x:Name="ExportSummaryText" Text="{Binding SummaryText}" TextWrapping="Wrap"/>
+        <ScrollViewer MaxHeight="200" IsVisible="{Binding HasFailures}">
+          <ItemsControl x:Name="ExportFailures" ItemsSource="{Binding Failures}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="x:String">
+                <TextBlock Classes="error" Text="{Binding}" TextWrapping="Wrap" Margin="0,2"/>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+        <Button x:Name="CloseSummaryButton" Classes="accent" Content="Close" MinWidth="88" HorizontalAlignment="Right"
+                HorizontalContentAlignment="Center" IsDefault="{Binding IsFinished}" IsCancel="{Binding IsFinished}"
+                Command="{Binding CancelCommand}"/>
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</Window>

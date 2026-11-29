@@ -64,8 +64,8 @@ internal sealed class AppHarness : IDisposable
             new FlipControlProvider(FlipSettings),
         ]);
         Writer = new ProcessedImageWriter(Loader, Pipeline, new SkiaImageEncoder());
-        SaveImage = new SaveImageViewModel(Viewport, Writer, SaveFilePicker, Choices, Time);
-        MainViewModel = new MainWindowViewModel(Layout, Viewport, Mock.Of<IApplicationShutdown>(), ImageSource, Grid, Single, ProcessorTabs, SaveImage);
+        SaveImage = new SaveImageViewModel(Viewport, Writer, SaveFilePicker, Choices, Export, Time);
+        MainViewModel = new MainWindowViewModel(Layout, Viewport, Mock.Of<IApplicationShutdown>(), ImageSource, Grid, Single, ProcessorTabs, SaveImage, ExportDialog);
     }
 
     public ProcessorSettings<GrayscaleOptions> GrayscaleSettings { get; } = new(new GrayscaleOptions());
@@ -117,6 +117,10 @@ internal sealed class AppHarness : IDisposable
     public StubSaveFilePicker SaveFilePicker { get; } = new();
 
     public StubChoiceDialog Choices { get; } = new();
+
+    public StubExportDialog ExportDialog { get; } = new();
+
+    public ExportPreferences Export { get; } = new();
 
     public FakeTimeProvider Time { get; } = new();
 

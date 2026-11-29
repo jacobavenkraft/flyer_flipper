@@ -96,14 +96,14 @@ public sealed class ChoiceDialogWindow : Window
     }
 }
 
-/// <summary>Shows a <see cref="ChoiceDialogWindow"/> modally over the main window.</summary>
+/// <summary>Shows a <see cref="ChoiceDialogWindow"/> modally over the top window (the main window, or the Export dialog).</summary>
 public sealed class WindowChoiceDialog : IChoiceDialog
 {
     public async Task<int> ShowAsync(ChoiceRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (StorageLocations.MainWindow() is not { } owner)
+        if (StorageLocations.TopWindow() is not { } owner)
         {
             // No window to be modal over: treat as declined rather than guess.
             return request.CancelIndex;

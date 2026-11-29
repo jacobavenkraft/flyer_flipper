@@ -21,6 +21,7 @@ public sealed partial class SaveImageViewModel : ObservableObject, IDisposable
     private readonly IProcessedImageWriter _writer;
     private readonly ISaveFilePicker _picker;
     private readonly IChoiceDialog _choices;
+    private readonly ExportPreferences _preferences;
     private readonly TimeProvider _timeProvider;
 
     /// <summary>Where the last save went this session; the next dialog starts there.</summary>
@@ -44,12 +45,14 @@ public sealed partial class SaveImageViewModel : ObservableObject, IDisposable
         IProcessedImageWriter writer,
         ISaveFilePicker picker,
         IChoiceDialog choices,
+        ExportPreferences preferences,
         TimeProvider timeProvider)
     {
         _viewport = viewport;
         _writer = writer;
         _picker = picker;
         _choices = choices;
+        _preferences = preferences;
         _timeProvider = timeProvider;
         _viewport.ModeChanged += OnViewportModeChanged;
         _viewport.CurrentImageChanged += OnViewportChanged;
@@ -70,11 +73,12 @@ public sealed partial class SaveImageViewModel : ObservableObject, IDisposable
             return;
         }
 
-        // Same format as the source by default (decision 28c), keeping its own name (".jpeg" stays ".jpeg").
-        // A source we could not write falls back to PNG, which loses nothing.
-        var (defaultFormat, suggestedName) = ImageFileFormats.TryFromPath(source.FullPath, out var sourceFormat)
-            ? (sourceFormat, source.FileName)
-            : (ImageFileFormat.Png, Path.GetFileNameWithoutExtension(source.FullPath) + ImageFileFormats.Extension(ImageFileFormat.Png));
+        // The export format when one is chosen, else the source's own (decision 28c/g). A source in its own
+        // format keeps its name (".jpeg" stays ".jpeg"); a source we could not write falls back to PNG.
+        var defaultFormat = _preferences.FormatFor(source.FullPath);
+        var suggestedName = ImageFileFormats.TryFromPath(source.FullPath, out var sourceFormat) && sourceFormat == defaultFormat
+            ? source.FileName
+            : Path.GetFileNameWithoutExtension(source.FullPath) + ImageFileFormats.Extension(defaultFormat);
 
         if (await PickTargetAsync(new SaveFileRequest(suggestedName, NextStartFolder(source), defaultFormat)) is not { } target)
         {
@@ -87,7 +91,7 @@ public sealed partial class SaveImageViewModel : ObservableObject, IDisposable
         ShowMessage($"Saving {Path.GetFileName(destination)}…", isError: false, autoHide: false);
         try
         {
-            await _writer.WriteAsync(source, destination, new ImageEncodeOptions(format));
+            await _writer.WriteAsync(source, destination, new ImageEncodeOptions(format, _preferences.Current.Quality));
             _lastSaveFolder = Path.GetDirectoryName(destination);
             ShowMessage($"Saved {Path.GetFileName(destination)}", isError: false, autoHide: true);
         }

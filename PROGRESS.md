@@ -1,6 +1,6 @@
 # Flyer Flipper — Progress log
 
-Last updated: 2026-11-27
+Last updated: 2026-11-28
 
 This is a session-resume checkpoint. Read this first (then `PLAN.md`) to pick up where we left off.
 
@@ -23,8 +23,10 @@ browse button (`3a84a42`). All post-MVP work. Suite at **371/371** on both platf
 publishes clean.
 **Slice 13 (warp processor, percentage-based, uncapped): DONE — committed (`3b248fe`) and approved
 by the user 2026-11-27.** Suite at **423/423** on both platforms, both AOT publishes clean.
-**Slice 14a (save current image): IMPLEMENTED 2026-11-28 — manual checklist all verified by the user 2026-11-28; awaiting explicit approval.** Not
-committed. Suite at **510/510** on both platforms, both AOT publishes clean. Slice 14b (export all) not started.
+**Slice 14a (save current image): DONE — committed (`d1fe2a4`) and approved by the user 2026-11-28.** Suite at
+**510/510** on both platforms, both AOT publishes clean.
+**Slice 14b (export all): IMPLEMENTED 2026-11-28 — checklist passed by the user 2026-11-29; user still reviewing, awaiting approval.** Not committed.
+Suite at **562/562** on both platforms, both AOT publishes clean.
 
 Old Slice 7 status line, kept for the record:
 **Slice 7 (polish + Linux verification): WAS IN PROGRESS** (started 2026-09-18; resumed 2026-09-20). Linux environment: **WSL2** (user's choice), Ubuntu 26.04.1. Automated verification is **green on both platforms** — 275/275 tests on Windows and Linux, clean AOT publish for `win-x64` and `linux-x64`. The user's first Linux smoke test found two real defects (theme, window placement); both are **fixed and verified**, and it is back with the user for re-verification and MVP acceptance.
@@ -1483,7 +1485,7 @@ per-instance settings); the user wants it tracked, not built yet.
 
 ---
 
-## Slice 14a — save current image (implemented 2026-11-28, awaiting verification)
+## Slice 14a — save current image (verified by the user and committed `d1fe2a4`, 2026-11-28)
 
 Per PLAN.md decision 28. The user chose: two slices (save current, then export all); export to a chosen
 folder with original names; **same format as the source, overridable**; ask once about existing files
@@ -1623,3 +1625,65 @@ window's placement restore:
 - [x] **Prompt placement on Windows (user, 2026-11-28):** the prompt is centred on the main window. With the main window
       partly off-screen, it stays fully on the monitor.
 - [x] ~~Try the save dialog on Linux~~ — opens under WSLg (user, 2026-11-28); led to the fixes above.
+
+---
+
+## Slice 14b — export all images (implemented 2026-11-28, awaiting verification)
+
+File → *Export All Images…* (Ctrl+Shift+E) opens a modal dialog: folder, format, quality → progress with
+Cancel → summary. PLAN.md decision 28g (and its "details settled while building 14b") has the rules;
+the Slice 14b entry lists the pieces.
+
+### Choices I made that were not in the plan (the user may revise them)
+
+| Question | What it does now |
+|---|---|
+| Where do format and quality live? | In the Export dialog. They persist (`settings.json` → `export`), and Save As uses them too: its dialog defaults to that type, and it writes at that quality. *Same as source* leaves Save As as it was. |
+| Folder loaded with subfolders? | The subfolder structure is recreated under the output folder. A folder inside the image folder is refused, not only the image folder itself. |
+| Two images, one output name (`a.jpg` + `a.png` → PNG)? | The second is not written and is listed in the summary. No renaming. |
+| Output folder missing? | An error. The Windows folder picker can create one; the WSLg fallback picker may not. |
+| Settings changing mid-export? | Can't: the dialog is modal. |
+
+### Worth knowing
+
+- **The source-generated JSON serializer drops `init` property initializers** for keys missing from the
+  file: they come back as `default(T)`. Found when an older `settings.json` (no `export` key) loaded
+  `Export` as null, and `{"export":{"format":"Png"}}` loaded quality 0. Fix: `ExportSettings` is a
+  positional record (constructor parameter defaults *are* honoured), and `AppSettings.Export` is
+  nullable, with the coordinator using the defaults. **The same applies to the older `AppSettings`
+  properties** (e.g. `Processors` would load as null from a file without that key). That's harmless
+  today, because every file the app writes has every key, but hand-edited files could trip it.
+  Not changed in this slice.
+- **Dialogs now belong to the top window** (`StorageLocations.TopWindow()`, the most recently opened
+  visible window), so the folder picker and the existing-files prompt open over the Export dialog
+  rather than behind it. With no Export dialog open, that is the main window, as before.
+- `Progress<T>` posts progress back to the UI thread asynchronously, so the progress text can lag one
+  image behind; the summary is set from the export's own result.
+
+### Verified
+
+| Check | Result |
+|---|---|
+| Windows: `dotnet test` | **562/562** |
+| Linux (WSL): `dotnet test` | **562/562** |
+| `win-x64` Native AOT publish | clean (only the pre-existing NU1903 advisory) |
+| `linux-x64` Native AOT publish (inside WSL) | clean |
+
+### Still to do
+
+- [x] **Manual verification (user, 2026-11-29):** export a real folder in each format, and with
+      *Same as source*; open some outputs elsewhere; check they match the processed view at full
+      resolution.
+- [x] **Existing files (user, 2026-11-29):** export twice to one folder; the prompt appears once, with the count.
+      *Skip existing* leaves the files alone, *Overwrite all* replaces them, and *Cancel* returns to the
+      options having written nothing.
+- [x] **Refusals (user, 2026-11-29):** the image folder itself is refused; so is a folder inside it when subfolders are
+      included.
+- [x] **Cancel part-way** (user, 2026-11-29) on a large folder: it stops promptly, leaves no `.tmp` files, and the summary
+      says how many were written.
+- [x] **A failing file** (user, 2026-11-29, with a generated `Corrupted.jpg` in HKFY_Flyers; delete it afterwards) (e.g. a corrupt image in the folder) is listed in the summary, and the rest are
+      exported.
+- [x] **Placement (user, 2026-11-29):** the Export dialog is centred on the main window (Windows and WSLg), and the folder
+      picker and the existing-files prompt open over it.
+- [x] **Persistence (user, 2026-11-29):** reopen the dialog, then restart the app: folder, format and quality are kept.
+      Save As now defaults to the export format when one is chosen.

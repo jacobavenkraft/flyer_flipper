@@ -8,16 +8,16 @@ namespace FlyerFlipper.UI.Dialogs;
 /// </summary>
 public sealed class StorageProviderFolderPicker : IFolderPicker
 {
-    public async Task<string?> PickFolderAsync(string? startIn)
+    public async Task<string?> PickFolderAsync(string? startIn, string? title = null)
     {
-        if (StorageLocations.MainTopLevel() is not { StorageProvider: { CanPickFolder: true } storage })
+        if (StorageLocations.TopLevelForDialogs() is not { StorageProvider: { CanPickFolder: true } storage })
         {
             return null;
         }
 
         var options = new FolderPickerOpenOptions
         {
-            Title = "Choose an image folder",
+            Title = title ?? "Choose an image folder",
             AllowMultiple = false,
             SuggestedStartLocation = await StorageLocations.TryGetFolderAsync(storage, startIn),
         };

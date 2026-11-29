@@ -1,0 +1,55 @@
+namespace FlyerFlipper.Core.Export;
+
+/// <summary>
+/// The saved export choices (decision 28g): where Export All last wrote, and the format and quality that
+/// both Export All and Save As use. A plain snapshot for the settings file.
+/// </summary>
+/// <remarks>
+/// Positional on purpose: the source-generated (AOT) serializer sets init-only properties to default(T)
+/// when the file leaves them out, losing their initializers, but it honours constructor parameter defaults.
+/// </remarks>
+/// <param name="OutputFolder">The folder Export All last wrote to.</param>
+/// <param name="Format">The format to write; null means each image keeps its source's format.</param>
+/// <param name="Quality">JPEG and WebP quality, 0–100.</param>
+public sealed record ExportSettings(
+    string? OutputFolder = null,
+    ImageFileFormat? Format = null,
+    int Quality = ImageEncodeOptions.DefaultQuality);
+
+/// <summary>The live export choices, shared by Save As, Export All and settings persistence.</summary>
+public sealed class ExportPreferences
+{
+    private ExportSettings _current = new();
+
+    /// <summary>Raised after <see cref="Current"/> changes.</summary>
+    public event EventHandler? Changed;
+
+    public ExportSettings Current
+    {
+        get => _current;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            var sanitized = Sanitize(value);
+            if (sanitized == _current)
+            {
+                return;
+            }
+
+            _current = sanitized;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>The format to write <paramref name="sourcePath"/> in: the chosen one, else the source's own, else PNG.</summary>
+    public ImageFileFormat FormatFor(string sourcePath)
+        => _current.Format ?? (ImageFileFormats.TryFromPath(sourcePath, out var own) ? own : ImageFileFormat.Png);
+
+    /// <summary>Settings read from disk may hold anything; out-of-range values fall back to the defaults.</summary>
+    private static ExportSettings Sanitize(ExportSettings value) => value with
+    {
+        OutputFolder = string.IsNullOrWhiteSpace(value.OutputFolder) ? null : value.OutputFolder,
+        Format = value.Format is { } format && !Enum.IsDefined(format) ? null : value.Format,
+        Quality = value.Quality is < 0 or > 100 ? ImageEncodeOptions.DefaultQuality : value.Quality,
+    };
+}

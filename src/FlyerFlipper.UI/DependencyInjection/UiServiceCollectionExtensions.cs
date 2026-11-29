@@ -29,6 +29,10 @@ public static class UiServiceCollectionExtensions
         services.AddSingleton<ProcessorTabHostViewModel>();
         services.AddSingleton<SaveImageViewModel>();
 
+        // Export All (decision 28g): a fresh view model per dialog.
+        services.AddTransient<ExportViewModel>();
+        services.AddSingleton<IExportDialog>(static sp => new WindowExportDialog(() => sp.GetRequiredService<ExportViewModel>()));
+
         // Settings persistence (decision 16).
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<WindowPlacementTracker>();

@@ -15,5 +15,6 @@ public interface IFolderPicker
     /// user cancelled or no path could be resolved.
     /// </summary>
     /// <param name="startIn">A folder to open at, if it still exists. Ignored when null or missing.</param>
-    Task<string?> PickFolderAsync(string? startIn);
+    /// <param name="title">The dialog title; null for the image-folder default.</param>
+    Task<string?> PickFolderAsync(string? startIn, string? title = null);
 }

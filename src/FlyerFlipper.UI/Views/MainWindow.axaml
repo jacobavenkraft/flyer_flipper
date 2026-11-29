@@ -23,6 +23,7 @@
     <KeyBinding Gesture="Ctrl+Shift+O" Command="{Binding ToggleOrientationCommand}"/>
     <KeyBinding Gesture="Ctrl+Shift+V" Command="{Binding ToggleViewportModeCommand}"/>
     <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveImage.SaveImageAsCommand}"/>
+    <KeyBinding Gesture="Ctrl+Shift+E" Command="{Binding ExportAllCommand}"/>
   </Window.KeyBindings>
 
   <!--
@@ -39,6 +40,10 @@
         <MenuItem Header="_Save Image As…"
                   Command="{Binding SaveImage.SaveImageAsCommand}"
                   InputGesture="Ctrl+S"/>
+        <!-- Every image in the loaded folder (decision 28g). -->
+        <MenuItem Header="_Export All Images…"
+                  Command="{Binding ExportAllCommand}"
+                  InputGesture="Ctrl+Shift+E"/>
         <Separator/>
         <MenuItem Header="E_xit" Command="{Binding ExitCommand}"/>
       </MenuItem>
