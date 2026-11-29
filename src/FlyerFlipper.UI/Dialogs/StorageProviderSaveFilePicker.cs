@@ -13,7 +13,7 @@ public sealed class StorageProviderSaveFilePicker : ISaveFilePicker
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (StorageLocations.TopLevelForDialogs() is not { StorageProvider: { CanSave: true } storage })
+        if (AppWindows.Topmost() is not { StorageProvider: { CanSave: true } storage })
         {
             return null;
         }
@@ -36,7 +36,7 @@ public sealed class StorageProviderSaveFilePicker : ISaveFilePicker
             // Off: the app asks itself, about the name it will really write (decision 28f). A Linux desktop
             // portal may still ask on its own; the spec has no way to turn that off.
             ShowOverwritePrompt = false,
-            SuggestedStartLocation = await StorageLocations.TryGetFolderAsync(storage, request.StartIn),
+            SuggestedStartLocation = await StorageFolders.TryGetFolderAsync(storage, request.StartIn),
         };
 
         // The "with result" variant also reports which file type was selected, which the plain one does

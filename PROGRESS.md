@@ -1654,7 +1654,7 @@ the Slice 14b entry lists the pieces.
   properties** (e.g. `Processors` would load as null from a file without that key). That's harmless
   today, because every file the app writes has every key, but hand-edited files could trip it.
   Not changed in this slice.
-- **Dialogs now belong to the top window** (`StorageLocations.TopWindow()`, the most recently opened
+- **Dialogs now belong to the top window** (`AppWindows.Topmost()`, the most recently opened
   visible window), so the folder picker and the existing-files prompt open over the Export dialog
   rather than behind it. With no Export dialog open, that is the main window, as before.
 - `Progress<T>` posts progress back to the UI thread asynchronously, so the progress text can lag one
@@ -1728,3 +1728,12 @@ Verified after all three review changes: **573/573** on Windows and Linux (WSL);
 
 - [ ] **Manual check:** type a folder that does not exist, nested two levels deep. *Yes* creates it and
       exports; *No* returns to the dialog with nothing created. A relative path such as `out` is refused.
+
+### Tidy during review (user, 2026-11-29): window lookups moved out of `StorageLocations`
+
+The user noted the window helpers did not belong on a class named `StorageLocations`. After discussing
+names they chose **`AppWindows.Topmost()`**. It replaces both `TopWindow()` and `TopLevelForDialogs()`:
+a `Window` is a `TopLevel`, so the pickers use its `StorageProvider` directly, and the separate TopLevel
+lookup was redundant. `MainWindow()` is now only the fallback inside `Topmost()`. The folder helper
+stays, renamed **`StorageFolders.TryGetFolderAsync`** (`git mv`, so history follows). Behaviour is
+unchanged.

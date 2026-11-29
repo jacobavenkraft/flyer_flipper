@@ -10,7 +10,7 @@ public sealed class StorageProviderFolderPicker : IFolderPicker
 {
     public async Task<string?> PickFolderAsync(string? startIn, string? title = null)
     {
-        if (StorageLocations.TopLevelForDialogs() is not { StorageProvider: { CanPickFolder: true } storage })
+        if (AppWindows.Topmost() is not { StorageProvider: { CanPickFolder: true } storage })
         {
             return null;
         }
@@ -19,7 +19,7 @@ public sealed class StorageProviderFolderPicker : IFolderPicker
         {
             Title = title ?? "Choose an image folder",
             AllowMultiple = false,
-            SuggestedStartLocation = await StorageLocations.TryGetFolderAsync(storage, startIn),
+            SuggestedStartLocation = await StorageFolders.TryGetFolderAsync(storage, startIn),
         };
 
         var folders = await storage.OpenFolderPickerAsync(options);

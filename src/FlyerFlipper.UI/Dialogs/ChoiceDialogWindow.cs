@@ -103,7 +103,7 @@ public sealed class WindowChoiceDialog : IChoiceDialog
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        if (StorageLocations.TopWindow() is not { } owner)
+        if (AppWindows.Topmost() is not { } owner)
         {
             // No window to be modal over: treat as declined rather than guess.
             return request.CancelIndex;

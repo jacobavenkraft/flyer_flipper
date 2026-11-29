@@ -296,7 +296,7 @@ Per decision 28 (see the 14b details at the end of 28g).
   that would land on an original), `ImageExporter` (sequential, collects failures, cancellable).
 - `UI`: `ExportViewModel` + `ExportDialogWindow` (modal, own chrome, centred by `DialogPositioner`;
   options → progress → summary), `IExportDialog`, File → *Export All Images…* (Ctrl+Shift+E).
-  `StorageLocations.TopWindow()` makes the folder picker and the choice dialog belong to the Export
+  `AppWindows.Topmost()` makes the folder picker and the choice dialog belong to the Export
   dialog while it is open. `IFolderPicker` takes an optional title.
 - **Automated verification:** planner, exporter, preferences and settings round-trip tests; view-model
   and headless window tests (existing-files prompt, skip/overwrite/cancel, failures, cancel while

@@ -19,7 +19,7 @@ public sealed class WindowExportDialog : IExportDialog
 
     public async Task ShowAsync()
     {
-        if (StorageLocations.TopWindow() is not { } owner)
+        if (AppWindows.Topmost() is not { } owner)
         {
             return;
         }
