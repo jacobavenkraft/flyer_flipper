@@ -18,8 +18,19 @@ public sealed class FileSystemImageSource : IImageSource
             throw new DirectoryNotFoundException($"Folder not found: {root}");
         }
 
+        // A blank format wildcard means no formats were chosen (decision 29b): the folder must still exist,
+        // but nothing matches. A blank name wildcard means any name.
         var formatPatterns = ParseWildcards(query.FormatWildcard);
+        if (formatPatterns.Length == 0)
+        {
+            return [];
+        }
+
         var namePatterns = ParseWildcards(query.NameWildcard);
+        if (namePatterns.Length == 0)
+        {
+            namePatterns = ["*"];
+        }
 
         var options = new EnumerationOptions
         {
@@ -37,7 +48,7 @@ public sealed class FileSystemImageSource : IImageSource
             var fileName = Path.GetFileName(path.AsSpan());
             if (MatchesAny(fileName, formatPatterns) && MatchesAny(fileName, namePatterns))
             {
-                results.Add(new ImageReference(path));
+                results.Add(new ImageReference(path, Path.GetRelativePath(root, path)));
             }
         }
 
@@ -58,11 +69,8 @@ public sealed class FileSystemImageSource : IImageSource
     }
 
     private static string[] ParseWildcards(string? wildcard)
-    {
-        var patterns = (wildcard ?? string.Empty)
+        => (wildcard ?? string.Empty)
             .Split(WildcardSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        return patterns.Length == 0 ? ["*"] : patterns;
-    }
 
     private static bool MatchesAny(ReadOnlySpan<char> fileName, string[] patterns)
     {

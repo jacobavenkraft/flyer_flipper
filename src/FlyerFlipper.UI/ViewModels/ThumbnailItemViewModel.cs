@@ -36,7 +36,8 @@ public sealed partial class ThumbnailItemViewModel : ObservableObject
     /// <summary>Position in the image catalog.</summary>
     public int Index { get; }
 
-    public string FileName => Reference.FileName;
+    /// <summary>The label under the thumbnail: the relative path, so subfolder images can be told apart (decision 29f).</summary>
+    public string DisplayName => Reference.DisplayName;
 
     public bool HasError => ErrorMessage is not null;
 

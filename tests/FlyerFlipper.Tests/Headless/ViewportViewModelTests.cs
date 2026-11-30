@@ -21,7 +21,7 @@ public class ViewportViewModelTests
 
         Assert.Equal(ViewportMode.Single, app.Viewport.Mode);
         Assert.Equal(3, app.Viewport.CurrentIndex);
-        Assert.Equal("image03.png", app.Single.FileName);
+        Assert.Equal("image03.png", app.Single.DisplayName);
         Assert.Equal("4 / 5", app.Single.PositionText);
         Assert.False(app.Single.IsLoading);
     }
@@ -44,7 +44,7 @@ public class ViewportViewModelTests
 
         Assert.Equal(1, SingleLoads(3)); // shown from the pre-decoded neighbour, not decoded again
         Assert.Equal(0, SingleLoads(0));
-        Assert.Equal("image03.png", app.Single.FileName);
+        Assert.Equal("image03.png", app.Single.DisplayName);
     }
 
     [AvaloniaFact]
@@ -109,7 +109,7 @@ public class ViewportViewModelTests
         await AppHarness.WaitUntilAsync(() => app.Single.Image is not null && app.Single.PositionText == "1 / 2");
 
         Assert.Equal(ViewportMode.Single, app.Viewport.Mode);
-        Assert.Equal("image00.png", app.Single.FileName);
+        Assert.Equal("image00.png", app.Single.DisplayName);
     }
 
     [AvaloniaFact]

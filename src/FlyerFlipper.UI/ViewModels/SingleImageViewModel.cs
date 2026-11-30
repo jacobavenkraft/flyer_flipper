@@ -25,7 +25,7 @@ public sealed partial class SingleImageViewModel : ObservableObject, IDisposable
     private Bitmap? _image;
 
     [ObservableProperty]
-    private string _fileName = string.Empty;
+    private string _displayName = string.Empty;
 
     [ObservableProperty]
     private string _positionText = string.Empty;
@@ -114,7 +114,7 @@ public sealed partial class SingleImageViewModel : ObservableObject, IDisposable
         if (IsActive && (uint)index < (uint)_store.Images.Count)
         {
             var slot = _store.GetFullImage(index);
-            FileName = _store.Images[index].FileName;
+            DisplayName = _store.Images[index].DisplayName;
             PositionText = $"{index + 1} / {_store.Images.Count}";
             Image = slot.Image;
             _displayedIndex = slot.Image is null ? -1 : index;

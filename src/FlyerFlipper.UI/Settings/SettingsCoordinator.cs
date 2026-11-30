@@ -98,6 +98,7 @@ public sealed class SettingsCoordinator : IDisposable
         }
 
         _export.Current = _loaded.Export ?? new ExportSettings();
+        _imageSource.ApplySettings(_loaded.Source ?? new SourceSettings());
 
         if (_loaded.ActiveProcessorTab is { } tab)
         {
@@ -125,7 +126,7 @@ public sealed class SettingsCoordinator : IDisposable
 
                 if (_catalog.Query is not null && _catalog.Images.Count > 0)
                 {
-                    _viewport.Select(IndexOfFile(_loaded.ViewedImageFileName) ?? 0);
+                    _viewport.Select(IndexOfImage(_loaded.ViewedImagePath, _loaded.ViewedImageFileName) ?? 0);
                     if (_loaded.ViewportMode == ViewportMode.Single)
                     {
                         _viewport.ShowSingle();
@@ -180,25 +181,39 @@ public sealed class SettingsCoordinator : IDisposable
             LastFolder = _catalog.Query?.RootPath ?? _loaded.LastFolder,
             Orientation = _layout.Orientation,
             ViewportMode = noFolderLoaded ? _loaded.ViewportMode : _viewport.Mode,
-            ViewedImageFileName = noFolderLoaded ? _loaded.ViewedImageFileName : _viewport.CurrentImage?.FileName,
+            ViewedImagePath = noFolderLoaded
+                ? _loaded.ViewedImagePath ?? _loaded.ViewedImageFileName
+                : _viewport.CurrentImage?.DisplayName,
             ScaleMode = _viewport.ScaleMode,
             ActiveProcessorTab = _tabs.SelectedHeader ?? _loaded.ActiveProcessorTab,
             Window = _windowPlacement.Current ?? _loaded.Window,
             Export = _export.Current,
+            Source = _imageSource.Settings,
             Processors = processors,
         };
     }
 
-    private int? IndexOfFile(string? fileName)
+    /// <summary>
+    /// The saved image's index: found by its path relative to the folder (decision 29g), or, for a file written
+    /// before Slice 15, by its file name.
+    /// </summary>
+    private int? IndexOfImage(string? relativePath, string? legacyFileName)
     {
-        if (fileName is null)
+        if (relativePath is not null)
         {
-            return null;
+            return IndexWhere(image => string.Equals(image.DisplayName, relativePath, StringComparison.OrdinalIgnoreCase));
         }
 
+        return legacyFileName is null
+            ? null
+            : IndexWhere(image => string.Equals(image.FileName, legacyFileName, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private int? IndexWhere(Func<ImageReference, bool> match)
+    {
         for (var i = 0; i < _catalog.Images.Count; i++)
         {
-            if (string.Equals(_catalog.Images[i].FileName, fileName, StringComparison.OrdinalIgnoreCase))
+            if (match(_catalog.Images[i]))
             {
                 return i;
             }
@@ -216,6 +231,7 @@ public sealed class SettingsCoordinator : IDisposable
         _viewport.ScaleModeChanged += OnScaleModeChanged;
         _windowPlacement.Changed += OnChanged;
         _export.Changed += OnChanged;
+        _imageSource.SettingsChanged += OnChanged;
         _tabs.PropertyChanged += OnTabsPropertyChanged;
         foreach (var processor in _processors)
         {
@@ -306,6 +322,7 @@ public sealed class SettingsCoordinator : IDisposable
         _viewport.ScaleModeChanged -= OnScaleModeChanged;
         _windowPlacement.Changed -= OnChanged;
         _export.Changed -= OnChanged;
+        _imageSource.SettingsChanged -= OnChanged;
         _tabs.PropertyChanged -= OnTabsPropertyChanged;
         foreach (var processor in _processors)
         {

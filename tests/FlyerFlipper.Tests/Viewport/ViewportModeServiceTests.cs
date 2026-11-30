@@ -215,6 +215,51 @@ public class ViewportModeServiceTests
     }
 
     [Fact]
+    public void CatalogReplaced_StillHoldingTheCurrentImage_KeepsIt_AndStaysInSingleView()
+    {
+        var service = CreateWithImages(5);
+        service.ShowSingle(3);
+        var current = service.CurrentImage;
+        var raised = 0;
+        service.CurrentImageChanged += (_, _) => raised++;
+
+        // A filter that keeps images 1 and 3 (decision 29e).
+        _images = [_images[1], _images[3]];
+        _catalog.Raise(c => c.ImagesChanged += null, EventArgs.Empty);
+
+        Assert.Equal(ViewportMode.Single, service.Mode);
+        Assert.Equal(1, service.CurrentIndex);
+        Assert.Equal(current, service.CurrentImage);
+        Assert.Equal(1, raised);
+    }
+
+    [Fact]
+    public void CatalogReplaced_WithoutTheCurrentImage_GoesToTheFirst()
+    {
+        var service = CreateWithImages(5);
+        service.ShowSingle(4);
+
+        ReplaceCatalog(3);
+
+        Assert.Equal(ViewportMode.Single, service.Mode);
+        Assert.Equal(0, service.CurrentIndex);
+    }
+
+    [Fact]
+    public void CatalogReplaced_TracksTheImageMovedToBeforeTheReplacement()
+    {
+        var service = CreateWithImages(5);
+        service.Select(1);
+        service.MoveNext();
+        var current = service.CurrentImage;
+
+        _images = [_images[0], _images[2], _images[4]];
+        _catalog.Raise(c => c.ImagesChanged += null, EventArgs.Empty);
+
+        Assert.Equal(current, service.CurrentImage);
+    }
+
+    [Fact]
     public void CatalogReplacedWithEmpty_ReturnsToGrid()
     {
         var service = CreateWithImages(5);

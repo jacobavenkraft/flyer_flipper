@@ -3,6 +3,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="using:FlyerFlipper.UI.ViewModels"
+             xmlns:local="using:FlyerFlipper.UI.Views"
              mc:Ignorable="d" d:DesignWidth="400"
              x:Class="FlyerFlipper.UI.Views.ImageSourceView"
              x:DataType="vm:ImageSourceViewModel">
@@ -40,6 +41,41 @@
               Content="Load"
               Command="{Binding LoadFolderCommand}"/>
     </Grid>
+
+    <!--
+      Source options (decision 29). Changes apply at once; the row wraps in the narrow horizontal layout.
+      The labels share one width so that, wrapped onto their own lines, the Formats and Names boxes line up.
+    -->
+    <WrapPanel x:Name="SourceOptions" ItemSpacing="16" LineSpacing="6" Grid.IsSharedSizeScope="True">
+      <CheckBox x:Name="IncludeSubfoldersInput"
+                Content="Include subfolders"
+                IsChecked="{Binding IncludeSubfolders}"/>
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" SharedSizeGroup="OptionLabel"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <TextBlock Text="Formats" VerticalAlignment="Center" Margin="0,0,8,0"/>
+        <local:FormatsDropDown x:Name="FormatsInput" Grid.Column="1" MinWidth="170"/>
+      </Grid>
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" SharedSizeGroup="OptionLabel"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <TextBlock Text="Names" VerticalAlignment="Center" Margin="0,0,8,0"/>
+        <TextBox x:Name="NameWildcardInput"
+                 Grid.Column="1"
+                 Width="140"
+                 Text="{Binding NameWildcard}"
+                 Watermark="*"
+                 ToolTip.Tip="File-name wildcards, e.g. IMG_*;PIC_*. Applied on Enter.">
+          <TextBox.KeyBindings>
+            <KeyBinding Gesture="Enter" Command="{Binding CommitOptionsCommand}"/>
+          </TextBox.KeyBindings>
+        </TextBox>
+      </Grid>
+    </WrapPanel>
 
     <TextBlock Classes="status"
                Classes.error="{Binding HasError}"

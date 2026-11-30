@@ -94,14 +94,45 @@ public class FileSystemImageSourceTests : IDisposable
     }
 
     [Fact]
-    public void Enumerate_BlankWildcards_MatchEverything()
+    public void Enumerate_BlankNameWildcard_MatchesEveryName()
     {
         _temp.CreateFile("a.png");
         _temp.CreateFile("b.txt");
 
-        var images = _source.Enumerate(new ImageSourceQuery(_temp.Path, FormatWildcard: "", NameWildcard: " ; "));
+        var images = _source.Enumerate(new ImageSourceQuery(_temp.Path, FormatWildcard: "*", NameWildcard: " ; "));
 
         Assert.Equal(["a.png", "b.txt"], FileNames(images));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ; , ")]
+    public void Enumerate_BlankFormatWildcard_SelectsNothing(string formats)
+    {
+        _temp.CreateFile("a.png");
+
+        var images = _source.Enumerate(new ImageSourceQuery(_temp.Path, FormatWildcard: formats));
+
+        Assert.Empty(images);
+    }
+
+    [Fact]
+    public void Enumerate_BlankFormatWildcard_StillRequiresTheFolder()
+    {
+        Assert.Throws<DirectoryNotFoundException>(
+            () => _source.Enumerate(new ImageSourceQuery(Path.Combine(_temp.Path, "missing"), FormatWildcard: "")));
+    }
+
+    [Fact]
+    public void Enumerate_SetsPathRelativeToTheFolder()
+    {
+        _temp.CreateFile("top.png");
+        _temp.CreateFile(Path.Combine("2024", "flyer.png"));
+
+        var images = _source.Enumerate(new ImageSourceQuery(_temp.Path, Recursive: true));
+
+        Assert.Equal([Path.Combine("2024", "flyer.png"), "top.png"], images.Select(i => i.RelativePath));
+        Assert.Equal([Path.Combine("2024", "flyer.png"), "top.png"], images.Select(i => i.DisplayName));
     }
 
     [Fact]

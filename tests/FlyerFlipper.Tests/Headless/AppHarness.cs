@@ -36,7 +36,8 @@ internal sealed class AppHarness : IDisposable
     public AppHarness()
     {
         _source.Setup(s => s.Enumerate(It.IsAny<ImageSourceQuery>(), It.IsAny<CancellationToken>()))
-            .Returns(() => _images);
+            // Like the real source: a blank format wildcard (no formats checked) selects nothing.
+            .Returns((ImageSourceQuery q, CancellationToken _) => q.FormatWildcard.Length == 0 ? [] : _images);
 
         Catalog = new ImageCatalog(_source.Object);
         Layout = new LayoutModeService();
@@ -151,6 +152,9 @@ internal sealed class AppHarness : IDisposable
         => _images = Enumerable.Range(0, imageCount)
             .Select(i => new ImageReference(Path.Combine(Folder, $"image{i:D2}.png")))
             .ToArray();
+
+    /// <summary>Sets exactly the images the fake source returns, without loading them.</summary>
+    public void SetImages(params ImageReference[] images) => _images = images;
 
     public async Task LoadFolderAsync(int imageCount)
     {

@@ -34,8 +34,9 @@ public sealed class JsonSettingsStore : ISettingsStore
         try
         {
             using var stream = new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            return JsonSerializer.Deserialize(stream, AppSettingsJsonContext.Default.AppSettings)
+            var settings = JsonSerializer.Deserialize(stream, AppSettingsJsonContext.Default.AppSettings)
                 ?? throw new JsonException("The settings file contains null.");
+            return settings.Repaired();
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException)
         {

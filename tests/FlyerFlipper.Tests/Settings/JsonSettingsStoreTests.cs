@@ -1,6 +1,8 @@
 using System.Text.Json;
 using FlyerFlipper.Core.Layout;
+using FlyerFlipper.Core.Export;
 using FlyerFlipper.Core.Settings;
+using FlyerFlipper.Core.Source;
 using FlyerFlipper.Core.Viewport;
 using FlyerFlipper.Infrastructure.Settings;
 using FlyerFlipper.Tests.TestSupport;
@@ -26,7 +28,7 @@ public class JsonSettingsStoreTests : IDisposable
         LastFolder = @"D:\flyers",
         Orientation = LayoutOrientation.Horizontal,
         ViewportMode = ViewportMode.Single,
-        ViewedImageFileName = "Austin_TX.jpg",
+        ViewedImagePath = "Austin_TX.jpg",
         ScaleMode = ViewportScaleMode.ActualSize,
         ActiveProcessorTab = "Resize",
         Window = new WindowPlacement(-1200, 80, 1024.5, 700, IsMaximized: true),
@@ -63,7 +65,7 @@ public class JsonSettingsStoreTests : IDisposable
         Assert.Equal(saved.LastFolder, loaded.LastFolder);
         Assert.Equal(saved.Orientation, loaded.Orientation);
         Assert.Equal(saved.ViewportMode, loaded.ViewportMode);
-        Assert.Equal(saved.ViewedImageFileName, loaded.ViewedImageFileName);
+        Assert.Equal(saved.ViewedImagePath, loaded.ViewedImagePath);
         Assert.Equal(saved.ScaleMode, loaded.ScaleMode);
         Assert.Equal(saved.ActiveProcessorTab, loaded.ActiveProcessorTab);
         Assert.Equal(saved.Window, loaded.Window);
@@ -202,5 +204,70 @@ public class JsonSettingsStoreTests : IDisposable
         Assert.Equal(
             new FlyerFlipper.Core.Export.ExportSettings { Format = FlyerFlipper.Core.Export.ImageFileFormat.Png },
             new JsonSettingsStore(SettingsPath).Load().Export);
+    }
+
+    // ---- Slice 15: source options and repairs (decision 29) ----------------------------------------
+
+    [Fact]
+    public void SourceSettings_RoundTrip_WithTheFormatsByName()
+    {
+        var store = new JsonSettingsStore(SettingsPath);
+        var source = new SourceSettings(true, [ImageFileFormat.Jpeg, ImageFileFormat.Webp], "IMG_*");
+
+        store.Save(new AppSettings { Source = source, ViewedImagePath = Path.Combine("2024", "a.png") });
+        var loaded = store.Load();
+
+        Assert.Equal(source, loaded.Source);
+        Assert.Equal(Path.Combine("2024", "a.png"), loaded.ViewedImagePath);
+        var json = File.ReadAllText(SettingsPath);
+        Assert.Contains("\"Webp\"", json);
+        Assert.DoesNotContain("viewedImageFileName", json); // only read, for older files
+    }
+
+    [Fact]
+    public void SourceSettings_NoFormats_RoundTripAsEmpty_NotAsAll()
+    {
+        var store = new JsonSettingsStore(SettingsPath);
+
+        store.Save(new AppSettings { Source = new SourceSettings(Formats: []) });
+
+        Assert.Empty(store.Load().Source!.SelectedFormats);
+    }
+
+    [Fact]
+    public void APartialSourceEntry_KeepsTheDefaultsForWhatIsMissing()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
+        File.WriteAllText(SettingsPath, """{"version":1,"source":{"includeSubfolders":true}}""");
+
+        Assert.Equal(new SourceSettings(IncludeSubfolders: true), new JsonSettingsStore(SettingsPath).Load().Source);
+    }
+
+    [Fact]
+    public void AnOlderFile_HasNoSourceSettings_AndKeepsItsViewedFileName()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
+        File.WriteAllText(SettingsPath, """{"version":1,"viewedImageFileName":"a.png"}""");
+
+        var settings = new JsonSettingsStore(SettingsPath).Load();
+
+        Assert.Null(settings.Source);
+        Assert.Equal("a.png", settings.ViewedImageFileName);
+        Assert.Null(settings.ViewedImagePath);
+    }
+
+    [Theory]
+    [InlineData("""{"lastFolder":"D:\\flyers"}""")]
+    [InlineData("""{"version":0,"processors":null}""")]
+    public void AFileMissingProcessorsOrVersion_IsRepaired(string contents)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
+        File.WriteAllText(SettingsPath, contents);
+
+        var settings = new JsonSettingsStore(SettingsPath).Load();
+
+        Assert.NotNull(settings.Processors);
+        Assert.Empty(settings.Processors);
+        Assert.Equal(AppSettings.CurrentVersion, settings.Version);
     }
 }

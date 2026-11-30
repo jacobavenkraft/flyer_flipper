@@ -54,7 +54,7 @@ public class ThumbnailGridMouseTests
         await AppHarness.WaitUntilAsync(() => app.Single.Image is not null);
 
         Assert.Equal(ViewportMode.Single, app.Viewport.Mode);
-        Assert.Equal("image03.png", app.Single.FileName);
+        Assert.Equal("image03.png", app.Single.DisplayName);
     }
 
     [AvaloniaFact]

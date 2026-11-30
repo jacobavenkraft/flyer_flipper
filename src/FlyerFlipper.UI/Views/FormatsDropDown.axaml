@@ -1,0 +1,99 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:FlyerFlipper.UI.ViewModels"
+             mc:Ignorable="d" d:DesignWidth="160"
+             x:Class="FlyerFlipper.UI.Views.FormatsDropDown"
+             x:DataType="vm:ImageSourceViewModel">
+
+  <!--
+    A combo box that picks several formats (decision 29b): closed, the text lists the checked formats;
+    open, a checked list. A ToggleButton dressed in the Fluent ComboBox colours, plus a light-dismiss Popup.
+    Closing the popup (by any route) sets IsFormatsDropDownOpen false, which applies the selection.
+  -->
+  <UserControl.Styles>
+    <Style Selector="ToggleButton.combo">
+      <Setter Property="Background" Value="{DynamicResource ComboBoxBackground}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource ComboBoxBorderBrush}"/>
+      <Setter Property="BorderThickness" Value="{DynamicResource ComboBoxBorderThemeThickness}"/>
+      <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}"/>
+      <Setter Property="Padding" Value="12,5,8,7"/>
+      <Setter Property="MinHeight" Value="32"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    </Style>
+    <!--
+      A real ComboBox doesn't shrink when pressed, and the Fluent toggle's scale(0.98) also misplaces the list:
+      the Popup places itself from the button's rendered (shrunken) transform when the click opens it, and only
+      re-places when the button's layout bounds change, so the list would cover the bottom border by a pixel or two.
+    -->
+    <Style Selector="ToggleButton.combo:pressed">
+      <Setter Property="RenderTransform" Value="none"/>
+    </Style>
+    <Style Selector="ToggleButton.combo:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource ComboBoxBackgroundPointerOver}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource ComboBoxBorderBrushPointerOver}"/>
+    </Style>
+    <!-- Checked only means "open": keep the closed look rather than the accent fill of a checked toggle. -->
+    <Style Selector="ToggleButton.combo:checked /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource ComboBoxBackgroundPressed}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource ComboBoxBorderBrushPressed}"/>
+      <Setter Property="Foreground" Value="{DynamicResource ComboBoxForeground}"/>
+    </Style>
+    <Style Selector="ToggleButton.combo:pressed /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource ComboBoxBackgroundPressed}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource ComboBoxBorderBrushPressed}"/>
+      <Setter Property="Foreground" Value="{DynamicResource ComboBoxForeground}"/>
+    </Style>
+    <Style Selector="ToggleButton.combo:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+      <Setter Property="Background" Value="{DynamicResource ComboBoxBackgroundPointerOver}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource ComboBoxBorderBrushPointerOver}"/>
+      <Setter Property="Foreground" Value="{DynamicResource ComboBoxForeground}"/>
+    </Style>
+  </UserControl.Styles>
+
+  <Panel>
+    <ToggleButton x:Name="FormatsButton"
+                  Classes="combo"
+                  HorizontalAlignment="Stretch"
+                  IsChecked="{Binding IsFormatsDropDownOpen, Mode=TwoWay}"
+                  ToolTip.Tip="Image formats to load">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock x:Name="FormatsText"
+                   Text="{Binding FormatsText}"
+                   VerticalAlignment="Center"
+                   TextTrimming="CharacterEllipsis"/>
+        <PathIcon Grid.Column="1"
+                  Margin="10,0,0,0"
+                  Width="12" Height="12"
+                  Foreground="{DynamicResource ComboBoxDropDownGlyphForeground}"
+                  Data="M1939 486L2029 576L1024 1581L19 576L109 486L1024 1401L1939 486Z"/>
+      </Grid>
+    </ToggleButton>
+
+    <Popup x:Name="FormatsPopup"
+           PlacementTarget="{Binding #FormatsButton}"
+           Placement="BottomEdgeAlignedLeft"
+           IsLightDismissEnabled="True"
+           IsOpen="{Binding IsFormatsDropDownOpen, Mode=TwoWay}"
+           MinWidth="{Binding #FormatsButton.Bounds.Width}">
+      <Border Background="{DynamicResource ComboBoxDropDownBackground}"
+              BorderBrush="{DynamicResource ComboBoxDropDownBorderBrush}"
+              BorderThickness="1"
+              CornerRadius="{DynamicResource OverlayCornerRadius}"
+              Padding="4">
+        <ItemsControl x:Name="FormatsList" ItemsSource="{Binding FormatOptions}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:SourceFormatOptionViewModel">
+              <CheckBox Content="{Binding Label}"
+                        IsChecked="{Binding IsChecked}"
+                        HorizontalAlignment="Stretch"
+                        Padding="8,0,12,0"/>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+    </Popup>
+  </Panel>
+
+</UserControl>

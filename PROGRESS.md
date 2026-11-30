@@ -1,6 +1,6 @@
 # Flyer Flipper — Progress log
 
-Last updated: 2026-11-28
+Last updated: 2026-11-29
 
 This is a session-resume checkpoint. Read this first (then `PLAN.md`) to pick up where we left off.
 
@@ -25,8 +25,11 @@ publishes clean.
 by the user 2026-11-27.** Suite at **423/423** on both platforms, both AOT publishes clean.
 **Slice 14a (save current image): DONE — committed (`d1fe2a4`) and approved by the user 2026-11-28.** Suite at
 **510/510** on both platforms, both AOT publishes clean.
-**Slice 14b (export all): IMPLEMENTED 2026-11-28 — checklist passed by the user 2026-11-29; user still reviewing, awaiting approval.** Not committed.
+**Slice 14b (export all): DONE — committed (`4e17e98`; review changes `d7d0137`, `d4fa9de`, `8460dae`, `e303519`) and approved by the user 2026-11-29.**
 Suite at **573/573** on both platforms after the 2026-11-29 review changes, both AOT publishes clean.
+**Slice 15 (source-selection options): IMPLEMENTED 2026-11-29 — awaiting manual verification.** Not committed.
+Manual checks passed. Two follow-up fixes from them (drop-down list overlap, label alignment) are in and
+await a re-check. Suite at **629/629** on both platforms.
 
 Old Slice 7 status line, kept for the record:
 **Slice 7 (polish + Linux verification): WAS IN PROGRESS** (started 2026-09-18; resumed 2026-09-20). Linux environment: **WSL2** (user's choice), Ubuntu 26.04.1. Automated verification is **green on both platforms** — 275/275 tests on Windows and Linux, clean AOT publish for `win-x64` and `linux-x64`. The user's first Linux smoke test found two real defects (theme, window placement); both are **fixed and verified**, and it is back with the user for re-verification and MVP acceptance.
@@ -1628,7 +1631,7 @@ window's placement restore:
 
 ---
 
-## Slice 14b — export all images (implemented 2026-11-28, awaiting verification)
+## Slice 14b — export all images (approved 2026-11-29; committed `4e17e98`, review changes `d7d0137`, `d4fa9de`, `8460dae`, `e303519`)
 
 File → *Export All Images…* (Ctrl+Shift+E) opens a modal dialog: folder, format, quality → progress with
 Cancel → summary. PLAN.md decision 28g (and its "details settled while building 14b") has the rules;
@@ -1697,7 +1700,7 @@ loaded. Nothing in the save path depended on single view, since it reloads from 
 amended. Tests: availability in both views, and the grid saving the selected thumbnail. Suite at
 **563/563** on Windows.
 
-- [ ] **Manual check:** in the grid, select a thumbnail, then use Ctrl+S or the File menu. The dialog
+- [x] **Manual check (user, 2026-11-29):** in the grid, select a thumbnail, then use Ctrl+S or the File menu. The dialog
       suggests that image's name, and the saved file is that image, processed.
 
 ### Change during review (user, 2026-11-29): Save As remembers its folder across restarts
@@ -1709,7 +1712,7 @@ or before the first save in the Export All folder, or else in the image's folder
 that has been deleted is skipped. The Export dialog now updates the preferences with `with`, so it no
 longer wipes the save folder. Decision 28f is amended. Suite at **568/568** on Windows.
 
-- [ ] **Manual check:** Save As somewhere other than the source folder, then restart the app. Save As
+- [x] **Manual check (user, 2026-11-29):** Save As somewhere other than the source folder, then restart the app. Save As
       opens in that folder. With no saved folder but an export folder set, it opens in the export
       folder.
 
@@ -1726,7 +1729,7 @@ failure (e.g. access denied) is shown in the dialog. Decision 28g(5) is amended.
 Verified after all three review changes: **573/573** on Windows and Linux (WSL); `win-x64` and
 `linux-x64` AOT publishes clean (only the pre-existing NU1903 advisory).
 
-- [ ] **Manual check:** type a folder that does not exist, nested two levels deep. *Yes* creates it and
+- [x] **Manual check (user, 2026-11-29):** type a folder that does not exist, nested two levels deep. *Yes* creates it and
       exports; *No* returns to the dialog with nothing created. A relative path such as `out` is refused.
 
 ### Tidy during review (user, 2026-11-29): window lookups moved out of `StorageLocations`
@@ -1737,3 +1740,76 @@ a `Window` is a `TopLevel`, so the pickers use its `StorageProvider` directly, a
 lookup was redundant. `MainWindow()` is now only the fallback inside `Topmost()`. The folder helper
 stays, renamed **`StorageFolders.TryGetFolderAsync`** (`git mv`, so history follows). Behaviour is
 unchanged.
+
+---
+
+## Slice 15 — source-selection options (implemented 2026-11-29, awaiting verification)
+
+A second row under the folder box: **Include subfolders**, a **Formats** drop-down (custom combo box:
+closed it lists the checked formats, open it is a checked list) and a **Names** wildcard box. Changes
+re-load the loaded folder at once. PLAN.md decision 29 has the rules; the Slice 15 entry lists the
+pieces.
+
+### Choices I made that were not in your answers (you may revise them)
+
+| Question | What it does now |
+|---|---|
+| A blank format wildcard? | Used to mean "every file"; now means **no files**. This is what *None* becomes. A blank *name* wildcard still means `*`. The folder must still exist. |
+| What does a reload do to the current image? | **Keeps it** if the new set still has it (by full path), and stays in single view; otherwise goes to the first image. Pressing Load on the same folder behaves the same way. |
+| Labels with subfolders | The grid and single view show the **path relative to the image folder** (`2024\flyer.jpg`). Top-level images look as before. |
+| Remembering the viewed image | Now by relative path (`viewedImagePath`), since file names stop being unique. An older file's `viewedImageFileName` is still read once, then no longer written. |
+| Cleared Names box | Becomes `*` when it is applied, so the box always shows what is in force. |
+| Pressing Load with an uncommitted Names edit | The edit counts for that load. |
+| Status with no formats | "No images: no formats are selected." (not an error). |
+| Settings hardening | A loaded `settings.json` missing `processors` (or with it null) gets an empty one, and a missing `version` becomes the current one. Before this, a hand-edited file without `processors` would have crashed the app at startup. |
+
+### Worth knowing
+
+- The drop-down is a `ToggleButton` styled with the Fluent ComboBox's own resources plus a
+  light-dismiss `Popup` (`Views/FormatsDropDown.axaml`), not a new templated control. A test checks every
+  resource key it uses exists in both themes, since a misspelt key would just leave it unstyled.
+- The Names box commits on focus loss through a small `LostFocus` handler in `ImageSourceView`; I added
+  it to the "attached behaviors" item in Future enhancements.
+- `ImageReference` gained an optional `RelativePath` (set by `FileSystemImageSource`) and `DisplayName`.
+  `ThumbnailItemViewModel.FileName` and `SingleImageViewModel.FileName` are renamed `DisplayName`.
+- **Tooling:** the win-x64 AOT publish failed at link time with "'vswhere.exe' is not recognized". It
+  worked once `C:\Program Files (x86)\Microsoft Visual Studio\Installer` was on `PATH`. This is the
+  shell's environment, not the code. If you see it in your own publishes, that folder is missing from your PATH.
+
+### Verified
+
+| Check | Result |
+|---|---|
+| Windows: `dotnet test -c Release` | **627/627** (54 new) |
+| Linux (WSL): `dotnet test -c Release` | **627/627** |
+| `win-x64` Native AOT publish | clean (only the pre-existing NU1903 advisory) |
+| `linux-x64` Native AOT publish (inside WSL) | clean |
+
+### Follow-up fixes after the first manual pass (2026-11-29)
+
+The user's checks all passed, with two visual complaints, both fixed:
+
+- **The drop-down list covered the button's bottom border by 1–2 px** after a click opened it, until
+  something resized the button. Cause: the Fluent toggle shrinks to `scale(0.98)` while pressed, and
+  Avalonia's `Popup` places itself from the target's *rendered* transform when it opens. It re-places only
+  when the target's layout bounds change, which is why a width change fixed it. Fix: the `combo` toggle
+  keeps `RenderTransform="none"` when pressed, as a real ComboBox does. I confirmed it with screenshots of
+  the real app: a click-opened list now sits exactly where an automation-opened, unpressed one does.
+- **In horizontal layout the Names box didn't line up with the Formats box.** The labels now share a
+  width (`SharedSizeGroup="OptionLabel"` under `Grid.IsSharedSizeScope` on the WrapPanel), so the two
+  boxes' left edges align when wrapped. In the wide single-row layout, Names gets a few pixels more gap.
+- Two new headless tests (`SourceOptionsUiTests`); each failed with its fix undone. Suite **629/629** on
+  Windows and Linux (Debug).
+
+### Still to do
+
+- [ ] **Re-check (user):** the drop-down list sits under the button's border on the first open; in
+      horizontal layout the Formats and Names boxes line up on their left edges.
+- [x] **Manual verification (user):** on a folder with subfolders: toggling *Include subfolders*,
+      changing formats and typing a name filter each re-load at once (formats when the drop-down closes,
+      names on Enter or leaving the box); the drop-down text matches the checks, including *None*;
+      subfolder images show their relative path in the grid and single view; the current image survives
+      a filter that keeps it; options and the viewed subfolder image survive a restart; the row wraps
+      sensibly in horizontal layout (Ctrl+Shift+O).
+- [x] **WSLg:** the drop-down opens under its button and closes on a click outside, like other pop-ups.
+- [x] **Export with subfolders:** Export All from a folder loaded with subfolders recreates them.

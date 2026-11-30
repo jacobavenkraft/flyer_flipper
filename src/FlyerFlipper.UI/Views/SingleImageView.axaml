@@ -104,7 +104,7 @@
             HorizontalAlignment="Center"
             VerticalAlignment="Bottom">
       <StackPanel Orientation="Horizontal" Spacing="12">
-        <TextBlock Text="{Binding FileName}" Foreground="White" TextTrimming="CharacterEllipsis" MaxWidth="480"/>
+        <TextBlock Text="{Binding DisplayName}" Foreground="White" TextTrimming="CharacterEllipsis" MaxWidth="480"/>
         <TextBlock Text="{Binding PositionText}" Foreground="White" Opacity="0.7"/>
       </StackPanel>
     </Border>

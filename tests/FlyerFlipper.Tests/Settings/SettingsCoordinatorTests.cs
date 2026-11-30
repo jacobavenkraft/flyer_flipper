@@ -64,9 +64,13 @@ public class SettingsCoordinatorTests
         public Fixture(AppSettings saved)
         {
             _source.Setup(s => s.Enumerate(It.IsAny<ImageSourceQuery>(), It.IsAny<CancellationToken>()))
-                .Returns((ImageSourceQuery q, CancellationToken _) => _folders.TryGetValue(q.RootPath, out var images)
-                    ? images
-                    : throw new DirectoryNotFoundException($"Folder not found: {q.RootPath}"));
+                .Returns((ImageSourceQuery q, CancellationToken _) =>
+                {
+                    LastQuery = q;
+                    return _folders.TryGetValue(q.RootPath, out var images)
+                        ? images
+                        : throw new DirectoryNotFoundException($"Folder not found: {q.RootPath}");
+                });
 
             Store = new InMemorySettingsStore(saved);
             Catalog = new ImageCatalog(_source.Object);
@@ -78,6 +82,9 @@ public class SettingsCoordinatorTests
             Coordinator = new SettingsCoordinator(
                 Store, Catalog, Layout, Viewport, [Grayscale, Resize, new DiagnosticLoggingProcessorStub()], ImageSource, Tabs, Window, Export, Time);
         }
+
+        /// <summary>The query of the most recent load.</summary>
+        public ImageSourceQuery? LastQuery { get; private set; }
 
         public InMemorySettingsStore Store { get; }
 
@@ -108,7 +115,7 @@ public class SettingsCoordinatorTests
         public SettingsCoordinator Coordinator { get; }
 
         public void AddFolder(string path, params string[] fileNames)
-            => _folders[path] = fileNames.Select(n => new ImageReference(Path.Combine(path, n))).ToArray();
+            => _folders[path] = fileNames.Select(n => new ImageReference(Path.Combine(path, n), n)).ToArray();
 
         public async Task StartAsync()
         {
@@ -193,7 +200,7 @@ public class SettingsCoordinatorTests
         using var f = new Fixture(new AppSettings
         {
             LastFolder = @"D:\flyers",
-            ViewedImageFileName = "Boise_ID.jpg",
+            ViewedImagePath = "Boise_ID.jpg",
             ViewportMode = ViewportMode.Single,
         });
         f.AddFolder(@"D:\flyers", "Atlanta_GA.jpg", "Austin_TX.jpg", "Boise_ID.jpg", "Denver_CO.jpg");
@@ -212,7 +219,7 @@ public class SettingsCoordinatorTests
         using var f = new Fixture(new AppSettings
         {
             LastFolder = @"D:\flyers",
-            ViewedImageFileName = "Deleted.jpg",
+            ViewedImagePath = "Deleted.jpg",
             ViewportMode = ViewportMode.Single,
         });
         f.AddFolder(@"D:\flyers", "Atlanta_GA.jpg", "Austin_TX.jpg");
@@ -244,7 +251,7 @@ public class SettingsCoordinatorTests
 
         var saved = Assert.Single(f.Store.Saves);
         Assert.Equal(@"E:\unplugged", saved.LastFolder);
-        Assert.Equal("Boise_ID.jpg", saved.ViewedImageFileName);
+        Assert.Equal("Boise_ID.jpg", saved.ViewedImagePath);
         Assert.Equal(ViewportMode.Single, saved.ViewportMode);
     });
 
@@ -290,7 +297,7 @@ public class SettingsCoordinatorTests
 
         var saved = f.Store.Saves.Last();
         Assert.Equal(@"D:\flyers", saved.LastFolder);
-        Assert.Equal("c.jpg", saved.ViewedImageFileName);
+        Assert.Equal("c.jpg", saved.ViewedImagePath);
         Assert.Equal(ViewportMode.Single, saved.ViewportMode);
         Assert.Equal(new WindowPlacement(40, 50, 1200, 800, true), saved.Window);
     });
@@ -368,5 +375,78 @@ public class SettingsCoordinatorTests
         await f.ElapseSaveDelayAsync();
 
         Assert.Equal(saved with { Quality = 80 }, Assert.Single(f.Store.Saves).Export);
+    });
+
+    // ---- Source options and the viewed image (decision 29g) ----------------------------------------
+
+    [Fact]
+    public void SourceSettings_AreRestoredBeforeTheFolderLoads() => SingleThreadedContext.Run(async () =>
+    {
+        var source = new SourceSettings(true, [ImageFileFormat.Png], "IMG_*");
+        using var f = new Fixture(new AppSettings { LastFolder = @"D:\flyers", Source = source });
+        f.AddFolder(@"D:\flyers", "a.png");
+
+        await f.StartAsync();
+
+        Assert.Equal(source, f.ImageSource.Settings);
+        Assert.Equal(source.ToQuery(@"D:\flyers"), f.LastQuery);
+    });
+
+    [Fact]
+    public void SourceSettings_AreSavedWhenTheyChange() => SingleThreadedContext.Run(async () =>
+    {
+        using var f = new Fixture(new AppSettings());
+        await f.StartAsync();
+
+        f.ImageSource.NameWildcard = "PIC_*";
+        await f.ImageSource.CommitOptionsCommand.ExecuteAsync(null);
+        await f.ElapseSaveDelayAsync();
+
+        Assert.Equal(new SourceSettings(NameWildcard: "PIC_*"), Assert.Single(f.Store.Saves).Source);
+    });
+
+    [Fact]
+    public void AFileWithoutSourceSettings_UsesTheDefaults() => SingleThreadedContext.Run(async () =>
+    {
+        using var f = new Fixture(new AppSettings { Source = null });
+        await f.StartAsync();
+
+        Assert.Equal(new SourceSettings(), f.ImageSource.Settings);
+    });
+
+    [Fact]
+    public void ViewedImage_InASubfolder_IsSavedAndRestoredByRelativePath() => SingleThreadedContext.Run(async () =>
+    {
+        var nested = Path.Combine("2024", "same.jpg");
+        using var f = new Fixture(new AppSettings
+        {
+            LastFolder = @"D:\flyers",
+            Source = new SourceSettings(IncludeSubfolders: true),
+            ViewedImagePath = nested,
+        });
+        f.AddFolder(@"D:\flyers", Path.Combine("2023", "same.jpg"), nested, "same.jpg");
+
+        await f.StartAsync();
+        Assert.Equal(1, f.Viewport.CurrentIndex);
+
+        f.Viewport.Select(2);
+        await f.ElapseSaveDelayAsync();
+        Assert.Equal("same.jpg", Assert.Single(f.Store.Saves).ViewedImagePath);
+    });
+
+    [Fact]
+    public void ViewedImage_FromAFileBeforeSlice15_IsFoundByFileName() => SingleThreadedContext.Run(async () =>
+    {
+        using var f = new Fixture(new AppSettings { LastFolder = @"D:\flyers", ViewedImageFileName = "b.jpg" });
+        f.AddFolder(@"D:\flyers", "a.jpg", "b.jpg");
+
+        await f.StartAsync();
+        f.Layout.Toggle();
+        await f.ElapseSaveDelayAsync();
+
+        Assert.Equal(1, f.Viewport.CurrentIndex);
+        var saved = Assert.Single(f.Store.Saves);
+        Assert.Equal("b.jpg", saved.ViewedImagePath);
+        Assert.Null(saved.ViewedImageFileName);
     });
 }
