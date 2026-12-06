@@ -59,6 +59,9 @@ internal sealed class GatedImageLoader : IImageLoader
     /// <summary>File names in the order their decodes started (thumbnail and full-size alike).</summary>
     public ConcurrentQueue<string> Order { get; } = new();
 
+    /// <summary>Every buffer handed out, and whether it came from a pixel-memory scope (decision 30g).</summary>
+    public ConcurrentQueue<(Memory<byte> Pixels, bool InScope)> Buffers { get; } = new();
+
     /// <summary>How many decodes of <paramref name="reference"/> were reduced-size (thumbnail) ones.</summary>
     public int ReducedStarted(ImageReference reference) => _reduced.GetValueOrDefault(reference.FullPath);
 
@@ -98,8 +101,8 @@ internal sealed class GatedImageLoader : IImageLoader
             throw new ImageLoadException($"Corrupt image '{reference.FileName}'.");
         }
 
-        return new SourceImage(
-            reference,
-            new ImageBuffer(new byte[Width * Height * 4], Width, Height, Width * 4, ImagePixelFormat.Bgra8888Premultiplied));
+        var pixels = PixelMemory.Allocate(Width * Height * 4);
+        Buffers.Enqueue((pixels, PixelMemory.InScope));
+        return new SourceImage(reference, new ImageBuffer(pixels, Width, Height, Width * 4, ImagePixelFormat.Bgra8888Premultiplied));
     }
 }

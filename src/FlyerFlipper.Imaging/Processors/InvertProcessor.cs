@@ -54,7 +54,8 @@ public sealed class InvertProcessor : IConfigurableImageProcessor, IDisposable
         }
 
         var source = buffer.Pixels.Span;
-        var pixels = new byte[source.Length];
+        var memory = PixelMemory.Allocate(source.Length);
+        var pixels = memory.Span;
         source.CopyTo(pixels);
 
         for (var y = 0; y < buffer.Height; y++)
@@ -75,7 +76,7 @@ public sealed class InvertProcessor : IConfigurableImageProcessor, IDisposable
             }
         }
 
-        var inverted = new ImageBuffer(pixels, buffer.Width, buffer.Height, buffer.Stride, buffer.Format);
+        var inverted = new ImageBuffer(memory, buffer.Width, buffer.Height, buffer.Stride, buffer.Format);
         return input with { Buffer = inverted };
     }
 

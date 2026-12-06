@@ -12,6 +12,7 @@ public interface IDisplayImageFactory<out TImage>
     /// <summary>
     /// Copies <paramref name="buffer"/> into a new display image. Called on background threads.
     /// If <typeparamref name="TImage"/> is <see cref="IDisposable"/>, the store disposes it when released.
+    /// Must not keep <paramref name="buffer"/>: its memory is freed once the store's job ends (decision 30g).
     /// </summary>
     TImage Create(ImageBuffer buffer);
 }

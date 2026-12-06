@@ -81,7 +81,8 @@ public sealed class WarpProcessor : IConfigurableImageProcessor, IDisposable
         var twist = options.IntensityDegrees * Math.PI / 180.0;
 
         var source = buffer.Pixels.Span;
-        var pixels = new byte[source.Length];
+        var memory = PixelMemory.Allocate(source.Length);
+        var pixels = memory.Span;
         source.CopyTo(pixels);
 
         for (var y = 0; y < height; y++)
@@ -106,11 +107,11 @@ public sealed class WarpProcessor : IConfigurableImageProcessor, IDisposable
                 var sampleX = centreX + (dx * cos) + (dy * sin);
                 var sampleY = centreY - (dx * sin) + (dy * cos);
 
-                SampleBilinear(source, width, height, buffer.Stride, sampleX, sampleY, pixels.AsSpan(row + (x * 4), 4));
+                SampleBilinear(source, width, height, buffer.Stride, sampleX, sampleY, pixels.Slice(row + (x * 4), 4));
             }
         }
 
-        var warped = new ImageBuffer(pixels, width, height, buffer.Stride, buffer.Format);
+        var warped = new ImageBuffer(memory, width, height, buffer.Stride, buffer.Format);
         return input with { Buffer = warped };
     }
 

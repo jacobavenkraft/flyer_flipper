@@ -1,3 +1,4 @@
+using FlyerFlipper.Core.Imaging;
 using FlyerFlipper.Core.Pipeline;
 using FlyerFlipper.Core.Source;
 using FlyerFlipper.Core.Store;
@@ -714,5 +715,28 @@ public class ImageStoreTests
         await f.AllThumbnailsSettledAsync();
 
         Assert.Equal("image00.png", f.Loader.Order.First()); // the current image, not old index 15
+    });
+
+    /// <summary>
+    /// Pixel arrays are large-object-heap sized, and churning through them set off a full collection every
+    /// few thumbnails. Store jobs take their pixels from native memory and free it when done (decision 30g).
+    /// </summary>
+    [Fact]
+    public void StoreJobs_TakePixelsFromAScope_AndFreeThemWhenDone() => SingleThreadedContext.Run(async () =>
+    {
+        using var f = new Fixture();
+        await f.LoadFolderAsync(6);
+        f.Viewport.ShowSingle(2); // full-size loads too
+        await f.AllThumbnailsSettledAsync();
+        await SingleThreadedContext.WaitUntilAsync(() => f.Store.GetFullImage(2).State == ImageLoadState.Ready);
+        await Task.Delay(50); // let the job that made the last image finish
+
+        Assert.True(f.Loader.Buffers.Count >= 7); // six thumbnails and at least one full-size image
+        Assert.All(f.Loader.Buffers, b =>
+        {
+            Assert.True(b.InScope);
+            Assert.Throws<ObjectDisposedException>(() => b.Pixels.Span.Length);
+        });
+        Assert.False(PixelMemory.InScope); // nothing left behind on this thread
     });
 }

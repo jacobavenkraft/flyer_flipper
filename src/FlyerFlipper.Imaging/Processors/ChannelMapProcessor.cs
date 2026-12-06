@@ -54,7 +54,8 @@ public sealed class ChannelMapProcessor : IConfigurableImageProcessor, IDisposab
         }
 
         var source = buffer.Pixels.Span;
-        var pixels = new byte[source.Length];
+        var memory = PixelMemory.Allocate(source.Length);
+        var pixels = memory.Span;
         source.CopyTo(pixels);
 
         // Byte order within a pixel is B, G, R, A.
@@ -84,7 +85,7 @@ public sealed class ChannelMapProcessor : IConfigurableImageProcessor, IDisposab
             }
         }
 
-        var mapped = new ImageBuffer(pixels, buffer.Width, buffer.Height, buffer.Stride, buffer.Format);
+        var mapped = new ImageBuffer(memory, buffer.Width, buffer.Height, buffer.Stride, buffer.Format);
         return input with { Buffer = mapped };
     }
 

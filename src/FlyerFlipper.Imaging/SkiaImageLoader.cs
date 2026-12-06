@@ -35,8 +35,15 @@ public sealed class SkiaImageLoader : IImageLoader
 
         var size = minimumLongEdge is { } edge ? ReducedSize(codec, edge) : codec.Info.Size;
         var info = SkiaImageBuffers.CreateInfo(size.Width, size.Height);
-        using var decoded = new SKBitmap(info);
-        var result = codec.GetPixels(info, decoded.GetPixels());
+
+        // Decoded straight into the buffer (decision 30g): no intermediate bitmap to copy out of.
+        var decoded = SkiaImageBuffers.Allocate(info.Width, info.Height);
+        SKCodecResult result;
+        unsafe
+        {
+            using var pin = decoded.Pixels.Pin();
+            result = codec.GetPixels(info, (nint)pin.Pointer, decoded.Stride, SKCodecOptions.Default);
+        }
 
         // IncompleteInput still yields a usable (partially filled) image, as in browsers/viewers.
         if (result is not (SKCodecResult.Success or SKCodecResult.IncompleteInput))
@@ -46,8 +53,17 @@ public sealed class SkiaImageLoader : IImageLoader
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        using var oriented = SkiaOrientation.Apply(decoded, codec.EncodedOrigin);
-        return new SourceImage(reference, SkiaImageBuffers.ToImageBuffer(oriented ?? decoded));
+        if (codec.EncodedOrigin is SKEncodedOrigin.TopLeft)
+        {
+            return new SourceImage(reference, decoded);
+        }
+
+        using var wrapped = SkiaImageBuffers.WrapPinned(decoded, out var wrappedPin);
+        using (wrappedPin)
+        {
+            using var oriented = SkiaOrientation.Apply(wrapped, codec.EncodedOrigin)!;
+            return new SourceImage(reference, SkiaImageBuffers.ToImageBuffer(oriented));
+        }
     }
 
     /// <summary>

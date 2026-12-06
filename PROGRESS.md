@@ -30,8 +30,9 @@ Suite at **573/573** on both platforms after the 2026-11-29 review changes, both
 **Slice 15 (source-selection options): DONE — committed (`f9fb65b`; follow-up fixes `24e6fc2`) and approved by the user 2026-12-06.**
 All manual checks passed, including the four follow-up fixes (list overlap, click flash, label alignment,
 narrow-panel overflow). Suite at **631/631** on both platforms.
-**Slice 16 (large-folder thumbnail performance): IMPLEMENTED 2026-12-06 — awaiting manual verification.** Not committed.
-Suite at **650/650** on both platforms, both AOT publishes clean.
+**Slice 16 (large-folder thumbnail performance): IMPLEMENTED 2026-12-06 — awaiting manual verification.** Committed by the
+user (`d2e26f3`, cell background `9dfa764`). The garbage-collection follow-up (decision 30g) is **not committed**.
+Suite at **657/657** on both platforms, both AOT publishes clean.
 
 Old Slice 7 status line, kept for the record:
 **Slice 7 (polish + Linux verification): WAS IN PROGRESS** (started 2026-09-18; resumed 2026-09-20). Linux environment: **WSL2** (user's choice), Ubuntu 26.04.1. Automated verification is **green on both platforms** — 275/275 tests on Windows and Linux, clean AOT publish for `win-x64` and `linux-x64`. The user's first Linux smoke test found two real defects (theme, window placement); both are **fixed and verified**, and it is back with the user for re-verification and MVP acceptance.
@@ -1908,3 +1909,43 @@ reduced-size decoding for thumbnails; after a processor change, visible first, t
       A ready-made test folder of 2,500 images is in the scratchpad
       (`C:\Users\jacob\AppData\Local\Temp\claude\d2badf59290ce17a\97ba0e82-0ea7-457a-96dd-ac450f8d237f\scratchpad\bigfolder`).
 - [ ] **WSLg:** the virtualized grid scrolls and reflows the same on Linux.
+
+### Follow-ups after the first review (2026-12-06)
+
+- **Horizontal grid "cut off" at the right edge (`9dfa764`, committed by the user).** The scroll bar was
+  there. The Fluent scroll bar hides itself down to a thin line, and with 2,500 images its thumb is only a
+  few pixels wide. What looked wrong was the dark cell boxes: they read as a margin on three sides, with
+  boxes sliced at the fourth. The cells now have no background of their own (decision 30h). A margin
+  outside the scrolling area, so cells stop short of the window edge, was discussed and left for later.
+- **Constant full garbage collections while loading (decision 30g; not committed).** Every pixel array is
+  over 85 KB, so it goes on the large object heap, and filling that heap starts a full (gen 2) collection.
+  Each thumbnail allocated a decode copy and a thumbnail copy, plus one per enabled processor that makes a
+  new array. Now:
+  - `Core/Imaging/PixelMemory`: inside a scope, `Allocate` returns zeroed native memory (a
+    `MemoryManager<byte>`), freed when the scope ends. Outside a scope, it returns a managed array as
+    before. Scopes are per-thread and nest. Using freed memory throws `ObjectDisposedException` rather
+    than reading freed memory.
+  - `SkiaImageLoader` decodes straight into the buffer (one copy fewer everywhere). `ToImageBuffer` and
+    the Channels, Invert and Warp processors allocate through `PixelMemory`.
+  - `ImageStore` runs each full-size and thumbnail job in a scope. Results are already copied into display
+    images (the factory contract says so), so nothing outlives the job. The factory and processor docs
+    now say they must not keep a buffer.
+  - Save As and Export run outside a scope, so they're unchanged.
+
+  Measured:
+
+  | | Before | After |
+  |---|---|---|
+  | Benchmark, 1,000 thumbnails from the 2,500-image folder | 166 gen 2 collections, 653 MB allocated | 0 gen 2, 7 MB |
+  | Benchmark, 219 HKFY flyers | 38 gen 2, 160 MB | 0 gen 2, 1 MB |
+  | Real app, first 30 s loading 2,500 images (`dotnet-counters`) | 108 gen 2 (all in the first 3 s), 2,159 MB allocated | 1 gen 2, 29 MB |
+
+  Release builds switch EventSource off (the app publishes as Native AOT), so `dotnet-counters` reads
+  nothing. Measuring needs `System.Diagnostics.Tracing.EventSource.IsSupported` set to `true` in a scratch
+  build's `runtimeconfig.json`.
+
+| Check | Result |
+|---|---|
+| Windows and Linux (WSL): `dotnet test` | **657/657** (7 new: 6 `PixelMemoryTests`, 1 store test) |
+| `win-x64` and `linux-x64` Native AOT publishes | clean (only the pre-existing NU1903 advisory) |
+| Real app, HKFY flyers with processors on | thumbnails correct (screenshot) |

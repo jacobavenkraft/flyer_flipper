@@ -227,6 +227,8 @@ public sealed class ImageStore<TImage> : IImageStore<TImage>, IDisposable
             var (full, thumbnail) = await Task.Run(
                 () =>
                 {
+                    // Every buffer here is done with once copied into display images (decision 30g).
+                    using var pixels = PixelMemory.BeginScope();
                     var processed = _pipeline.Process(ProcessedImage.FromSource(_loader.Load(entry.Reference, token)), token).Buffer;
                     var fullImage = _factory.Create(processed);
                     try
@@ -354,6 +356,9 @@ public sealed class ImageStore<TImage> : IImageStore<TImage>, IDisposable
                     var thumbnail = await Task.Run(
                         () =>
                         {
+                            // Every buffer here is done with once copied into the display image (decision 30g).
+                            using var pixels = PixelMemory.BeginScope();
+
                             // Reduced-size decode (decision 30d): never smaller than the thumbnail itself.
                             var source = _loader.LoadAtLeast(entry.Reference, _options.ThumbnailMaxEdge, token);
                             token.ThrowIfCancellationRequested();

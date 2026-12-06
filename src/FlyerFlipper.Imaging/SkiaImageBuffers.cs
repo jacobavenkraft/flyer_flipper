@@ -12,6 +12,14 @@ internal static class SkiaImageBuffers
     public static SKImageInfo CreateInfo(int width, int height)
         => new(width, height, SKColorType.Bgra8888, SKAlphaType.Premul);
 
+    /// <summary>A zeroed, tightly packed buffer from <see cref="PixelMemory"/>.</summary>
+    public static ImageBuffer Allocate(int width, int height)
+    {
+        var stride = width * 4;
+        return new ImageBuffer(PixelMemory.Allocate((long)stride * height), width, height, stride, ImagePixelFormat.Bgra8888Premultiplied);
+    }
+
+    /// <summary>Copies <paramref name="bitmap"/> into a buffer from <see cref="PixelMemory"/>.</summary>
     public static unsafe ImageBuffer ToImageBuffer(SKBitmap bitmap)
     {
         if (bitmap.ColorType != SKColorType.Bgra8888 || bitmap.AlphaType != SKAlphaType.Premul)
@@ -20,8 +28,8 @@ internal static class SkiaImageBuffers
         }
 
         var stride = bitmap.RowBytes;
-        var pixels = new byte[(long)stride * bitmap.Height];
-        new ReadOnlySpan<byte>((void*)bitmap.GetPixels(), pixels.Length).CopyTo(pixels);
+        var pixels = PixelMemory.Allocate((long)stride * bitmap.Height);
+        new ReadOnlySpan<byte>((void*)bitmap.GetPixels(), pixels.Length).CopyTo(pixels.Span);
 
         return new ImageBuffer(pixels, bitmap.Width, bitmap.Height, stride, ImagePixelFormat.Bgra8888Premultiplied);
     }
