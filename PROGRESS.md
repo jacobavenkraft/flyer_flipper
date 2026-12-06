@@ -1,6 +1,6 @@
 # Flyer Flipper — Progress log
 
-Last updated: 2026-11-29
+Last updated: 2026-12-06
 
 This is a session-resume checkpoint. Read this first (then `PLAN.md`) to pick up where we left off.
 
@@ -27,9 +27,9 @@ by the user 2026-11-27.** Suite at **423/423** on both platforms, both AOT publi
 **510/510** on both platforms, both AOT publishes clean.
 **Slice 14b (export all): DONE — committed (`4e17e98`; review changes `d7d0137`, `d4fa9de`, `8460dae`, `e303519`) and approved by the user 2026-11-29.**
 Suite at **573/573** on both platforms after the 2026-11-29 review changes, both AOT publishes clean.
-**Slice 15 (source-selection options): IMPLEMENTED 2026-11-29 — awaiting manual verification.** Committed by the user (`f9fb65b`); the follow-up fixes below are not committed.
-Manual checks passed. Four follow-up fixes from them (list overlap, click flash, label alignment, narrow-panel overflow) are in and
-await a re-check. Suite at **631/631** on both platforms.
+**Slice 15 (source-selection options): DONE — committed (`f9fb65b`; follow-up fixes `24e6fc2`) and approved by the user 2026-12-06.**
+All manual checks passed, including the four follow-up fixes (list overlap, click flash, label alignment,
+narrow-panel overflow). Suite at **631/631** on both platforms.
 
 Old Slice 7 status line, kept for the record:
 **Slice 7 (polish + Linux verification): WAS IN PROGRESS** (started 2026-09-18; resumed 2026-09-20). Linux environment: **WSL2** (user's choice), Ubuntu 26.04.1. Automated verification is **green on both platforms** — 275/275 tests on Windows and Linux, clean AOT publish for `win-x64` and `linux-x64`. The user's first Linux smoke test found two real defects (theme, window placement); both are **fixed and verified**, and it is back with the user for re-verification and MVP acceptance.
@@ -1743,7 +1743,7 @@ unchanged.
 
 ---
 
-## Slice 15 — source-selection options (implemented 2026-11-29, awaiting verification)
+## Slice 15 — source-selection options (DONE; approved 2026-12-06)
 
 A second row under the folder box: **Include subfolders**, a **Formats** drop-down (custom combo box:
 closed it lists the checked formats, open it is a checked list) and a **Names** wildcard box. Changes
@@ -1818,7 +1818,7 @@ The user's checks all passed, with two visual complaints, both fixed:
 
 ### Still to do
 
-- [ ] **Re-check (user):** the drop-down list sits under the button's border on the first open; a click
+- [x] **Re-check (user):** the drop-down list sits under the button's border on the first open; a click
       no longer flashes (pressed → hover → normal, like the stock ComboBoxes on the Channels tab); in
       horizontal layout the Formats and Names boxes line up on their left edges, and the Formats box fits
       inside the panel (230 px wide in the vertical layout).

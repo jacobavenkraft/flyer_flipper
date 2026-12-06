@@ -305,7 +305,7 @@ Per decision 28 (see the 14b details at the end of 28g).
 - **Manual verification (STOP — wait for user):** export a real folder in each format; confirm the
   overwrite prompt, skipping, cancellation part-way, and that a failing file does not stop the rest.
 
-### Slice 15 — Source-selection options (implemented; awaiting manual verification)
+### Slice 15 — Source-selection options (verified; approved 2026-12-06)
 
 Per decision 29.
 
