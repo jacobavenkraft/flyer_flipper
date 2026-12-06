@@ -52,7 +52,7 @@
                           Width="180" Height="200" Margin="6"
                           CornerRadius="4"
                           BorderThickness="2"
-                          Background="{DynamicResource SystemChromeLowColor}"
+                          Background="Transparent"
                           Cursor="Hand"
                           ToolTip.Tip="{Binding Reference.FullPath}">
                     <Grid RowDefinitions="*,Auto">
