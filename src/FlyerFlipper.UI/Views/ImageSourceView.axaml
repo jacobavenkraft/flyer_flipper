@@ -53,10 +53,12 @@
       <Grid>
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="Auto" SharedSizeGroup="OptionLabel"/>
-          <ColumnDefinition Width="Auto"/>
+          <!-- A star column passes the row's real width down, so the box can give way in the narrow panel. -->
+          <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
         <TextBlock Text="Formats" VerticalAlignment="Center" Margin="0,0,8,0"/>
-        <local:FormatsDropDown x:Name="FormatsInput" Grid.Column="1" MinWidth="170"/>
+        <!-- PreferredWidth, not MinWidth: MinWidth can't shrink, so it overflowed the 300 px side panel. -->
+        <local:FormatsDropDown x:Name="FormatsInput" Grid.Column="1" PreferredWidth="230"/>
       </Grid>
       <Grid>
         <Grid.ColumnDefinitions>

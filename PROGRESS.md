@@ -27,9 +27,9 @@ by the user 2026-11-27.** Suite at **423/423** on both platforms, both AOT publi
 **510/510** on both platforms, both AOT publishes clean.
 **Slice 14b (export all): DONE — committed (`4e17e98`; review changes `d7d0137`, `d4fa9de`, `8460dae`, `e303519`) and approved by the user 2026-11-29.**
 Suite at **573/573** on both platforms after the 2026-11-29 review changes, both AOT publishes clean.
-**Slice 15 (source-selection options): IMPLEMENTED 2026-11-29 — awaiting manual verification.** Not committed.
-Manual checks passed. Two follow-up fixes from them (drop-down list overlap, label alignment) are in and
-await a re-check. Suite at **629/629** on both platforms.
+**Slice 15 (source-selection options): IMPLEMENTED 2026-11-29 — awaiting manual verification.** Committed by the user (`f9fb65b`); the follow-up fixes below are not committed.
+Manual checks passed. Four follow-up fixes from them (list overlap, click flash, label alignment, narrow-panel overflow) are in and
+await a re-check. Suite at **631/631** on both platforms.
 
 Old Slice 7 status line, kept for the record:
 **Slice 7 (polish + Linux verification): WAS IN PROGRESS** (started 2026-09-18; resumed 2026-09-20). Linux environment: **WSL2** (user's choice), Ubuntu 26.04.1. Automated verification is **green on both platforms** — 275/275 tests on Windows and Linux, clean AOT publish for `win-x64` and `linux-x64`. The user's first Linux smoke test found two real defects (theme, window placement); both are **fixed and verified**, and it is back with the user for re-verification and MVP acceptance.
@@ -1798,13 +1798,30 @@ The user's checks all passed, with two visual complaints, both fixed:
 - **In horizontal layout the Names box didn't line up with the Formats box.** The labels now share a
   width (`SharedSizeGroup="OptionLabel"` under `Grid.IsSharedSizeScope` on the WrapPanel), so the two
   boxes' left edges align when wrapped. In the wide single-row layout, Names gets a few pixels more gap.
-- Two new headless tests (`SourceOptionsUiTests`); each failed with its fix undone. Suite **629/629** on
-  Windows and Linux (Debug).
+- **A click made the button flash** pressed → hover → pressed. While open, the `:checked` style painted
+  the pressed colours. Once the list is up the pointer stops counting as over the button, so the colour fell
+  back to pressed. A frame-by-frame screen trace showed a stock ComboBox going pressed → hover → *normal*
+  while open. `:checked` now uses the normal ComboBox colours, and the trace matches the stock one.
+- **The Formats box overflowed the 300 px side panel** after the user widened it (MinWidth 230; the
+  "Formats" label plus 230 is more than the panel's 268 px of content). `MinWidth` can't give way, because
+  layout enforces it after measuring. `FormatsDropDown` now has a `PreferredWidth` (230). It takes that when
+  there's room and shrinks to the space on offer when there isn't, trimming its text with "…". Its grid column is
+  `*` so a real width reaches it. Screenshots: 230 px in the vertical layout, and in the horizontal layout it
+  ends exactly at the Load button's right edge. The horizontal-layout overflow test used to compare against
+  the options row, which grows along with an over-wide child. It now compares against the panel edge, and
+  failed before this fix.
+- Four new headless tests (`SourceOptionsUiTests`), plus the stricter overflow test; each failed with its fix
+  undone. Suite **631/631** on Windows and Linux (Debug).
+- Considered and not done (user undecided): replacing the toggle with a real `ComboBox` subclass plus
+  a copied Fluent template. That brings stock keyboard and screen-reader behaviour, but means fighting
+  ComboBox's single-selection logic.
 
 ### Still to do
 
-- [ ] **Re-check (user):** the drop-down list sits under the button's border on the first open; in
-      horizontal layout the Formats and Names boxes line up on their left edges.
+- [ ] **Re-check (user):** the drop-down list sits under the button's border on the first open; a click
+      no longer flashes (pressed → hover → normal, like the stock ComboBoxes on the Channels tab); in
+      horizontal layout the Formats and Names boxes line up on their left edges, and the Formats box fits
+      inside the panel (230 px wide in the vertical layout).
 - [x] **Manual verification (user):** on a folder with subfolders: toggling *Include subfolders*,
       changing formats and typing a name filter each re-load at once (formats when the drop-down closes,
       names on Enter or leaving the box); the drop-down text matches the checks, including *None*;

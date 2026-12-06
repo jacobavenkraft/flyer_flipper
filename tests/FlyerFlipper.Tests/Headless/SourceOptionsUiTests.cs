@@ -181,13 +181,42 @@ public class SourceOptionsUiTests
         app.Layout.SetOrientation(LayoutOrientation.Horizontal);
         Dispatcher.UIThread.RunJobs();
 
+        // Measure against the panel's content edge (where the Load button ends), not the row itself:
+        // an over-wide child makes the row over-wide too, and the side panel then clips both.
+        var load = Named<Button>(window, "LoadButton");
+        var panelRight = load.TranslatePoint(new Point(load.Bounds.Width, 0), window)!.Value.X;
         var row = Named<WrapPanel>(window, "SourceOptions");
-        var rowRight = row.TranslatePoint(new Point(row.Bounds.Width, 0), window)!.Value.X;
-        foreach (var child in row.Children)
+        Control[] controls = [.. row.Children, Named<FormatsDropDown>(window, "FormatsInput"), Named<TextBox>(window, "NameWildcardInput")];
+        foreach (var control in controls)
         {
-            var right = child.TranslatePoint(new Point(child.Bounds.Width, 0), window)!.Value.X;
-            Assert.True(right <= rowRight + 0.5, $"{child.GetType().Name} overflows the options row");
+            var right = control.TranslatePoint(new Point(control.Bounds.Width, 0), window)!.Value.X;
+            Assert.True(right <= panelRight + 0.5, $"{control.GetType().Name} {control.Name} ends at {right}, past the panel edge at {panelRight}");
         }
+    }
+
+    [AvaloniaFact]
+    public void TheFormatsBox_TakesItsPreferredWidth_WhenThereIsRoom_AndGivesWayInTheNarrowPanel()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        var formats = Named<FormatsDropDown>(window, "FormatsInput");
+        var names = Named<TextBox>(window, "NameWildcardInput");
+        Assert.True(formats.PreferredWidth > 0);
+        formats.PreferredWidth = 320; // clearly wider than the text needs in any font (the headless one is wider)
+        Dispatcher.UIThread.RunJobs();
+
+        // Vertical layout: the full window width, so one row at the preferred width.
+        Assert.Equal(formats.PreferredWidth, formats.Bounds.Width, 0.5);
+        Assert.Equal(formats.TranslatePoint(default, window)!.Value.Y, names.TranslatePoint(default, window)!.Value.Y, 0.5);
+
+        app.Layout.SetOrientation(LayoutOrientation.Horizontal);
+        Dispatcher.UIThread.RunJobs();
+        var load = Named<Button>(window, "LoadButton");
+        var panelRight = load.TranslatePoint(new Point(load.Bounds.Width, 0), window)!.Value.X;
+        var formatsRight = formats.TranslatePoint(new Point(formats.Bounds.Width, 0), window)!.Value.X;
+
+        Assert.Equal(panelRight, formatsRight, 0.5); // fills the line, no further
+        Assert.True(formats.Bounds.Width < formats.PreferredWidth);
     }
 
     [AvaloniaFact]
@@ -223,6 +252,30 @@ public class SourceOptionsUiTests
 
         Assert.True(button.RenderTransform is null || button.RenderTransform.Value.IsIdentity, $"pressed transform: {button.RenderTransform?.Value}");
         window.MouseUp(centre, MouseButton.Left);
+    }
+
+    /// <summary>
+    /// Open, a ComboBox shows its normal colours (the pointer no longer counts as over it once the list is up).
+    /// Painting the open state in the pressed colours made the button flash pressed → hover → pressed on a click.
+    /// </summary>
+    [AvaloniaFact]
+    public void WhileOpen_TheFormatsButton_LooksLikeAClosedComboBox()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        var button = Named<ToggleButton>(Named<FormatsDropDown>(window, "FormatsInput"), "FormatsButton");
+        var presenter = button.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ContentPresenter>()
+            .First(p => p.Name == "PART_ContentPresenter");
+
+        app.ImageSource.IsFormatsDropDownOpen = true;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.True(button.IsChecked);
+        Assert.True(button.TryFindResource("ComboBoxBackground", button.ActualThemeVariant, out var background));
+        Assert.True(button.TryFindResource("ComboBoxBorderBrush", button.ActualThemeVariant, out var border));
+        Assert.Same(background, presenter.Background);
+        Assert.Same(border, presenter.BorderBrush);
+        app.ImageSource.IsFormatsDropDownOpen = false;
     }
 
     [AvaloniaFact]

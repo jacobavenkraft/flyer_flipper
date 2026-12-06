@@ -34,10 +34,13 @@
       <Setter Property="Background" Value="{DynamicResource ComboBoxBackgroundPointerOver}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource ComboBoxBorderBrushPointerOver}"/>
     </Style>
-    <!-- Checked only means "open": keep the closed look rather than the accent fill of a checked toggle. -->
+    <!--
+      Checked only means "open": look exactly as a ComboBox does while its list is open, which is the normal
+      colours (not the toggle's accent fill, and not the pressed colours, which flashed back after the release).
+    -->
     <Style Selector="ToggleButton.combo:checked /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="{DynamicResource ComboBoxBackgroundPressed}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource ComboBoxBorderBrushPressed}"/>
+      <Setter Property="Background" Value="{DynamicResource ComboBoxBackground}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource ComboBoxBorderBrush}"/>
       <Setter Property="Foreground" Value="{DynamicResource ComboBoxForeground}"/>
     </Style>
     <Style Selector="ToggleButton.combo:pressed /template/ ContentPresenter#PART_ContentPresenter">
