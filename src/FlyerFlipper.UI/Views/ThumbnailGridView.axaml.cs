@@ -4,6 +4,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using FlyerFlipper.UI.ViewModels;
 
 namespace FlyerFlipper.UI.Views;
@@ -19,6 +20,7 @@ public partial class ThumbnailGridView : UserControl
     {
         InitializeComponent();
         Scroller.AddHandler(PointerWheelChangedEvent, OnScrollerPointerWheelChanged, RoutingStrategies.Tunnel);
+        Scroller.ScrollChanged += (_, _) => ReportViewport(); // offset, extent and viewport size alike
         Thumbnails.Tapped += OnThumbnailsTapped;
         Thumbnails.DoubleTapped += OnThumbnailsDoubleTapped;
     }
@@ -28,15 +30,31 @@ public partial class ThumbnailGridView : UserControl
         if (_viewModel is not null)
         {
             _viewModel.ScrollIntoViewRequested -= OnScrollIntoViewRequested;
+            _viewModel.ScrollOffsetRequested -= OnScrollOffsetRequested;
         }
 
         _viewModel = DataContext as ThumbnailGridViewModel;
         if (_viewModel is not null)
         {
             _viewModel.ScrollIntoViewRequested += OnScrollIntoViewRequested;
+            _viewModel.ScrollOffsetRequested += OnScrollOffsetRequested;
+            ReportViewport();
         }
 
         base.OnDataContextChanged(e);
+    }
+
+    /// <summary>The view model works out the rows and the visible thumbnails from the scroll viewport.</summary>
+    private void ReportViewport() => _viewModel?.UpdateViewport(Scroller.Viewport, Scroller.Offset);
+
+    private void OnScrollOffsetRequested(object? sender, double offset)
+    {
+        // The rows were just regrouped: apply once they have been laid out, so the extent allows it.
+        Dispatcher.UIThread.Post(
+            () => Scroller.Offset = Scroller.VerticalScrollBarVisibility == ScrollBarVisibility.Disabled
+                ? new Vector(offset, Scroller.Offset.Y)
+                : new Vector(Scroller.Offset.X, offset),
+            DispatcherPriority.Background);
     }
 
     private void OnThumbnailsTapped(object? sender, TappedEventArgs e)
@@ -59,9 +77,21 @@ public partial class ThumbnailGridView : UserControl
 
     private void OnScrollIntoViewRequested(object? sender, int index)
     {
-        // The grid is being made visible again; wait until it has been laid out.
+        // The grid is being made visible again; wait until it has been laid out. Rows are virtualized, so
+        // first bring the item's row into existence and view, then the item itself.
         Dispatcher.UIThread.Post(
-            () => Thumbnails.ContainerFromIndex(index)?.BringIntoView(),
+            () =>
+            {
+                if (_viewModel is null)
+                {
+                    return;
+                }
+
+                var row = _viewModel.RowOf(index);
+                Thumbnails.ScrollIntoView(row);
+                var cells = Thumbnails.ContainerFromIndex(row)?.GetVisualDescendants().OfType<ItemsControl>().FirstOrDefault();
+                cells?.ContainerFromIndex(index - (row * _viewModel.ItemsPerRow))?.BringIntoView();
+            },
             DispatcherPriority.Background);
     }
 

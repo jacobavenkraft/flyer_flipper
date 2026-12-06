@@ -14,10 +14,11 @@ public class ThumbnailGridMouseTests
 {
     private static Point CenterOfThumbnail(Window window, int index)
     {
+        // The cell whose item has this index, however the grid nests its rows.
         var grid = window.GetVisualDescendants().OfType<ThumbnailGridView>().Single();
-        var items = grid.GetVisualDescendants().OfType<ItemsControl>().Single();
-        var container = items.ContainerFromIndex(index)!;
-        return container.TranslatePoint(new Point(container.Bounds.Width / 2, container.Bounds.Height / 2), window)!.Value;
+        var cell = grid.GetVisualDescendants().OfType<Border>()
+            .Single(b => b.Classes.Contains("thumbnail") && b.DataContext is UI.ViewModels.ThumbnailItemViewModel { Index: var i } && i == index);
+        return cell.TranslatePoint(new Point(cell.Bounds.Width / 2, cell.Bounds.Height / 2), window)!.Value;
     }
 
     private static void Click(Window window, Point point)

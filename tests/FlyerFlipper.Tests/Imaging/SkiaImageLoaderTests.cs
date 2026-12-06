@@ -93,4 +93,57 @@ public class SkiaImageLoaderTests : IDisposable
 
         Assert.Throws<OperationCanceledException>(() => _loader.Load(new ImageReference(path), cts.Token));
     }
+
+    // ---- Reduced-size decode for thumbnails (Slice 16, decision 30d) -------------------------------
+
+    private string Write(string fileName, int width, int height, SKEncodedImageFormat format)
+    {
+        using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul));
+        bitmap.Erase(SKColors.SteelBlue);
+        return _temp.CreateFile(fileName, SkiaTestImages.Encode(bitmap, format, quality: 90));
+    }
+
+    [Theory]
+    // JPEG scales in eighths: 1/8 would be 250 px long (too small), so 1/4 it is.
+    [InlineData(SKEncodedImageFormat.Jpeg, "big.jpg", 500, 250)]
+    // WebP scales freely, so exactly the minimum.
+    [InlineData(SKEncodedImageFormat.Webp, "big.webp", 256, 128)]
+    // PNG cannot scale while decoding.
+    [InlineData(SKEncodedImageFormat.Png, "big.png", 2000, 1000)]
+    public void LoadAtLeast_DecodesTheSmallestSizeTheCodecOffers_ThatStillMeetsTheMinimum(
+        SKEncodedImageFormat format, string fileName, int width, int height)
+    {
+        var path = Write(fileName, 2000, 1000, format);
+
+        var image = _loader.LoadAtLeast(new ImageReference(path), 256);
+
+        Assert.Equal((width, height), (image.Buffer.Width, image.Buffer.Height));
+        var full = _loader.Load(new ImageReference(path)).Buffer;
+        Assert.Equal((2000, 1000), (full.Width, full.Height)); // a plain load stays full size
+    }
+
+    [Fact]
+    public void LoadAtLeast_LeavesASmallImageAtFullSize()
+    {
+        var path = Write("small.jpg", 200, 100, SKEncodedImageFormat.Jpeg);
+
+        var image = _loader.LoadAtLeast(new ImageReference(path), 256);
+
+        Assert.Equal((200, 100), (image.Buffer.Width, image.Buffer.Height));
+    }
+
+    [Fact]
+    public void LoadAtLeast_KeepsThePixels()
+    {
+        var path = Write("colour.jpg", 1600, 1200, SKEncodedImageFormat.Jpeg);
+
+        var image = _loader.LoadAtLeast(new ImageReference(path), 256);
+
+        Assert.Equal((400, 300), (image.Buffer.Width, image.Buffer.Height));
+        var (b, g, r, a) = PixelAt(image.Buffer, 200, 150);
+        Assert.InRange(r, SKColors.SteelBlue.Red - 4, SKColors.SteelBlue.Red + 4);
+        Assert.InRange(g, SKColors.SteelBlue.Green - 4, SKColors.SteelBlue.Green + 4);
+        Assert.InRange(b, SKColors.SteelBlue.Blue - 4, SKColors.SteelBlue.Blue + 4);
+        Assert.Equal(255, a);
+    }
 }

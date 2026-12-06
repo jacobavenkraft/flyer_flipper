@@ -203,6 +203,9 @@ internal sealed class FakeImageLoader : IImageLoader
 
     public int TotalLoads => _loads.Values.Sum();
 
+    public SourceImage LoadAtLeast(ImageReference reference, int minimumLongEdge, CancellationToken cancellationToken = default)
+        => Load(reference, cancellationToken);
+
     public SourceImage Load(ImageReference reference, CancellationToken cancellationToken = default)
     {
         _loads.AddOrUpdate(reference.FullPath, 1, static (_, n) => n + 1);

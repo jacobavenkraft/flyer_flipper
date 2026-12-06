@@ -222,6 +222,7 @@ public class JsonSettingsStoreTests : IDisposable
         var json = File.ReadAllText(SettingsPath);
         Assert.Contains("\"Webp\"", json);
         Assert.DoesNotContain("viewedImageFileName", json); // only read, for older files
+        Assert.DoesNotContain("selectedFormats", json);     // derived from formats, not saved
     }
 
     [Fact]

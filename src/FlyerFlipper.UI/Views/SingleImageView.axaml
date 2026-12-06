@@ -54,7 +54,7 @@
              RenderOptions.BitmapInterpolationMode="HighQuality"/>
     </ScrollViewer>
 
-    <ProgressBar IsIndeterminate="True"
+    <ProgressBar IsIndeterminate="{Binding IsLoading}"
                  IsVisible="{Binding IsLoading}"
                  Width="160" MinWidth="0"
                  HorizontalAlignment="Center"

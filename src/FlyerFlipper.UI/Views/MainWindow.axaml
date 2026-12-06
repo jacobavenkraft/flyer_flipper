@@ -122,7 +122,7 @@
             </Style>
           </Border.Styles>
           <StackPanel Orientation="Horizontal" Spacing="10">
-            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsSaving}"
+            <ProgressBar IsIndeterminate="{Binding IsSaving}" IsVisible="{Binding IsSaving}"
                          Width="48" MinWidth="0" VerticalAlignment="Center"/>
             <TextBlock x:Name="SaveStatusText"
                        Text="{Binding StatusMessage}"

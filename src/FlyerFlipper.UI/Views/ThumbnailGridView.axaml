@@ -24,53 +24,69 @@
     <ScrollViewer x:Name="Scroller"
                   HorizontalScrollBarVisibility="{Binding HorizontalScrollBarVisibility}"
                   VerticalScrollBarVisibility="{Binding VerticalScrollBarVisibility}">
-      <ItemsControl x:Name="Thumbnails" ItemsSource="{Binding Items}" Margin="8">
+      <!--
+        Virtualized by whole rows (decision 30a): the view model groups the items into rows that fit the
+        viewport, and only rows on screen get controls. Margin and cell size must match the constants in
+        ThumbnailGridViewModel (GridMargin, CellWidth, CellHeight), which work out what is visible.
+      -->
+      <ItemsControl x:Name="Thumbnails" ItemsSource="{Binding Rows}" Margin="8">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
-            <WrapPanel x:DataType="vm:ThumbnailGridViewModel"
-                       Orientation="{Binding ItemsFlow}"/>
+            <VirtualizingStackPanel x:DataType="vm:ThumbnailGridViewModel"
+                                    Orientation="{Binding RowsFlow}"/>
           </ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
 
         <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:ThumbnailItemViewModel">
-            <Border Classes="thumbnail"
-                    Classes.current="{Binding IsCurrent}"
-                    Width="180" Height="200" Margin="6"
-                    CornerRadius="4"
-                    BorderThickness="2"
-                    Background="{DynamicResource SystemChromeLowColor}"
-                    Cursor="Hand"
-                    ToolTip.Tip="{Binding Reference.FullPath}">
-              <Grid RowDefinitions="*,Auto">
-                <Image Source="{Binding Thumbnail}"
-                       Stretch="Uniform"
-                       Margin="8"
-                       RenderOptions.BitmapInterpolationMode="HighQuality"/>
+          <DataTemplate x:DataType="vm:ThumbnailRowViewModel">
+            <ItemsControl ItemsSource="{Binding Items}">
+              <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                  <StackPanel x:DataType="vm:ThumbnailRowViewModel" Orientation="{Binding Flow}"/>
+                </ItemsPanelTemplate>
+              </ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:ThumbnailItemViewModel">
+                  <Border Classes="thumbnail"
+                          Classes.current="{Binding IsCurrent}"
+                          Width="180" Height="200" Margin="6"
+                          CornerRadius="4"
+                          BorderThickness="2"
+                          Background="{DynamicResource SystemChromeLowColor}"
+                          Cursor="Hand"
+                          ToolTip.Tip="{Binding Reference.FullPath}">
+                    <Grid RowDefinitions="*,Auto">
+                      <Image Source="{Binding Thumbnail}"
+                             Stretch="Uniform"
+                             Margin="8"
+                             RenderOptions.BitmapInterpolationMode="HighQuality"/>
 
-                <ProgressBar IsIndeterminate="True"
-                             IsVisible="{Binding IsLoading}"
-                             Width="80" MinWidth="0"
-                             VerticalAlignment="Center"
-                             HorizontalAlignment="Center"/>
+                      <ProgressBar IsIndeterminate="{Binding IsLoading}"
+                                   IsVisible="{Binding IsLoading}"
+                                   Width="80" MinWidth="0"
+                                   VerticalAlignment="Center"
+                                   HorizontalAlignment="Center"/>
 
-                <TextBlock IsVisible="{Binding HasError}"
-                           Text="{Binding ErrorMessage}"
-                           Foreground="{DynamicResource SystemControlErrorTextForegroundBrush}"
-                           TextWrapping="Wrap"
-                           TextAlignment="Center"
-                           FontSize="12"
-                           Margin="8"
-                           VerticalAlignment="Center"/>
+                      <TextBlock IsVisible="{Binding HasError}"
+                                 Text="{Binding ErrorMessage}"
+                                 Foreground="{DynamicResource SystemControlErrorTextForegroundBrush}"
+                                 TextWrapping="Wrap"
+                                 TextAlignment="Center"
+                                 FontSize="12"
+                                 Margin="8"
+                                 VerticalAlignment="Center"/>
 
-                <TextBlock Grid.Row="1"
-                           Text="{Binding DisplayName}"
-                           TextTrimming="CharacterEllipsis"
-                           HorizontalAlignment="Center"
-                           FontSize="12"
-                           Margin="8,0,8,8"/>
-              </Grid>
-            </Border>
+                      <TextBlock Grid.Row="1"
+                                 Text="{Binding DisplayName}"
+                                 TextTrimming="CharacterEllipsis"
+                                 HorizontalAlignment="Center"
+                                 FontSize="12"
+                                 Margin="8,0,8,8"/>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
           </DataTemplate>
         </ItemsControl.ItemTemplate>
       </ItemsControl>

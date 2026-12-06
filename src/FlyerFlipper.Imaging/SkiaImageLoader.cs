@@ -9,7 +9,22 @@ namespace FlyerFlipper.Imaging;
 /// </summary>
 public sealed class SkiaImageLoader : IImageLoader
 {
+    /// <summary>
+    /// Scales tried for a reduced decode, besides the exact one asked for. JPEG decodes at eighths
+    /// (libjpeg-turbo's DCT scaling); WebP at any scale; PNG and BMP only at full size.
+    /// </summary>
+    private static readonly float[] CandidateScales = [0.125f, 0.25f, 0.375f, 0.5f, 0.625f, 0.75f, 0.875f];
+
     public SourceImage Load(ImageReference reference, CancellationToken cancellationToken = default)
+        => Decode(reference, minimumLongEdge: null, cancellationToken);
+
+    public SourceImage LoadAtLeast(ImageReference reference, int minimumLongEdge, CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(minimumLongEdge);
+        return Decode(reference, minimumLongEdge, cancellationToken);
+    }
+
+    private static SourceImage Decode(ImageReference reference, int? minimumLongEdge, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(reference);
         cancellationToken.ThrowIfCancellationRequested();
@@ -18,7 +33,8 @@ public sealed class SkiaImageLoader : IImageLoader
         using var codec = SKCodec.Create(stream, out var createResult)
             ?? throw new ImageLoadException($"Unsupported or corrupt image '{reference.FileName}' ({createResult}).");
 
-        var info = SkiaImageBuffers.CreateInfo(codec.Info.Width, codec.Info.Height);
+        var size = minimumLongEdge is { } edge ? ReducedSize(codec, edge) : codec.Info.Size;
+        var info = SkiaImageBuffers.CreateInfo(size.Width, size.Height);
         using var decoded = new SKBitmap(info);
         var result = codec.GetPixels(info, decoded.GetPixels());
 
@@ -32,5 +48,33 @@ public sealed class SkiaImageLoader : IImageLoader
 
         using var oriented = SkiaOrientation.Apply(decoded, codec.EncodedOrigin);
         return new SourceImage(reference, SkiaImageBuffers.ToImageBuffer(oriented ?? decoded));
+    }
+
+    /// <summary>
+    /// The smallest size the codec can decode to directly whose longer edge is still at least
+    /// <paramref name="minimumLongEdge"/>; the full size when nothing smaller qualifies.
+    /// Orientation only swaps the edges, so the longer edge is the same before and after it.
+    /// </summary>
+    internal static SKSizeI ReducedSize(SKCodec codec, int minimumLongEdge)
+    {
+        var full = codec.Info.Size;
+        var longEdge = Math.Max(full.Width, full.Height);
+        if (longEdge <= minimumLongEdge)
+        {
+            return full;
+        }
+
+        var best = full;
+        foreach (var scale in CandidateScales.Prepend((float)minimumLongEdge / longEdge))
+        {
+            var size = codec.GetScaledDimensions(scale);
+            if (Math.Max(size.Width, size.Height) >= minimumLongEdge
+                && (long)size.Width * size.Height < (long)best.Width * best.Height)
+            {
+                best = size;
+            }
+        }
+
+        return best;
     }
 }

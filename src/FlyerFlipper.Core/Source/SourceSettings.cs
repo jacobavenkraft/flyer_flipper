@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using FlyerFlipper.Core.Export;
 
 namespace FlyerFlipper.Core.Source;
@@ -20,6 +21,8 @@ public sealed record SourceSettings(
     string NameWildcard = ImageSourceQuery.DefaultNameWildcard)
 {
     /// <summary>The checked formats, in the usual order; all of them when <see cref="Formats"/> is null.</summary>
+    /// <remarks>Derived from <see cref="Formats"/>, so not saved: it only repeated it in <c>settings.json</c>.</remarks>
+    [JsonIgnore]
     public IReadOnlyList<ImageFileFormat> SelectedFormats => Formats ?? ImageFileFormats.All;
 
     /// <summary>

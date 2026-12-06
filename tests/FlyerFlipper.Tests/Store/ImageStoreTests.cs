@@ -18,6 +18,11 @@ public class ImageStoreTests
         private IReadOnlyList<ImageReference> _images = [];
 
         public Fixture(int maxConcurrentThumbnails = 2, params IImageProcessor[] processors)
+            : this(new ImageStoreOptions { ThumbnailMaxEdge = ThumbnailEdge, MaxConcurrentThumbnailLoads = maxConcurrentThumbnails }, processors)
+        {
+        }
+
+        public Fixture(ImageStoreOptions options, params IImageProcessor[] processors)
         {
             _source.Setup(s => s.Enumerate(It.IsAny<ImageSourceQuery>(), It.IsAny<CancellationToken>())).Returns(() => _images);
             Catalog = new ImageCatalog(_source.Object);
@@ -29,7 +34,7 @@ public class ImageStoreTests
                 new ImageProcessingPipeline(processors),
                 new FakeThumbnailService(),
                 Factory,
-                new ImageStoreOptions { ThumbnailMaxEdge = ThumbnailEdge, MaxConcurrentThumbnailLoads = maxConcurrentThumbnails });
+                options);
         }
 
         public ImageCatalog Catalog { get; }
@@ -556,5 +561,158 @@ public class ImageStoreTests
 
         Assert.Equal(6, f.Factory.Created.Count);
         Assert.All(f.Factory.Created, image => Assert.True(image.IsDisposed));
+    });
+
+    // ---- Large folders: visible first, memory cap, reduced decode (Slice 16, decision 30) -------------
+
+    /// <summary>A 400x300 decode makes a 100x75 thumbnail: 100 × 4 × 75 bytes.</summary>
+    private const long ThumbnailBytes = 100 * 4 * 75;
+
+    private static ImageStoreOptions Capped(int thumbnails, int workers = 1)
+        => new() { ThumbnailMaxEdge = ThumbnailEdge, MaxConcurrentThumbnailLoads = workers, ThumbnailCacheBytes = thumbnails * ThumbnailBytes };
+
+    private static int[] Indices(Fixture f, ImageLoadState state)
+        => Enumerable.Range(0, f.Store.Images.Count).Where(i => f.Store.GetThumbnail(i).State == state).ToArray();
+
+    /// <summary>Waits until no thumbnail is loading and the loader has been quiet for a moment.</summary>
+    private static async Task IdleAsync(Fixture f)
+    {
+        int before;
+        do
+        {
+            before = f.Loader.TotalStarted;
+            await SingleThreadedContext.WaitUntilAsync(() => Indices(f, ImageLoadState.Loading).Length == 0);
+            await Task.Delay(50);
+        }
+        while (f.Loader.TotalStarted != before || Indices(f, ImageLoadState.Loading).Length != 0);
+    }
+
+    [Fact]
+    public void VisibleThumbnails_AreMadeFirst_ThenNearbyOnes_ThenNearestFirstOutwards() => SingleThreadedContext.Run(async () =>
+    {
+        using var f = new Fixture(maxConcurrentThumbnails: 1);
+        var images = Fixture.References(30);
+        f.Loader.Close(images[0]); // the only worker starts on the current image and waits there
+        await f.LoadFolderAsync(images);
+        await SingleThreadedContext.WaitUntilAsync(() => f.Loader.Started(images[0]) == 1);
+
+        f.Store.SetVisibleRange(10, 12);
+        f.Loader.Open(images[0]);
+        await f.AllThumbnailsSettledAsync();
+
+        var order = f.Loader.Order.Skip(1).Take(12).Select(n => int.Parse(n[5..7], System.Globalization.CultureInfo.InvariantCulture));
+        // Visible 10–12; nearby is one screen (3) either side, ahead first; then outwards from the range.
+        Assert.Equal([10, 11, 12, 13, 9, 14, 8, 15, 7, 16, 6, 17], order);
+    });
+
+    [Fact]
+    public void BackgroundFilling_StopsAtTheMemoryCap() => SingleThreadedContext.Run(async () =>
+    {
+        using var f = new Fixture(Capped(thumbnails: 5));
+        await f.LoadFolderAsync(20);
+        await IdleAsync(f);
+
+        Assert.Equal([0, 1, 2, 3, 4], Indices(f, ImageLoadState.Ready)); // nearest the current image (0)
+        Assert.Equal(5 * ThumbnailBytes, f.Store.ThumbnailBytesHeld);
+        Assert.Equal(5, f.Loader.TotalStarted);
+    });
+
+    [Fact]
+    public void ScrollingAway_DropsTheFarthestThumbnails_AndScrollingBack_MakesThemAgain() => SingleThreadedContext.Run(async () =>
+    {
+        using var f = new Fixture(Capped(thumbnails: 5));
+        await f.LoadFolderAsync(20);
+        await IdleAsync(f);
+        var early = Enumerable.Range(0, 5).Select(i => f.Store.GetThumbnail(i).Image!).ToList();
+
+        f.Store.SetVisibleRange(15, 15);
+        await IdleAsync(f);
+
+        // Visible 15, nearby 14 and 16, then the two nearest that still fit.
+        Assert.Equal([13, 14, 15, 16, 17], Indices(f, ImageLoadState.Ready));
+        Assert.All(early, image => Assert.True(image.IsDisposed));
+        Assert.True(f.Store.ThumbnailBytesHeld <= 5 * ThumbnailBytes);
+
+        f.Store.SetVisibleRange(0, 0);
+        await IdleAsync(f);
+
+        Assert.Equal([0, 1, 2, 3, 4], Indices(f, ImageLoadState.Ready));
+        Assert.Equal(2, f.Loader.Started(f[0])); // made, dropped, made again
+    });
+
+    [Fact]
+    public void VisibleAndNearbyThumbnails_AreKept_EvenPastTheCap() => SingleThreadedContext.Run(async () =>
+    {
+        using var f = new Fixture(Capped(thumbnails: 1));
+        var images = Fixture.References(20);
+        f.Loader.Close(images[0]);
+        await f.LoadFolderAsync(images);
+        await SingleThreadedContext.WaitUntilAsync(() => f.Loader.Started(images[0]) == 1);
+
+        f.Store.SetVisibleRange(6, 7); // nearby: 4–5 and 8–9
+        f.Loader.Open(images[0]);
+        await IdleAsync(f);
+
+        Assert.Equal([4, 5, 6, 7, 8, 9], Indices(f, ImageLoadState.Ready));
+        Assert.Equal(6 * ThumbnailBytes, f.Store.ThumbnailBytesHeld); // image 0 was dropped for them
+    });
+
+    [Fact]
+    public void SettingsChange_RemakesHeldThumbnails_VisibleFirst_AndAddsNoneBeyondTheCap() => SingleThreadedContext.Run(async () =>
+    {
+        var processor = new VersionedProcessor();
+        // This processor makes 20x10 images (21x10 after the change), so a thumbnail is 800–840 bytes:
+        // the cap holds five of the larger ones and no sixth of the smaller.
+        using var f = new Fixture(Capped(thumbnails: 1) with { ThumbnailCacheBytes = 5 * 21 * 4 * 10 }, processor);
+        await f.LoadFolderAsync(20);
+        f.Store.SetVisibleRange(10, 10);
+        await IdleAsync(f);
+        var held = Indices(f, ImageLoadState.Ready);
+        Assert.Equal([8, 9, 10, 11, 12], held);
+        while (f.Loader.Order.TryDequeue(out _))
+        {
+        }
+
+        processor.SetVersion(1);
+        await SingleThreadedContext.WaitUntilAsync(() => held.All(i => f.Store.GetThumbnail(i) is { State: ImageLoadState.Ready, Image.Width: 21 }));
+        await IdleAsync(f);
+
+        Assert.Equal("image10.png", f.Loader.Order.First());
+        Assert.Equal(held, Indices(f, ImageLoadState.Ready));
+        Assert.Equal(held.Select(i => f[i].FileName).Order(), f.Loader.Order.Order()); // since the change: only the held ones
+    });
+
+    [Fact]
+    public void Thumbnails_UseTheReducedDecode_AndFullSizeImagesDoNot() => SingleThreadedContext.Run(async () =>
+    {
+        using var f = new Fixture();
+        await f.LoadFolderAsync(3);
+        await f.AllThumbnailsSettledAsync();
+
+        Assert.All(Enumerable.Range(0, 3), i => Assert.Equal(1, f.Loader.ReducedStarted(f[i])));
+        Assert.Equal(ThumbnailEdge, f.Loader.LastMinimumLongEdge);
+
+        f.Viewport.ShowSingle(1);
+        await SingleThreadedContext.WaitUntilAsync(() => f.FullIndices(ImageLoadState.Ready).Length == 3);
+
+        Assert.All(Enumerable.Range(0, 3), i => Assert.Equal(1, f.Loader.ReducedStarted(f[i])));
+        Assert.All(Enumerable.Range(0, 3), i => Assert.Equal(2, f.Loader.Started(f[i])));
+    });
+
+    [Fact]
+    public void ANewFolder_ForgetsTheVisibleRange() => SingleThreadedContext.Run(async () =>
+    {
+        using var f = new Fixture(maxConcurrentThumbnails: 1);
+        await f.LoadFolderAsync(Fixture.References(20, "first"));
+        f.Store.SetVisibleRange(15, 16);
+        await f.AllThumbnailsSettledAsync();
+        while (f.Loader.Order.TryDequeue(out _))
+        {
+        }
+
+        await f.LoadFolderAsync(Fixture.References(20, "second"));
+        await f.AllThumbnailsSettledAsync();
+
+        Assert.Equal("image00.png", f.Loader.Order.First()); // the current image, not old index 15
     });
 }

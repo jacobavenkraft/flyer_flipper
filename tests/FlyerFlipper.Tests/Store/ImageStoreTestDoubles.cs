@@ -48,12 +48,22 @@ internal sealed class GatedImageLoader : IImageLoader
 
     private readonly ConcurrentDictionary<string, int> _started = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, ManualResetEventSlim> _gates = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, int> _reduced = new(StringComparer.OrdinalIgnoreCase);
 
     public ConcurrentDictionary<string, bool> Failing { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     public int Started(ImageReference reference) => _started.GetValueOrDefault(reference.FullPath);
 
     public int TotalStarted => _started.Values.Sum();
+
+    /// <summary>File names in the order their decodes started (thumbnail and full-size alike).</summary>
+    public ConcurrentQueue<string> Order { get; } = new();
+
+    /// <summary>How many decodes of <paramref name="reference"/> were reduced-size (thumbnail) ones.</summary>
+    public int ReducedStarted(ImageReference reference) => _reduced.GetValueOrDefault(reference.FullPath);
+
+    /// <summary>The <c>minimumLongEdge</c> of the last reduced-size decode.</summary>
+    public int LastMinimumLongEdge { get; private set; }
 
     /// <summary>Decodes of <paramref name="reference"/> block until <see cref="Open"/> is called.</summary>
     public void Close(ImageReference reference) => _gates[reference.FullPath] = new ManualResetEventSlim(false);
@@ -66,9 +76,17 @@ internal sealed class GatedImageLoader : IImageLoader
         }
     }
 
+    public SourceImage LoadAtLeast(ImageReference reference, int minimumLongEdge, CancellationToken cancellationToken = default)
+    {
+        _reduced.AddOrUpdate(reference.FullPath, 1, static (_, n) => n + 1);
+        LastMinimumLongEdge = minimumLongEdge;
+        return Load(reference, cancellationToken);
+    }
+
     public SourceImage Load(ImageReference reference, CancellationToken cancellationToken = default)
     {
         _started.AddOrUpdate(reference.FullPath, 1, static (_, n) => n + 1);
+        Order.Enqueue(reference.FileName);
         if (_gates.TryGetValue(reference.FullPath, out var gate))
         {
             gate.Wait(cancellationToken);

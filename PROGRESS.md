@@ -30,6 +30,8 @@ Suite at **573/573** on both platforms after the 2026-11-29 review changes, both
 **Slice 15 (source-selection options): DONE — committed (`f9fb65b`; follow-up fixes `24e6fc2`) and approved by the user 2026-12-06.**
 All manual checks passed, including the four follow-up fixes (list overlap, click flash, label alignment,
 narrow-panel overflow). Suite at **631/631** on both platforms.
+**Slice 16 (large-folder thumbnail performance): IMPLEMENTED 2026-12-06 — awaiting manual verification.** Not committed.
+Suite at **650/650** on both platforms, both AOT publishes clean.
 
 Old Slice 7 status line, kept for the record:
 **Slice 7 (polish + Linux verification): WAS IN PROGRESS** (started 2026-09-18; resumed 2026-09-20). Linux environment: **WSL2** (user's choice), Ubuntu 26.04.1. Automated verification is **green on both platforms** — 275/275 tests on Windows and Linux, clean AOT publish for `win-x64` and `linux-x64`. The user's first Linux smoke test found two real defects (theme, window placement); both are **fixed and verified**, and it is back with the user for re-verification and MVP acceptance.
@@ -1830,3 +1832,79 @@ The user's checks all passed, with two visual complaints, both fixed:
       sensibly in horizontal layout (Ctrl+Shift+O).
 - [x] **WSLg:** the drop-down opens under its button and closes on a click outside, like other pop-ups.
 - [x] **Export with subfolders:** Export All from a folder loaded with subfolders recreates them.
+
+---
+
+## Slice 16 — large-folder thumbnail performance (implemented 2026-12-06, awaiting verification)
+
+PLAN.md decision 30 has the rules; the Slice 16 entry lists the pieces. The user's four choices all matched
+the recommendations: visible first, then fill up to a cap; a 256 MB cap that drops the farthest thumbnails;
+reduced-size decoding for thumbnails; after a processor change, visible first, then the held ones.
+
+### What changed
+
+- **Loader:** `IImageLoader.LoadAtLeast(reference, minimumLongEdge)`. `SkiaImageLoader` decodes at the
+  smallest scale the codec offers that's still at least that long on its longer edge: JPEG at eighths,
+  WebP at any scale, PNG and BMP only at full size. Thumbnails ask for the thumbnail edge (256).
+- **Store:** `IImageStore.SetVisibleRange(first, last)`. Thumbnail workers now pick their next job in this
+  order: visible, then nearby (one screen either side, ahead first), then stale held ones nearest first, then
+  new ones nearest first. New ones are added only while they fit under `ThumbnailCacheBytes`, or by
+  displacing held ones farther away. Over the cap, the farthest held thumbnails are dropped, but never
+  visible or nearby ones, and never one nearer than the thumbnail just added, so it always settles.
+  Without a reported range, the current image is the centre. Workers exit when idle; anything that
+  creates work pumps them again.
+- **Grid:** rows (columns in horizontal layout) inside a `VirtualizingStackPanel`. `ThumbnailGridViewModel`
+  works out the number per row and the visible range from the scroll viewport and the fixed cell size
+  (constants `CellWidth`/`CellHeight`/`GridMargin`, matched to the XAML and checked by a test), and reports
+  the range to the store. Regrouping on resize or an orientation change keeps the first visible image first.
+  Scroll-into-view goes through the image's row.
+- **Spinners:** indeterminate only while shown (grid cells, single view, save status). See below.
+- **Settings:** `SourceSettings.SelectedFormats` is `[JsonIgnore]`. It was being written to
+  `settings.json` as a copy of `formats`, which was harmless but untidy.
+
+### Measured on the real app (2,500 generated 1200×1600 JPEGs in five subfolders, Release build)
+
+| | Last commit (`24e6fc2`) | This slice |
+|---|---|---|
+| Memory after loading | 2.65 GB, still climbing at 40 s | ~400–480 MB, flat within seconds |
+| CPU while loading | ~5 cores for ~40 s | brief |
+| CPU when idle | ~1.4 cores (spinner animations) | ~0.01 core |
+| Thumbnails on screen | after the load finishes | 1.5 s after Load; 1.5 s after jumping to the end |
+
+### Worth knowing
+
+- **Hidden indeterminate progress bars keep animating.** Every grid cell had one, bound only by
+  `IsVisible`. That was the idle CPU, and it predates this slice (it was worse with 2,500 realized cells).
+  `IsIndeterminate` now follows the same binding as `IsVisible`.
+- **The app saves `settings.json` while running, not only on exit.** Automated real-app runs therefore
+  change the user's saved folder. During this slice they briefly pointed it at a scratch folder with
+  subfolders on. I restored it: folder `C:\Users\jacob\Pictures\HKFY_Flyers`, subfolders off, viewed image
+  cleared, other settings untouched. From then on, the run scripts back up and restore the file around
+  every run.
+- **A worker-start loop hung the first attempt.** A worker with nothing to do finishes synchronously, so
+  `while (Workers < max)` never got there. The pump now counts the missing workers first.
+
+### Verified
+
+| Check | Result |
+|---|---|
+| Windows: `dotnet test` | **650/650** (19 new) |
+| Linux (WSL): `dotnet test` | **650/650** |
+| `win-x64` Native AOT publish | clean (only the pre-existing NU1903 advisory) |
+| `linux-x64` Native AOT publish (inside WSL) | clean |
+| Real app, 2,500 images | table above; screenshots show thumbnails at the start, at the end, and back again |
+
+### Still to do
+
+- [ ] **Manual verification (user):** on a big folder (subfolders on), check that:
+      - it opens quickly, and thumbnails arrive on screen first when scrolling;
+      - memory stays bounded while scrolling end to end, and dropped thumbnails come back when you scroll
+        back;
+      - resizing the window reflows the rows without losing your place;
+      - both orientations work;
+      - a processor change updates what's on screen first;
+      - clicking, double-clicking and returning from single view behave as before.
+
+      A ready-made test folder of 2,500 images is in the scratchpad
+      (`C:\Users\jacob\AppData\Local\Temp\claude\d2badf59290ce17a\97ba0e82-0ea7-457a-96dd-ac450f8d237f\scratchpad\bigfolder`).
+- [ ] **WSLg:** the virtualized grid scrolls and reflows the same on Linux.
