@@ -30,9 +30,9 @@ Suite at **573/573** on both platforms after the 2026-11-29 review changes, both
 **Slice 15 (source-selection options): DONE — committed (`f9fb65b`; follow-up fixes `24e6fc2`) and approved by the user 2026-12-06.**
 All manual checks passed, including the four follow-up fixes (list overlap, click flash, label alignment,
 narrow-panel overflow). Suite at **631/631** on both platforms.
-**Slice 16 (large-folder thumbnail performance): IMPLEMENTED 2026-12-06 — awaiting manual verification.** Committed by the
-user (`d2e26f3`, cell background `9dfa764`). Garbage-collection follow-up (decision 30g) committed (`39a96ed`); cell reuse while scrolling (decision 30i)
-committed (`c014db2`); pixel scopes for exporting (decision 30j) **not committed**. Suite at **661/661** on both platforms, both AOT publishes clean.
+**Slice 16 (large-folder thumbnail performance): DONE — committed (`d2e26f3`; follow-ups `9dfa764`, `39a96ed`, `c014db2`, `f84ad59`) and approved by the user 2026-12-06.**
+Virtualized grid, thumbnail cap, reduced-size decoding, and the garbage-collection follow-ups for loading,
+scrolling and exporting. Suite at **661/661** on both platforms.
 
 Old Slice 7 status line, kept for the record:
 **Slice 7 (polish + Linux verification): WAS IN PROGRESS** (started 2026-09-18; resumed 2026-09-20). Linux environment: **WSL2** (user's choice), Ubuntu 26.04.1. Automated verification is **green on both platforms** — 275/275 tests on Windows and Linux, clean AOT publish for `win-x64` and `linux-x64`. The user's first Linux smoke test found two real defects (theme, window placement); both are **fixed and verified**, and it is back with the user for re-verification and MVP acceptance.
@@ -1836,7 +1836,7 @@ The user's checks all passed, with two visual complaints, both fixed:
 
 ---
 
-## Slice 16 — large-folder thumbnail performance (implemented 2026-12-06, awaiting verification)
+## Slice 16 — large-folder thumbnail performance (DONE; approved 2026-12-06)
 
 PLAN.md decision 30 has the rules; the Slice 16 entry lists the pieces. The user's four choices all matched
 the recommendations: visible first, then fill up to a cap; a 256 MB cap that drops the farthest thumbnails;
@@ -1897,7 +1897,7 @@ reduced-size decoding for thumbnails; after a processor change, visible first, t
 
 ### Still to do
 
-- [ ] **Manual verification (user):** on a big folder (subfolders on), check that:
+- [x] **Manual verification (user, approved 2026-12-06):** on a big folder (subfolders on), check that:
       - it opens quickly, and thumbnails arrive on screen first when scrolling;
       - memory stays bounded while scrolling end to end, and dropped thumbnails come back when you scroll
         back;
@@ -1908,7 +1908,7 @@ reduced-size decoding for thumbnails; after a processor change, visible first, t
 
       A ready-made test folder of 2,500 images is in the scratchpad
       (`C:\Users\jacob\AppData\Local\Temp\claude\d2badf59290ce17a\97ba0e82-0ea7-457a-96dd-ac450f8d237f\scratchpad\bigfolder`).
-- [ ] **WSLg:** the virtualized grid scrolls and reflows the same on Linux.
+- [x] **WSLg:** the virtualized grid scrolls and reflows the same on Linux.
 
 ### Follow-ups after the first review (2026-12-06)
 
@@ -1983,7 +1983,7 @@ reduced-size decoding for thumbnails; after a processor change, visible first, t
 | `win-x64` and `linux-x64` Native AOT publishes | clean (only the pre-existing NU1903 advisory) |
 | Real app, HKFY flyers | grid looks and scrolls as before (screenshot) |
 
-- **Collection churn while exporting (decision 30j; not committed).** `ProcessedImageWriter`, used by
+- **Collection churn while exporting (decision 30j; committed as `f84ad59`).** `ProcessedImageWriter`, used by
   Export All and by single-image Save, decoded, processed and encoded each image outside any
   `PixelMemory` scope. So every full-size buffer (the decode and each processor's output) was a managed
   array of several MB on the large object heap. It now opens a scope for each image; the buffers are freed
@@ -2007,3 +2007,15 @@ reduced-size decoding for thumbnails; after a processor change, visible first, t
 |---|---|
 | Windows: `dotnet test` | **661/661** (1 new in `ProcessedImageWriterTests`, 1 fixed in `PixelMemoryTests`) |
 | Linux (WSL): `dotnet test`, 15 runs in a row | **661/661** every run |
+
+- **Tried and reverted: keeping each cell's progress bar (2026-12-06).** Each `LoadingIndicator` was
+  made to create its bar once and keep it, hidden and stopped while idle. On the same 20 s scroll it was
+  clearly worse: 16 collections (mostly gen 1, one gen 2) and 86 MB sampled, against 5 gen 0 and 33 MB
+  for the committed version. The builds were identical apart from `LoadingIndicator.cs`, and the result
+  held when repeated. The cause is in Avalonia 11.3.22: `VirtualizingStackPanel` removes a recycled row
+  container from the tree (`RemoveInternalChild`) and adds it back when it reuses it, confirmed in its
+  source and with a probe test. Every re-attach re-applies styles, resources and bindings and rebuilds
+  rendering objects for everything in the row. A `ProgressBar` in every cell made each recycle dearer, and
+  rows recycle far more often than thumbnails load. That re-attaching is also most of what is left in the
+  committed version. The user chose to leave it there; a custom panel that keeps rows attached is under
+  Future enhancements in PLAN.md.
