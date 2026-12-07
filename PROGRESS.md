@@ -36,6 +36,7 @@ scrolling and exporting. Suite at **661/661** on both platforms.
 **Slice 17 (resizable controls panel): DONE — committed (`f4387a6`) and approved by the user 2026-12-06.**
 A splitter between the controls and the images (decision 31). Suite at **670/670** on both platforms; win-x64 AOT
 publish clean.
+**Slices 18a–18f (fully customizable pipeline): DESIGNED 2026-12-06 (PLAN.md decision 32) — awaiting the user's go-ahead for 18a.**
 
 Old Slice 7 status line, kept for the record:
 **Slice 7 (polish + Linux verification): WAS IN PROGRESS** (started 2026-09-18; resumed 2026-09-20). Linux environment: **WSL2** (user's choice), Ubuntu 26.04.1. Automated verification is **green on both platforms** — 275/275 tests on Windows and Linux, clean AOT publish for `win-x64` and `linux-x64`. The user's first Linux smoke test found two real defects (theme, window placement); both are **fixed and verified**, and it is back with the user for re-verification and MVP acceptance.
