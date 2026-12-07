@@ -33,7 +33,7 @@ narrow-panel overflow). Suite at **631/631** on both platforms.
 **Slice 16 (large-folder thumbnail performance): DONE — committed (`d2e26f3`; follow-ups `9dfa764`, `39a96ed`, `c014db2`, `f84ad59`) and approved by the user 2026-12-06.**
 Virtualized grid, thumbnail cap, reduced-size decoding, and the garbage-collection follow-ups for loading,
 scrolling and exporting. Suite at **661/661** on both platforms.
-**Slice 17 (resizable controls panel): IMPLEMENTED 2026-12-06 — awaiting the user's manual verification; not committed.**
+**Slice 17 (resizable controls panel): DONE — committed (`f4387a6`) and approved by the user 2026-12-06.**
 A splitter between the controls and the images (decision 31). Suite at **670/670** on both platforms; win-x64 AOT
 publish clean.
 
@@ -2025,7 +2025,7 @@ reduced-size decoding for thumbnails; after a processor change, visible first, t
 
 ---
 
-## Slice 17 — resizable controls panel (implemented 2026-12-06; awaiting verification)
+## Slice 17 — resizable controls panel (DONE; approved 2026-12-06)
 
 Requested by the user before the next planned slice. Design: PLAN.md decision 31.
 
@@ -2056,4 +2056,4 @@ Requested by the user before the next planned slice. Design: PLAN.md decision 31
 
 ### Still to do
 
-- [ ] User's manual verification (PLAN.md, Slice 17).
+- [x] User's manual verification (PLAN.md, Slice 17) — approved 2026-12-06.

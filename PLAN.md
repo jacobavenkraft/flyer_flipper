@@ -361,7 +361,7 @@ Per decision 30.
 
 ---
 
-### Slice 17 — Resizable controls panel (implemented; awaiting verification)
+### Slice 17 — Resizable controls panel (verified; committed `f4387a6`, approved 2026-12-06)
 
 Per decision 31. A small UI change requested by the user before the next planned slice.
 
