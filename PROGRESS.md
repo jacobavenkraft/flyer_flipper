@@ -32,7 +32,7 @@ All manual checks passed, including the four follow-up fixes (list overlap, clic
 narrow-panel overflow). Suite at **631/631** on both platforms.
 **Slice 16 (large-folder thumbnail performance): IMPLEMENTED 2026-12-06 — awaiting manual verification.** Committed by the
 user (`d2e26f3`, cell background `9dfa764`). Garbage-collection follow-up (decision 30g) committed (`39a96ed`); cell reuse while scrolling (decision 30i)
-**not committed**. Suite at **660/660** on both platforms, both AOT publishes clean.
+committed (`c014db2`); pixel scopes for exporting (decision 30j) **not committed**. Suite at **661/661** on both platforms, both AOT publishes clean.
 
 Old Slice 7 status line, kept for the record:
 **Slice 7 (polish + Linux verification): WAS IN PROGRESS** (started 2026-09-18; resumed 2026-09-20). Linux environment: **WSL2** (user's choice), Ubuntu 26.04.1. Automated verification is **green on both platforms** — 275/275 tests on Windows and Linux, clean AOT publish for `win-x64` and `linux-x64`. The user's first Linux smoke test found two real defects (theme, window placement); both are **fixed and verified**, and it is back with the user for re-verification and MVP acceptance.
@@ -1950,7 +1950,7 @@ reduced-size decoding for thumbnails; after a processor change, visible first, t
 | `win-x64` and `linux-x64` Native AOT publishes | clean (only the pre-existing NU1903 advisory) |
 | Real app, HKFY flyers with processors on | thumbnails correct (screenshot) |
 
-- **Collection spikes while scrolling (decision 30i; not committed).** (The loading fix above is committed as
+- **Collection spikes while scrolling (decision 30i; committed as `c014db2`).** (The loading fix above is committed as
   `39a96ed`.) Traced with `dotnet-trace` (allocation ticks with stacks, parsed with TraceEvent in a scratch
   tool) while scrolling the 2,500-image grid steadily for about 20 s. The image pipeline was only about 4%
   of what was allocated. The rest was Avalonia building cells: the virtualizing panel reused row
@@ -1982,3 +1982,28 @@ reduced-size decoding for thumbnails; after a processor change, visible first, t
 | Windows and Linux (WSL): `dotnet test` | **660/660** (3 new, 1 rewritten in `LargeFolderGridTests`) |
 | `win-x64` and `linux-x64` Native AOT publishes | clean (only the pre-existing NU1903 advisory) |
 | Real app, HKFY flyers | grid looks and scrolls as before (screenshot) |
+
+- **Collection churn while exporting (decision 30j; not committed).** `ProcessedImageWriter`, used by
+  Export All and by single-image Save, decoded, processed and encoded each image outside any
+  `PixelMemory` scope. So every full-size buffer (the decode and each processor's output) was a managed
+  array of several MB on the large object heap. It now opens a scope for each image; the buffers are freed
+  once the file is written.
+
+  Measured with a scratch benchmark: the real loader, writer and exporter, Invert and Grayscale on, 200 of
+  the 1200×1600 test JPEGs, Release build:
+
+  | | Before | After |
+  |---|---|---|
+  | Allocated | 4.4 GB (JPEG, PNG and BMP alike) | 2–3 MB |
+  | Collections | ~175 (each one gen 2) | 0 |
+  | Time | JPEG 10.6 s, PNG 21.3 s, BMP 9.6 s | JPEG 11.5 s, PNG 21.2 s, BMP 10.0 s (run-to-run noise) |
+
+  Also fixed a test that failed now and then on Linux: `PixelMemoryTests.AScope_DoesNotReachOtherThreads`
+  (from `39a96ed`) blocked on a `Task.Run` from inside a scope. A pool thread that waits on a task that has
+  not started can run it inline, inside the scope, so the "other thread" was sometimes the same thread. It
+  now uses a dedicated `Thread`. Production code never waits on a task inside a scope.
+
+| Check | Result |
+|---|---|
+| Windows: `dotnet test` | **661/661** (1 new in `ProcessedImageWriterTests`, 1 fixed in `PixelMemoryTests`) |
+| Linux (WSL): `dotnet test`, 15 runs in a row | **661/661** every run |

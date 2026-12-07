@@ -60,7 +60,11 @@ public class PixelMemoryTests
     {
         using var scope = PixelMemory.BeginScope();
 
-        var elsewhere = Task.Run(() => PixelMemory.Allocate(16)).GetAwaiter().GetResult();
+        // A thread of its own: waiting on a Task.Run from a pool thread can run it inline, on this thread.
+        Memory<byte> elsewhere = default;
+        var thread = new Thread(() => elsewhere = PixelMemory.Allocate(16));
+        thread.Start();
+        thread.Join();
 
         Assert.True(MemoryMarshal.TryGetArray<byte>(elsewhere, out _));
     }

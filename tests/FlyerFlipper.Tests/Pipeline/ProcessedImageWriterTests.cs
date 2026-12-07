@@ -112,6 +112,20 @@ public class ProcessedImageWriterTests : IDisposable
         Assert.False(File.Exists(destination));
     }
 
+    [Fact]
+    public async Task ThePixels_ComeFromAScope_AndAreFreedOnceWritten()
+    {
+        // Full-size buffers on the managed heap set off a gen2 collection about once per exported image
+        // (decision 30j).
+        var source = CreateSource();
+        var encoder = new RecordingEncoder();
+
+        await Writer(encoder).WriteAsync(source, Path.Combine(_temp.Path, "out.png"), new ImageEncodeOptions(ImageFileFormat.Png));
+
+        Assert.True(encoder.InScope);
+        Assert.Throws<ObjectDisposedException>(() => encoder.Pixels.Span.Length);
+    }
+
     /// <summary>Writes a few bytes and then fails, as a full disk might.</summary>
     private sealed class HalfWritingEncoder : IImageEncoder
     {
@@ -119,6 +133,21 @@ public class ProcessedImageWriterTests : IDisposable
         {
             destination.Write([9, 9, 9, 9]);
             throw new ImageEncodeException("Simulated failure.");
+        }
+    }
+
+    /// <summary>Encodes for real, noting the buffer it was given and whether a pixel scope was open.</summary>
+    private sealed class RecordingEncoder : IImageEncoder
+    {
+        public ReadOnlyMemory<byte> Pixels { get; private set; }
+
+        public bool InScope { get; private set; }
+
+        public void Encode(ImageBuffer buffer, Stream destination, ImageEncodeOptions options)
+        {
+            Pixels = buffer.Pixels;
+            InScope = PixelMemory.InScope;
+            new SkiaImageEncoder().Encode(buffer, destination, options);
         }
     }
 }

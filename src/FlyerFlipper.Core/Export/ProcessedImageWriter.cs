@@ -47,6 +47,10 @@ public sealed class ProcessedImageWriter : IProcessedImageWriter
 
     private void Write(ImageReference source, string destinationPath, ImageEncodeOptions options, CancellationToken cancellationToken)
     {
+        // Full-size pixels come from native memory, freed when this image is written, not from the
+        // large object heap (decision 30j). The buffers are only used inside this method.
+        using var pixels = PixelMemory.BeginScope();
+
         // Fully decoded before anything is written, so saving over the source file itself is safe.
         var decoded = _loader.Load(source, cancellationToken);
         var processed = _pipeline.Process(ProcessedImage.FromSource(decoded), cancellationToken);
