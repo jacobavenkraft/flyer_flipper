@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -132,11 +133,11 @@ public class LargeFolderGridTests
     }
 
     /// <summary>
-    /// An indeterminate progress bar animates even while hidden. With one in every cell, that kept a core
-    /// about 40% busy on an idle grid, so a spinner is indeterminate only while it is shown.
+    /// An indeterminate progress bar animates even while hidden, and brings a template of several visuals.
+    /// A cell's progress bar exists only while its thumbnail loads (decision 30i), so loaded cells have none.
     /// </summary>
     [AvaloniaFact]
-    public async Task OnceThumbnailsAreShown_NoSpinnerKeepsAnimating()
+    public async Task OnceThumbnailsAreShown_TheirCellsHaveNoProgressBar()
     {
         var (app, window) = await OpenAsync();
         using var _ = app;
@@ -144,13 +145,65 @@ public class LargeFolderGridTests
         await AppHarness.WaitUntilAsync(() => Enumerable.Range(first, last - first + 1).All(i => !app.Grid.Items[i].IsLoading));
         Dispatcher.UIThread.RunJobs();
 
-        var spinners = window.GetVisualDescendants().OfType<ThumbnailGridView>().Single()
-            .GetVisualDescendants().OfType<ProgressBar>()
-            .Where(p => p.DataContext is ThumbnailItemViewModel { IsLoading: false })
-            .ToArray();
+        var loaded = Cells(window).Where(c => c.DataContext is ThumbnailItemViewModel { IsLoading: false }).ToArray();
 
-        Assert.NotEmpty(spinners);
-        Assert.All(spinners, p => Assert.False(p.IsIndeterminate));
+        Assert.NotEmpty(loaded);
+        Assert.All(loaded, c => Assert.Empty(c.GetVisualDescendants().OfType<ProgressBar>()));
+    }
+
+    [AvaloniaFact]
+    public void TheLoadingIndicator_CreatesItsProgressBarOnlyWhileActive()
+    {
+        var indicator = new LoadingIndicator();
+        Assert.Null(indicator.Child);
+
+        indicator.IsActive = true;
+        var bar = Assert.IsType<ProgressBar>(indicator.Child);
+        Assert.True(bar.IsIndeterminate);
+
+        indicator.IsActive = false;
+        Assert.Null(indicator.Child);
+    }
+
+    /// <summary>
+    /// Rebuilding cells for every row that scrolled into view set off a collection about once a second.
+    /// Rows reuse their cells and only give them new items (decision 30i).
+    /// </summary>
+    [AvaloniaFact]
+    public async Task Scrolling_ReusesTheCells_GivingThemTheNewImages()
+    {
+        var (app, window) = await OpenAsync();
+        using var _ = app;
+        var perRow = app.Grid.ItemsPerRow;
+        var before = Cells(window).ToHashSet();
+
+        ScrollTo(Scroller(window), ThumbnailGridViewModel.GridMargin + (300 * ThumbnailGridViewModel.CellHeight));
+
+        var after = Cells(window);
+        Assert.NotEmpty(after);
+        Assert.All(after, c => Assert.Contains(c, before));
+        Assert.NotNull(Cell(window, 300 * perRow));
+        Assert.Equal(app.Grid.Items[300 * perRow], Cell(window, 300 * perRow)!.DataContext);
+    }
+
+    [AvaloniaFact]
+    public void ARowPanel_AddsAndRemovesCells_OnlyWhenTheCountChanges()
+    {
+        var panel = new ThumbnailRowPanel { ItemTemplate = new FuncDataTemplate<object>((_, _) => new Border()) };
+
+        panel.Items = ["a", "b", "c"];
+        var cells = panel.Children.ToArray();
+        panel.Items = ["d", "e"];
+
+        Assert.Equal(2, panel.Children.Count);
+        Assert.Same(cells[0], panel.Children[0]);
+        Assert.Same(cells[1], panel.Children[1]);
+        Assert.Equal(["d", "e"], panel.Children.Select(c => c.DataContext));
+
+        panel.Items = ["f", "g", "h", "i"];
+        Assert.Equal(4, panel.Children.Count);
+        Assert.Same(cells[0], panel.Children[0]);
+        Assert.Equal("i", panel.Children[3].DataContext);
     }
 
     [AvaloniaFact]

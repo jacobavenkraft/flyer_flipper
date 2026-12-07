@@ -4,7 +4,6 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
-using Avalonia.VisualTree;
 using FlyerFlipper.UI.ViewModels;
 
 namespace FlyerFlipper.UI.Views;
@@ -89,8 +88,12 @@ public partial class ThumbnailGridView : UserControl
 
                 var row = _viewModel.RowOf(index);
                 Thumbnails.ScrollIntoView(row);
-                var cells = Thumbnails.ContainerFromIndex(row)?.GetVisualDescendants().OfType<ItemsControl>().FirstOrDefault();
-                cells?.ContainerFromIndex(index - (row * _viewModel.ItemsPerRow))?.BringIntoView();
+                var cells = Thumbnails.ContainerFromIndex(row) as ThumbnailRowPanel;
+                var column = index - (row * _viewModel.ItemsPerRow);
+                if (cells is not null && column >= 0 && column < cells.Children.Count)
+                {
+                    cells.Children[column].BringIntoView();
+                }
             },
             DispatcherPriority.Background);
     }

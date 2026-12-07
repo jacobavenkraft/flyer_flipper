@@ -31,8 +31,8 @@ Suite at **573/573** on both platforms after the 2026-11-29 review changes, both
 All manual checks passed, including the four follow-up fixes (list overlap, click flash, label alignment,
 narrow-panel overflow). Suite at **631/631** on both platforms.
 **Slice 16 (large-folder thumbnail performance): IMPLEMENTED 2026-12-06 — awaiting manual verification.** Committed by the
-user (`d2e26f3`, cell background `9dfa764`). The garbage-collection follow-up (decision 30g) is **not committed**.
-Suite at **657/657** on both platforms, both AOT publishes clean.
+user (`d2e26f3`, cell background `9dfa764`). Garbage-collection follow-up (decision 30g) committed (`39a96ed`); cell reuse while scrolling (decision 30i)
+**not committed**. Suite at **660/660** on both platforms, both AOT publishes clean.
 
 Old Slice 7 status line, kept for the record:
 **Slice 7 (polish + Linux verification): WAS IN PROGRESS** (started 2026-09-18; resumed 2026-09-20). Linux environment: **WSL2** (user's choice), Ubuntu 26.04.1. Automated verification is **green on both platforms** — 275/275 tests on Windows and Linux, clean AOT publish for `win-x64` and `linux-x64`. The user's first Linux smoke test found two real defects (theme, window placement); both are **fixed and verified**, and it is back with the user for re-verification and MVP acceptance.
@@ -103,7 +103,7 @@ Slice 6 was approved by the user on 2026-09-18; Slice 7 is under way.
 - `ThumbnailGridViewModel` + `ThumbnailGridView` — `ScrollViewer` → `ItemsControl` with `WrapPanel`.
   - Vertical app layout → `WrapPanel` rows, vertical scroll. Horizontal app layout → `WrapPanel` columns, horizontal scroll (bound to `ILayoutModeService`).
   - Code-behind maps plain mouse wheel to horizontal scrolling when vertical scrolling is disabled (Avalonia otherwise requires Shift+wheel).
-  - Each cell: 180×200, spinner while loading, filename caption, path tooltip, error text on decode failure.
+  - Each cell: 180×200, progress bar while loading, filename caption, path tooltip, error text on decode failure.
   - Thumbnails generated at 256px longest edge, `≤ min(4, cores/2)` concurrent decodes; a new folder load cancels outstanding work and disposes old bitmaps.
 - `ThumbnailItemViewModel`, `Imaging/ImageBufferBitmap` (copies `ImageBuffer` into an Avalonia `Bitmap`).
 - `MainWindowViewModel` now exposes `ImageSource` / `ThumbnailGrid` child VMs and `ControlsWidth` (fixed 300 in horizontal mode so long paths don't widen the side panel).
@@ -156,7 +156,7 @@ Slice 6 was approved by the user on 2026-09-18; Slice 7 is under way.
 
 **UI:**
 - `SingleImageViewModel` + `SingleImageView`:
-  - Image fills the viewport (`Stretch=Uniform`); circular chevron overlays left/right (hidden at the ends); "‹ Grid" button top-left; bottom caption with file name and "n / N"; spinner while decoding; red error text for undecodable files.
+  - Image fills the viewport (`Stretch=Uniform`); circular chevron overlays left/right (hidden at the ends); "‹ Grid" button top-left; bottom caption with file name and "n / N"; progress bar while decoding; red error text for undecodable files.
   - Keeps **current + previous + next** decoded (`Task<Bitmap>` cache keyed by `ImageReference`), so stepping is instant after the first image; other bitmaps are evicted and disposed. All full-size bitmaps are released when returning to the grid or when the folder changes.
 - `ThumbnailGridViewModel`: `OpenImageCommand` (double-click a thumbnail → single view at that image); tracks `IsCurrent` (accent border on the current thumbnail); raises `ScrollIntoViewRequested` when returning to the grid so the view scrolls to the image you were on. Hover border on thumbnails.
 - `MainWindowViewModel`: `IsGridMode` / `IsSingleMode`, `ToggleViewportModeCommand` (disabled with no images), exposes `SingleImage`.
@@ -411,7 +411,7 @@ dotnet run --project src/FlyerFlipper.App
 
 **What to check:**
 - Controls region: folder input on top, **Grayscale** and **Resize** tabs below (both orientations).
-- **Grayscale:** ticking the checkbox re-processes immediately — thumbnails update progressively (old thumbnail stays visible with a spinner until replaced); single view shows the grayscale result; unticking restores color.
+- **Grayscale:** ticking the checkbox re-processes immediately — thumbnails update progressively (old thumbnail stays visible with a progress bar until replaced); single view shows the grayscale result; unticking restores color.
 - **Resize:** tick *Shrink to fit*, set max width/height. Typing a number does nothing until Enter or leaving the field; spinner arrows apply each step. Effect is easiest to see with **View → Image Scaling → Actual Size** (image shrinks to the box) — in Fit to Window it just looks softer.
 - **View → Image Scaling:** Fit to Window / Fit without Enlarging / Stretch to Fill / Actual Size change only how single view displays the image (Actual Size scrolls when larger than the viewport); the checked item follows the active mode; thumbnails are unaffected.
 - Changing settings while in single view: current image stays on screen until its reprocessed version replaces it; stepping left/right shows reprocessed neighbours.
@@ -1859,7 +1859,7 @@ reduced-size decoding for thumbnails; after a processor change, visible first, t
   (constants `CellWidth`/`CellHeight`/`GridMargin`, matched to the XAML and checked by a test), and reports
   the range to the store. Regrouping on resize or an orientation change keeps the first visible image first.
   Scroll-into-view goes through the image's row.
-- **Spinners:** indeterminate only while shown (grid cells, single view, save status). See below.
+- **Loading progress bars:** indeterminate only while shown (grid cells, single view, save status). See below.
 - **Settings:** `SourceSettings.SelectedFormats` is `[JsonIgnore]`. It was being written to
   `settings.json` as a copy of `formats`, which was harmless but untidy.
 
@@ -1869,7 +1869,7 @@ reduced-size decoding for thumbnails; after a processor change, visible first, t
 |---|---|---|
 | Memory after loading | 2.65 GB, still climbing at 40 s | ~400–480 MB, flat within seconds |
 | CPU while loading | ~5 cores for ~40 s | brief |
-| CPU when idle | ~1.4 cores (spinner animations) | ~0.01 core |
+| CPU when idle | ~1.4 cores (progress bar animations) | ~0.01 core |
 | Thumbnails on screen | after the load finishes | 1.5 s after Load; 1.5 s after jumping to the end |
 
 ### Worth knowing
@@ -1949,3 +1949,36 @@ reduced-size decoding for thumbnails; after a processor change, visible first, t
 | Windows and Linux (WSL): `dotnet test` | **657/657** (7 new: 6 `PixelMemoryTests`, 1 store test) |
 | `win-x64` and `linux-x64` Native AOT publishes | clean (only the pre-existing NU1903 advisory) |
 | Real app, HKFY flyers with processors on | thumbnails correct (screenshot) |
+
+- **Collection spikes while scrolling (decision 30i; not committed).** (The loading fix above is committed as
+  `39a96ed`.) Traced with `dotnet-trace` (allocation ticks with stacks, parsed with TraceEvent in a scratch
+  tool) while scrolling the 2,500-image grid steadily for about 20 s. The image pipeline was only about 4%
+  of what was allocated. The rest was Avalonia building cells: the virtualizing panel reused row
+  containers, but Avalonia clears a reused container's content and builds the row template again. So each
+  row's inner `ItemsControl`, and all its cells, were new every time a row scrolled in. The new cells also
+  ran their bindings against the row before getting their own item, creating (not throwing)
+  `BindingChainException`s. Now:
+  - `ThumbnailRowsControl` (an `ItemsControl`) makes each row's container a `ThumbnailRowPanel` (a
+    `StackPanel`). A reused container keeps its cells and gives them the new row's items. Cells are added
+    or removed only when the count changes. The cell look stays in XAML, as the control's `CellTemplate`.
+  - `LoadingIndicator` creates the cell's `ProgressBar` only while its thumbnail loads and removes it
+    afterwards.
+  - Scroll-into-view takes the row container as the panel directly.
+
+  Measured (same scroll, Release build, GC events only):
+
+  | | Before | After |
+  |---|---|---|
+  | Collections | 17 (one gen 0/1 a second, mostly gen 1) | 7 (6 gen 0, 1 gen 1) |
+  | Pause total / longest | 170 ms / 18 ms | 54 ms / 13 ms |
+  | Allocated (sampled, verbose run) | 96 MB | 40 MB |
+
+  What's left is mostly Avalonia's own rendering and property-change traffic, plus progress bars being created
+  for thumbnails that load as you scroll into new territory. Keeping each cell's progress bar once made (cells
+  are now long-lived) would remove that last part.
+
+| Check | Result |
+|---|---|
+| Windows and Linux (WSL): `dotnet test` | **660/660** (3 new, 1 rewritten in `LargeFolderGridTests`) |
+| `win-x64` and `linux-x64` Native AOT publishes | clean (only the pre-existing NU1903 advisory) |
+| Real app, HKFY flyers | grid looks and scrolls as before (screenshot) |
