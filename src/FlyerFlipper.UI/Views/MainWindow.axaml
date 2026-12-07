@@ -80,65 +80,75 @@
       </MenuItem>
     </Menu>
 
-    <DockPanel LastChildFill="True">
-      <Border DockPanel.Dock="{Binding ControlsDock}"
-              Background="{DynamicResource SystemChromeLowColor}"
-              BorderBrush="{DynamicResource SystemChromeDisabledLowColor}"
-              BorderThickness="{Binding ControlsBorderThickness}"
-              Width="{Binding ControlsWidth}"
-              MinHeight="120" MinWidth="240"
-              Padding="16">
-        <!-- Folder input stays above the processor tabs (decision 15a). -->
-        <DockPanel LastChildFill="True">
-          <views:ImageSourceView DockPanel.Dock="Top" DataContext="{Binding ImageSource}"/>
-          <views:ProcessorTabHost Margin="0,12,0,0" DataContext="{Binding ProcessorTabs}"/>
-        </DockPanel>
-      </Border>
+    <!--
+      The controls and the images, with a splitter between them (decision 31). The controls never go below
+      their natural height (vertical layout) or 300 px (horizontal); dragged wider, their inputs stretch sideways.
+    -->
+    <views:SplitLayout x:Name="Workspace"
+                       Orientation="{Binding ControlsOrientation}"
+                       PaneMinimum="{Binding ControlsMinimum}"
+                       PaneExtent="{Binding ControlsExtent}">
+      <views:SplitLayout.Pane>
+        <Border x:Name="ControlsPanel"
+                Background="{DynamicResource SystemChromeLowColor}"
+                BorderBrush="{DynamicResource SystemChromeDisabledLowColor}"
+                BorderThickness="{Binding ControlsBorderThickness}"
+                MinHeight="120" MinWidth="240"
+                Padding="16">
+          <!-- Folder input stays above the processor tabs (decision 15a). -->
+          <DockPanel LastChildFill="True">
+            <views:ImageSourceView DockPanel.Dock="Top" DataContext="{Binding ImageSource}"/>
+            <views:ProcessorTabHost Margin="0,12,0,0" DataContext="{Binding ProcessorTabs}"/>
+          </DockPanel>
+        </Border>
+      </views:SplitLayout.Pane>
 
       <!-- Visibility lives on wrapper panels: a child's own bindings resolve against its child DataContext. -->
-      <Panel Background="{DynamicResource SystemChromeMediumLowColor}">
-        <Panel IsVisible="{Binding IsGridMode}">
-          <views:ThumbnailGridView DataContext="{Binding ThumbnailGrid}"/>
-        </Panel>
-        <Panel IsVisible="{Binding IsSingleMode}">
-          <views:SingleImageView DataContext="{Binding SingleImage}"/>
-        </Panel>
+      <views:SplitLayout.Content>
+        <Panel Background="{DynamicResource SystemChromeMediumLowColor}">
+          <Panel IsVisible="{Binding IsGridMode}">
+            <views:ThumbnailGridView DataContext="{Binding ThumbnailGrid}"/>
+          </Panel>
+          <Panel IsVisible="{Binding IsSingleMode}">
+            <views:SingleImageView DataContext="{Binding SingleImage}"/>
+          </Panel>
 
-        <!-- Save status (decision 28f): "Saving…", "Saved name", or an error that stays until dismissed. -->
-        <Border x:Name="SaveStatus"
-                DataContext="{Binding SaveImage}"
-                IsVisible="{Binding HasStatus}"
-                Background="#C0000000"
-                CornerRadius="12"
-                Padding="12,6"
-                Margin="16"
-                MaxWidth="560"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Top">
-          <Border.Styles>
-            <!-- A light red that stays readable on the dark backing in both themes. -->
-            <Style Selector="TextBlock.error">
-              <Setter Property="Foreground" Value="#FF9E9E"/>
-            </Style>
-          </Border.Styles>
-          <StackPanel Orientation="Horizontal" Spacing="10">
-            <ProgressBar IsIndeterminate="{Binding IsSaving}" IsVisible="{Binding IsSaving}"
-                         Width="48" MinWidth="0" VerticalAlignment="Center"/>
-            <TextBlock x:Name="SaveStatusText"
-                       Text="{Binding StatusMessage}"
-                       Foreground="White"
-                       Classes.error="{Binding IsError}"
-                       TextWrapping="Wrap"
-                       VerticalAlignment="Center"/>
-            <Button Content="✕" Padding="6,0" VerticalAlignment="Center"
-                    Background="Transparent" Foreground="White"
-                    IsVisible="{Binding !IsSaving}"
-                    Command="{Binding DismissStatusCommand}"
-                    ToolTip.Tip="Dismiss"/>
-          </StackPanel>
-        </Border>
-      </Panel>
-    </DockPanel>
+          <!-- Save status (decision 28f): "Saving…", "Saved name", or an error that stays until dismissed. -->
+          <Border x:Name="SaveStatus"
+                  DataContext="{Binding SaveImage}"
+                  IsVisible="{Binding HasStatus}"
+                  Background="#C0000000"
+                  CornerRadius="12"
+                  Padding="12,6"
+                  Margin="16"
+                  MaxWidth="560"
+                  HorizontalAlignment="Center"
+                  VerticalAlignment="Top">
+            <Border.Styles>
+              <!-- A light red that stays readable on the dark backing in both themes. -->
+              <Style Selector="TextBlock.error">
+                <Setter Property="Foreground" Value="#FF9E9E"/>
+              </Style>
+            </Border.Styles>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <ProgressBar IsIndeterminate="{Binding IsSaving}" IsVisible="{Binding IsSaving}"
+                           Width="48" MinWidth="0" VerticalAlignment="Center"/>
+              <TextBlock x:Name="SaveStatusText"
+                         Text="{Binding StatusMessage}"
+                         Foreground="White"
+                         Classes.error="{Binding IsError}"
+                         TextWrapping="Wrap"
+                         VerticalAlignment="Center"/>
+              <Button Content="✕" Padding="6,0" VerticalAlignment="Center"
+                      Background="Transparent" Foreground="White"
+                      IsVisible="{Binding !IsSaving}"
+                      Command="{Binding DismissStatusCommand}"
+                      ToolTip.Tip="Dismiss"/>
+            </StackPanel>
+          </Border>
+        </Panel>
+      </views:SplitLayout.Content>
+    </views:SplitLayout>
   </DockPanel>
 
     <!--

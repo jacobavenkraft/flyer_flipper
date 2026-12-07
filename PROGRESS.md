@@ -33,6 +33,9 @@ narrow-panel overflow). Suite at **631/631** on both platforms.
 **Slice 16 (large-folder thumbnail performance): DONE — committed (`d2e26f3`; follow-ups `9dfa764`, `39a96ed`, `c014db2`, `f84ad59`) and approved by the user 2026-12-06.**
 Virtualized grid, thumbnail cap, reduced-size decoding, and the garbage-collection follow-ups for loading,
 scrolling and exporting. Suite at **661/661** on both platforms.
+**Slice 17 (resizable controls panel): IMPLEMENTED 2026-12-06 — awaiting the user's manual verification; not committed.**
+A splitter between the controls and the images (decision 31). Suite at **670/670** on both platforms; win-x64 AOT
+publish clean.
 
 Old Slice 7 status line, kept for the record:
 **Slice 7 (polish + Linux verification): WAS IN PROGRESS** (started 2026-09-18; resumed 2026-09-20). Linux environment: **WSL2** (user's choice), Ubuntu 26.04.1. Automated verification is **green on both platforms** — 275/275 tests on Windows and Linux, clean AOT publish for `win-x64` and `linux-x64`. The user's first Linux smoke test found two real defects (theme, window placement); both are **fixed and verified**, and it is back with the user for re-verification and MVP acceptance.
@@ -2019,3 +2022,38 @@ reduced-size decoding for thumbnails; after a processor change, visible first, t
   rows recycle far more often than thumbnails load. That re-attaching is also most of what is left in the
   committed version. The user chose to leave it there; a custom panel that keeps rows attached is under
   Future enhancements in PLAN.md.
+
+---
+
+## Slice 17 — resizable controls panel (implemented 2026-12-06; awaiting verification)
+
+Requested by the user before the next planned slice. Design: PLAN.md decision 31.
+
+### What shipped
+
+- `UI/Views/SplitLayout.cs` (new): a control with a `Pane`, a `Content` and a `Thumb` splitter between them.
+  `Orientation` (vertical stacks the pane on top), `PaneMinimum` (NaN = the pane's natural size along the
+  split), `PaneExtent` (two-way; NaN = the minimum) and `ContentMinimum` (150). The splitter is 6 px,
+  transparent, with a north-south or west-east cursor. Dragging back to the minimum sets `PaneExtent` to NaN.
+- With a natural-size minimum the pane is only ever measured with unlimited height. Measuring it again at its
+  final height broke growth: layout re-measures a control with its last constraint, so a taller tab could not
+  make the pane taller (caught by `AtItsMinimum_ThePaneFollowsItsContent`).
+- `MainWindow.axaml`: the controls `Border` (now `ControlsPanel`) and the image `Panel` sit in a `SplitLayout`
+  named `Workspace`, in place of the inner `DockPanel`.
+- `MainWindowViewModel`: `ControlsDock` and `ControlsWidth` are gone; `ControlsOrientation`,
+  `ControlsMinimum` (NaN vertical, `HorizontalControlsMinimumWidth` = 300 horizontal) and `ControlsExtent`
+  (remembered per orientation for the session) take their place.
+- No processor view changed: the folder box already fills a star column, option rows wrap, and the number
+  boxes and drop-downs keep their fixed widths (decision 31c).
+
+### Automated verification (all green)
+
+- `Headless/SplitLayoutTests.cs` (9 tests): layout in both orientations; drag limits and back to NaN; following
+  content that grows; a shrinking window; cursor per orientation; main-window folder box widening and inputs
+  keeping their height; extent kept per orientation.
+- Suite **670/670** on Windows and on Linux (WSL). win-x64 AOT publish clean (only the known NU1903 on
+  `Microsoft.DotNet.ILCompiler`).
+
+### Still to do
+
+- [ ] User's manual verification (PLAN.md, Slice 17).

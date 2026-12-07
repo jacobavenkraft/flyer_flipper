@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using Avalonia;
-using Avalonia.Controls;
+using Avalonia.Layout;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FlyerFlipper.Core.Application;
@@ -12,21 +12,33 @@ namespace FlyerFlipper.UI.ViewModels;
 
 public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 {
-    private const double HorizontalControlsWidth = 300;
+    /// <summary>The side panel's narrowest width, fixed so long folder paths don't widen it.</summary>
+    public const double HorizontalControlsMinimumWidth = 300;
 
     private readonly ILayoutModeService _layoutMode;
     private readonly IViewportModeService _viewport;
     private readonly IApplicationShutdown _shutdown;
     private readonly IExportDialog _exportDialog;
 
+    // The size the user dragged the controls panel to (decision 31), kept for each orientation. NaN: its minimum.
+    private double _verticalControlsExtent = double.NaN;
+    private double _horizontalControlsExtent = double.NaN;
+    private LayoutOrientation _orientation;
+
+    /// <summary>Vertical stacks the controls above the images; horizontal puts them on the left.</summary>
     [ObservableProperty]
-    private Dock _controlsDock;
+    private Orientation _controlsOrientation;
 
     [ObservableProperty]
     private Thickness _controlsBorderThickness;
 
+    /// <summary>The controls panel's smallest size along the split; NaN means its natural height.</summary>
     [ObservableProperty]
-    private double _controlsWidth;
+    private double _controlsMinimum;
+
+    /// <summary>The size the user dragged the controls panel to along the split; NaN means its minimum.</summary>
+    [ObservableProperty]
+    private double _controlsExtent = double.NaN;
 
     public MainWindowViewModel(
         ILayoutModeService layoutMode,
@@ -125,18 +137,32 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     private void ApplyOrientation(LayoutOrientation orientation)
     {
+        _orientation = orientation;
         if (orientation == LayoutOrientation.Vertical)
         {
-            ControlsDock = Dock.Top;
+            ControlsOrientation = Orientation.Vertical;
             ControlsBorderThickness = new Thickness(0, 0, 0, 1);
-            ControlsWidth = double.NaN;
+            ControlsMinimum = double.NaN;
+            ControlsExtent = _verticalControlsExtent;
         }
         else
         {
-            ControlsDock = Dock.Left;
+            ControlsOrientation = Orientation.Horizontal;
             ControlsBorderThickness = new Thickness(0, 0, 1, 0);
-            // Fixed so long folder paths don't widen the side panel.
-            ControlsWidth = HorizontalControlsWidth;
+            ControlsMinimum = HorizontalControlsMinimumWidth;
+            ControlsExtent = _horizontalControlsExtent;
+        }
+    }
+
+    partial void OnControlsExtentChanged(double value)
+    {
+        if (_orientation == LayoutOrientation.Vertical)
+        {
+            _verticalControlsExtent = value;
+        }
+        else
+        {
+            _horizontalControlsExtent = value;
         }
     }
 
