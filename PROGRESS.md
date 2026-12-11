@@ -1,6 +1,6 @@
 # Flyer Flipper — Progress log
 
-Last updated: 2026-12-06
+Last updated: 2026-12-11
 
 This is a session-resume checkpoint. Read this first (then `PLAN.md`) to pick up where we left off.
 
@@ -36,7 +36,8 @@ scrolling and exporting. Suite at **661/661** on both platforms.
 **Slice 17 (resizable controls panel): DONE — committed (`f4387a6`) and approved by the user 2026-12-06.**
 A splitter between the controls and the images (decision 31). Suite at **670/670** on both platforms; win-x64 AOT
 publish clean.
-**Slices 18a–18f (fully customizable pipeline): designed 2026-12-06 (PLAN.md decision 32). 18a (step model under the hood) IMPLEMENTED — awaiting the user's manual verification; not committed.** Suite at **692/692** on both platforms; win-x64 AOT publish clean.
+**Slices 18a–18f (fully customizable pipeline): designed 2026-12-06 (PLAN.md decision 32).**
+**Slice 18a (step model under the hood): DONE — committed (`1d32ee2`) and approved by the user 2026-12-11.** Suite at **692/692**. Next: 18b (the list replaces the tabs) — awaiting the user's go-ahead.
 
 Old Slice 7 status line, kept for the record:
 **Slice 7 (polish + Linux verification): WAS IN PROGRESS** (started 2026-09-18; resumed 2026-09-20). Linux environment: **WSL2** (user's choice), Ubuntu 26.04.1. Automated verification is **green on both platforms** — 275/275 tests on Windows and Linux, clean AOT publish for `win-x64` and `linux-x64`. The user's first Linux smoke test found two real defects (theme, window placement); both are **fixed and verified**, and it is back with the user for re-verification and MVP acceptance.
@@ -2061,7 +2062,7 @@ Requested by the user before the next planned slice. Design: PLAN.md decision 31
 
 ---
 
-## Slice 18a — pipeline step model under the hood (implemented 2026-12-06; awaiting verification)
+## Slice 18a — pipeline step model under the hood (DONE — approved 2026-12-11, commit `1d32ee2`)
 
 First of the customizable-pipeline slices (PLAN.md decision 32). Nothing should look or behave differently;
 only the settings file format changes.
@@ -2104,4 +2105,11 @@ only the settings file format changes.
 
 ### Still to do
 
-- [ ] User's manual verification (PLAN.md, Slice 18a).
+- [x] User's manual verification (PLAN.md, Slice 18a) — approved 2026-12-11.
+
+### Cleanups discussed 2026-12-11, to fold into 18b
+
+- `ImageProcessingPipeline`: retire the fixed-processor constructor (move its tests to `PipelineSteps`) so
+  `_fixed` only ever means the fixed tail, or at least rename it to say so.
+- `ImageProcessingPipeline`: one private `IImageProcessor[]` accessor for the snapshot read, used by both
+  `Processors` and `Process` (keeps the allocation-free array loop).
