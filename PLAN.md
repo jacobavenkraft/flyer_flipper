@@ -383,13 +383,15 @@ Per decision 31. A small UI change requested by the user before the next planned
 
 ---
 
-### Slices 18a–18f — Fully customizable pipeline (designed 2026-12-06; not started)
+### Slices 18a–18f — Fully customizable pipeline (designed 2026-12-06; 18a implemented, awaiting verification)
 
 Per decision 32. Small steps so each is easy to test, review and approve; each ends with the usual STOP gate.
 
 - **18a — Step model under the hood (no visible change).** Processor type registry; the pipeline built from a
   step list with snapshot swapping; per-step settings; `AppSettings` version 2 with migration from version 1;
   the selected tab restored by step id. The tabs are still one per step, which is one per type.
+  Steps whose type is not registered are kept, unavailable, and written back unchanged (as version 1 kept entries
+  for unregistered processors). `IImageProcessor.Order` now only orders fixed stages; removing it is left for 18c.
   *Manual check:* everything looks and behaves as before, and an existing `settings.json` (back it up first)
   comes through with every processor's settings intact.
 - **18b — The list replaces the tabs.** A `ListBox` of steps with on/off checkboxes and the selected step's

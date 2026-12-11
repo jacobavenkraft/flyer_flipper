@@ -6,12 +6,8 @@ using FlyerFlipper.UI.Views.Processors;
 
 namespace FlyerFlipper.UI.Processors;
 
-public sealed class InvertControlProvider(ProcessorSettings<InvertOptions> settings) : IProcessorControlProvider
+public sealed class InvertControlProvider() : ProcessorControlProvider<InvertOptions>(ProcessorTypeIds.Invert)
 {
-    public string Header => "Invert";
-
-    public int Order => ProcessorOrder.Invert;
-
-    public Control CreateControl()
+    protected override Control CreateControl(ProcessorSettings<InvertOptions> settings)
         => new InvertSettingsView { DataContext = new InvertSettingsViewModel(settings) };
 }

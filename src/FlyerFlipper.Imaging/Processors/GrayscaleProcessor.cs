@@ -29,7 +29,7 @@ public sealed class GrayscaleProcessor : IConfigurableImageProcessor, IDisposabl
 
     public int Order => ProcessorOrder.Grayscale;
 
-    public string SettingsId => "flyerflipper.grayscale";
+    public string SettingsId => ProcessorTypeIds.Grayscale;
 
     public event EventHandler? SettingsChanged;
 

@@ -19,7 +19,7 @@ public sealed class FlipProcessor : IConfigurableImageProcessor, IDisposable
 
     public int Order => ProcessorOrder.Flip;
 
-    public string SettingsId => "flyerflipper.flip";
+    public string SettingsId => ProcessorTypeIds.Flip;
 
     public event EventHandler? SettingsChanged;
 

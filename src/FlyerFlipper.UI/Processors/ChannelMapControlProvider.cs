@@ -6,12 +6,8 @@ using FlyerFlipper.UI.Views.Processors;
 
 namespace FlyerFlipper.UI.Processors;
 
-public sealed class ChannelMapControlProvider(ProcessorSettings<ChannelMapOptions> settings) : IProcessorControlProvider
+public sealed class ChannelMapControlProvider() : ProcessorControlProvider<ChannelMapOptions>(ProcessorTypeIds.ChannelMap)
 {
-    public string Header => "Channels";
-
-    public int Order => ProcessorOrder.ChannelMap;
-
-    public Control CreateControl()
+    protected override Control CreateControl(ProcessorSettings<ChannelMapOptions> settings)
         => new ChannelMapSettingsView { DataContext = new ChannelMapSettingsViewModel(settings) };
 }

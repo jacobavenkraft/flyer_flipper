@@ -9,11 +9,12 @@ namespace FlyerFlipper.Core.Settings;
 
 /// <summary>
 /// Everything the app restores on the next launch (PLAN.md decision 16). A plain, serializable snapshot —
-/// it knows nothing about individual processors, whose settings are opaque JSON keyed by settings id.
+/// it knows nothing about individual processors: each pipeline step's options are opaque JSON (decision 32).
 /// </summary>
 public sealed record AppSettings
 {
-    public const int CurrentVersion = 1;
+    /// <summary>Version 2 (Slice 18a) saves the pipeline as a list of steps; version 1 had one entry per processor.</summary>
+    public const int CurrentVersion = 2;
 
     /// <summary>Schema version, for future migrations.</summary>
     public int Version { get; init; } = CurrentVersion;
@@ -37,7 +38,11 @@ public sealed record AppSettings
 
     public ViewportScaleMode ScaleMode { get; init; } = ViewportScaleMode.FitToWindow;
 
-    /// <summary>Header text (not position) of the selected processor tab.</summary>
+    /// <summary>The selected step's id (decision 32g).</summary>
+    public Guid? ActiveStepId { get; init; }
+
+    /// <summary>Header text of the selected processor tab, as written before version 2. Read as a fallback; no longer written.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ActiveProcessorTab { get; init; }
 
     public WindowPlacement? Window { get; init; }
@@ -48,18 +53,25 @@ public sealed record AppSettings
     /// <summary>Subfolders, formats and names to load (decision 29). Null in files written before Slice 15.</summary>
     public SourceSettings? Source { get; init; }
 
-    /// <summary>Each configurable processor's settings JSON, keyed by its settings id.</summary>
-    public IReadOnlyDictionary<string, JsonElement> Processors { get; init; } = new Dictionary<string, JsonElement>();
+    /// <summary>The pipeline's steps in order (decision 32). Null in files written before version 2.</summary>
+    public IReadOnlyList<PipelineStepSettings>? Pipeline { get; init; }
+
+    /// <summary>
+    /// Each processor's settings JSON keyed by its type id, as written before version 2; read only to build the
+    /// pipeline when <see cref="Pipeline"/> is missing. No longer written.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyDictionary<string, JsonElement>? Processors { get; init; }
 
     /// <summary>
     /// Fills in what a hand-edited or older file left out. The source-generated (AOT) serializer sets an
     /// <c>init</c> property whose key is missing to <c>default(T)</c>, not to its initializer (decision 29h):
-    /// a missing <c>processors</c> loads as null, and a missing <c>version</c> as 0. The enums default to their
-    /// first member, which is already their default.
+    /// a missing <c>version</c> loads as 0. Which pipeline to build depends on whether <see cref="Pipeline"/> is
+    /// present, not on the version, so an older file without one is still read the old way. The enums default
+    /// to their first member, which is already their default.
     /// </summary>
     public AppSettings Repaired() => this with
     {
         Version = Version <= 0 ? CurrentVersion : Version,
-        Processors = Processors ?? new Dictionary<string, JsonElement>(),
     };
 }

@@ -6,12 +6,8 @@ using FlyerFlipper.UI.Views.Processors;
 
 namespace FlyerFlipper.UI.Processors;
 
-public sealed class FlipControlProvider(ProcessorSettings<FlipOptions> settings) : IProcessorControlProvider
+public sealed class FlipControlProvider() : ProcessorControlProvider<FlipOptions>(ProcessorTypeIds.Flip)
 {
-    public string Header => "Flip";
-
-    public int Order => ProcessorOrder.Flip;
-
-    public Control CreateControl()
+    protected override Control CreateControl(ProcessorSettings<FlipOptions> settings)
         => new FlipSettingsView { DataContext = new FlipSettingsViewModel(settings) };
 }

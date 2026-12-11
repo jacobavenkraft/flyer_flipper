@@ -6,12 +6,8 @@ using FlyerFlipper.UI.Views.Processors;
 
 namespace FlyerFlipper.UI.Processors;
 
-public sealed class RotateControlProvider(ProcessorSettings<RotateOptions> settings) : IProcessorControlProvider
+public sealed class RotateControlProvider() : ProcessorControlProvider<RotateOptions>(ProcessorTypeIds.Rotate)
 {
-    public string Header => "Rotate";
-
-    public int Order => ProcessorOrder.Rotate;
-
-    public Control CreateControl()
+    protected override Control CreateControl(ProcessorSettings<RotateOptions> settings)
         => new RotateSettingsView { DataContext = new RotateSettingsViewModel(settings) };
 }

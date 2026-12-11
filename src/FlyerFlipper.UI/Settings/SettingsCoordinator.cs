@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Text.Json;
 using FlyerFlipper.Core.Export;
 using FlyerFlipper.Core.Layout;
 using FlyerFlipper.Core.Pipeline;
@@ -25,7 +24,7 @@ public sealed class SettingsCoordinator : IDisposable
     private readonly IImageCatalog _catalog;
     private readonly ILayoutModeService _layout;
     private readonly IViewportModeService _viewport;
-    private readonly IReadOnlyList<IConfigurableImageProcessor> _processors;
+    private readonly PipelineSteps _steps;
     private readonly ImageSourceViewModel _imageSource;
     private readonly ProcessorTabHostViewModel _tabs;
     private readonly IWindowPlacementSource _windowPlacement;
@@ -43,7 +42,7 @@ public sealed class SettingsCoordinator : IDisposable
         IImageCatalog catalog,
         ILayoutModeService layout,
         IViewportModeService viewport,
-        IEnumerable<IImageProcessor> processors,
+        PipelineSteps steps,
         ImageSourceViewModel imageSource,
         ProcessorTabHostViewModel tabs,
         IWindowPlacementSource windowPlacement,
@@ -54,7 +53,7 @@ public sealed class SettingsCoordinator : IDisposable
         _catalog = catalog;
         _layout = layout;
         _viewport = viewport;
-        _processors = processors.OfType<IConfigurableImageProcessor>().ToArray();
+        _steps = steps;
         _imageSource = imageSource;
         _tabs = tabs;
         _windowPlacement = windowPlacement;
@@ -64,7 +63,7 @@ public sealed class SettingsCoordinator : IDisposable
 
     /// <summary>
     /// Phase 1 (before the window is shown): loads the settings file and applies everything that doesn't need
-    /// images — layout, scaling mode, processor settings, active tab — then starts watching for changes.
+    /// images — layout, scaling mode, the pipeline, the selected step — then starts watching for changes.
     /// Returns the loaded settings so the caller can restore the window placement.
     /// </summary>
     public AppSettings LoadAndApplyStartupState()
@@ -87,20 +86,25 @@ public sealed class SettingsCoordinator : IDisposable
             _viewport.SetScaleMode(_loaded.ScaleMode);
         }
 
-        // Hand each processor its own snippet; the coordinator never interprets processor settings.
-        foreach (var processor in _processors)
+        // Each step gets its own options; the coordinator never interprets them. A file written before
+        // version 2 has no step list, only one entry per processor (decision 32h).
+        if (_loaded.Pipeline is { } pipeline)
         {
-            if (_loaded.Processors.TryGetValue(processor.SettingsId, out var json)
-                && !processor.TryApplySettingsJson(json.GetRawText()))
-            {
-                Trace.WriteLine($"Ignoring invalid saved settings for '{processor.SettingsId}'.");
-            }
+            _steps.Load(pipeline);
+        }
+        else
+        {
+            _steps.LoadLegacy(_loaded.Processors);
         }
 
         _export.Current = _loaded.Export ?? new ExportSettings();
         _imageSource.ApplySettings(_loaded.Source ?? new SourceSettings());
 
-        if (_loaded.ActiveProcessorTab is { } tab)
+        if (_loaded.ActiveStepId is { } stepId)
+        {
+            _tabs.SelectStep(stepId);
+        }
+        else if (_loaded.ActiveProcessorTab is { } tab)
         {
             _tabs.SelectTab(tab);
         }
@@ -162,20 +166,6 @@ public sealed class SettingsCoordinator : IDisposable
         // so it can still be restored once the folder is back.
         var noFolderLoaded = _catalog.Query is null;
 
-        var processors = new Dictionary<string, JsonElement>(_loaded.Processors); // keeps entries of absent processors
-        foreach (var processor in _processors)
-        {
-            try
-            {
-                using var document = JsonDocument.Parse(processor.GetSettingsJson());
-                processors[processor.SettingsId] = document.RootElement.Clone();
-            }
-            catch (JsonException ex)
-            {
-                Trace.WriteLine($"Processor '{processor.SettingsId}' produced invalid settings JSON: {ex.Message}");
-            }
-        }
-
         return new AppSettings
         {
             LastFolder = _catalog.Query?.RootPath ?? _loaded.LastFolder,
@@ -185,11 +175,11 @@ public sealed class SettingsCoordinator : IDisposable
                 ? _loaded.ViewedImagePath ?? _loaded.ViewedImageFileName
                 : _viewport.CurrentImage?.DisplayName,
             ScaleMode = _viewport.ScaleMode,
-            ActiveProcessorTab = _tabs.SelectedHeader ?? _loaded.ActiveProcessorTab,
+            ActiveStepId = _tabs.SelectedStepId,
             Window = _windowPlacement.Current ?? _loaded.Window,
             Export = _export.Current,
             Source = _imageSource.Settings,
-            Processors = processors,
+            Pipeline = _steps.Capture(),
         };
     }
 
@@ -233,10 +223,7 @@ public sealed class SettingsCoordinator : IDisposable
         _export.Changed += OnChanged;
         _imageSource.SettingsChanged += OnChanged;
         _tabs.PropertyChanged += OnTabsPropertyChanged;
-        foreach (var processor in _processors)
-        {
-            processor.SettingsChanged += OnChanged;
-        }
+        _steps.Changed += OnChanged;
     }
 
     private void OnChanged(object? sender, EventArgs e) => ScheduleSave();
@@ -324,9 +311,6 @@ public sealed class SettingsCoordinator : IDisposable
         _export.Changed -= OnChanged;
         _imageSource.SettingsChanged -= OnChanged;
         _tabs.PropertyChanged -= OnTabsPropertyChanged;
-        foreach (var processor in _processors)
-        {
-            processor.SettingsChanged -= OnChanged;
-        }
+        _steps.Changed -= OnChanged;
     }
 }

@@ -47,13 +47,11 @@ public class SettingsCoordinatorTests
         }
     }
 
-    private sealed class HeaderOnlyProvider(string header, int order) : IProcessorControlProvider
+    private sealed class TypeOnlyProvider(string typeId) : IProcessorControlProvider
     {
-        public string Header => header;
+        public string TypeId => typeId;
 
-        public int Order => order;
-
-        public Control CreateControl() => throw new NotSupportedException("Not needed without a window.");
+        public Control CreateControl(IProcessorSettings settings) => throw new NotSupportedException("Not needed without a window.");
     }
 
     private sealed class Fixture : IDisposable
@@ -75,12 +73,11 @@ public class SettingsCoordinatorTests
             Store = new InMemorySettingsStore(saved);
             Catalog = new ImageCatalog(_source.Object);
             Viewport = new ViewportModeService(Catalog);
-            Grayscale = new GrayscaleProcessor(GrayscaleSettings);
-            Resize = new ResizeProcessor(ResizeSettings);
             ImageSource = new ImageSourceViewModel(Catalog, new StubFolderPicker());
-            Tabs = new ProcessorTabHostViewModel([new HeaderOnlyProvider("Grayscale", 100), new HeaderOnlyProvider("Resize", 200)]);
+            Steps = new PipelineSteps(BuiltInProcessorTypes.Create().Where(t => t.TypeId is ProcessorTypeIds.Grayscale or ProcessorTypeIds.Resize));
+            Tabs = new ProcessorTabHostViewModel(Steps, [new TypeOnlyProvider(ProcessorTypeIds.Grayscale), new TypeOnlyProvider(ProcessorTypeIds.Resize)]);
             Coordinator = new SettingsCoordinator(
-                Store, Catalog, Layout, Viewport, [Grayscale, Resize, new DiagnosticLoggingProcessorStub()], ImageSource, Tabs, Window, Export, Time);
+                Store, Catalog, Layout, Viewport, Steps, ImageSource, Tabs, Window, Export, Time);
         }
 
         /// <summary>The query of the most recent load.</summary>
@@ -96,13 +93,16 @@ public class SettingsCoordinatorTests
 
         public ViewportModeService Viewport { get; }
 
-        public ProcessorSettings<GrayscaleOptions> GrayscaleSettings { get; } = new(new GrayscaleOptions());
+        public PipelineSteps Steps { get; }
 
-        public ProcessorSettings<ResizeOptions> ResizeSettings { get; } = new(new ResizeOptions());
+        /// <summary>The settings of the first step of each type; looked up each time, as loading replaces the steps.</summary>
+        public ProcessorSettings<GrayscaleOptions> GrayscaleSettings => SettingsOf<GrayscaleOptions>(ProcessorTypeIds.Grayscale);
 
-        public GrayscaleProcessor Grayscale { get; }
+        public ProcessorSettings<ResizeOptions> ResizeSettings => SettingsOf<ResizeOptions>(ProcessorTypeIds.Resize);
 
-        public ResizeProcessor Resize { get; }
+        private ProcessorSettings<T> SettingsOf<T>(string typeId)
+            where T : class
+            => (ProcessorSettings<T>)Steps.Steps.First(s => s.TypeId == typeId).Instance!.Settings;
 
         public ImageSourceViewModel ImageSource { get; }
 
@@ -134,18 +134,10 @@ public class SettingsCoordinatorTests
         public void Dispose()
         {
             Coordinator.Dispose();
-            Grayscale.Dispose();
-            Resize.Dispose();
+            Tabs.Dispose();
+            Steps.Dispose();
             Viewport.Dispose();
         }
-    }
-
-    /// <summary>A non-configurable processor, which the coordinator must ignore.</summary>
-    private sealed class DiagnosticLoggingProcessorStub : IImageProcessor
-    {
-        public int Order => int.MaxValue;
-
-        public ProcessedImage Process(ProcessedImage input, CancellationToken cancellationToken) => input;
     }
 
     private static JsonElement Json(string json)
@@ -153,6 +145,100 @@ public class SettingsCoordinatorTests
         using var document = JsonDocument.Parse(json);
         return document.RootElement.Clone();
     }
+
+    private static PipelineStepSettings Step(AppSettings saved, string type) => saved.Pipeline!.Single(s => s.Type == type);
+
+    // ---- Pipeline steps (decision 32, Slice 18a) --------------------------------------------------
+
+    [Fact]
+    public void AFreshStart_HasOneStepPerType_InDefaultOrder_AllOff() => SingleThreadedContext.Run(async () =>
+    {
+        using var f = new Fixture(new AppSettings());
+        await f.StartAsync();
+
+        Assert.Equal([ProcessorTypeIds.Grayscale, ProcessorTypeIds.Resize], f.Steps.Steps.Select(s => s.TypeId));
+        Assert.False(f.GrayscaleSettings.Current.Enabled);
+        Assert.False(f.ResizeSettings.Current.Enabled);
+        Assert.Equal("Grayscale", f.Tabs.SelectedHeader);
+    });
+
+    [Fact]
+    public void AVersion1File_BecomesOneStepPerType_AndIsSavedAsVersion2() => SingleThreadedContext.Run(async () =>
+    {
+        using var f = new Fixture(new AppSettings
+        {
+            Version = 1,
+            ActiveProcessorTab = "Resize",
+            Processors = new Dictionary<string, JsonElement>
+            {
+                ["flyerflipper.resize"] = Json("""{"enabled":true,"maxWidth":320,"maxHeight":240}"""),
+            },
+        });
+        await f.StartAsync();
+
+        f.Coordinator.Flush(); // nothing changed yet
+        Assert.Empty(f.Store.Saves);
+        f.Layout.Toggle();
+        f.Coordinator.Flush();
+
+        var saved = Assert.Single(f.Store.Saves);
+        Assert.Equal(2, saved.Version);
+        Assert.Null(saved.Processors);
+        Assert.Null(saved.ActiveProcessorTab);
+        Assert.Equal(f.Steps.Steps.Select(s => s.Id), saved.Pipeline!.Select(s => s.Id));
+        Assert.Equal(f.Steps.Steps[1].Id, saved.ActiveStepId);
+        Assert.Equal(320, Step(saved, ProcessorTypeIds.Resize).Options.GetProperty("maxWidth").GetInt32());
+        Assert.False(Step(saved, ProcessorTypeIds.Grayscale).Options.GetProperty("enabled").GetBoolean());
+    });
+
+    [Fact]
+    public void AVersion2File_RestoresTheSteps_TheirIdsAndOptions_AndTheSelectedStep() => SingleThreadedContext.Run(async () =>
+    {
+        var resizeId = Guid.NewGuid();
+        var grayscaleId = Guid.NewGuid();
+        using var f = new Fixture(new AppSettings
+        {
+            ActiveStepId = grayscaleId,
+            Pipeline =
+            [
+                new(resizeId, ProcessorTypeIds.Resize, Json("""{"enabled":true,"maxWidth":320,"maxHeight":240}""")),
+                new(grayscaleId, ProcessorTypeIds.Grayscale, Json("""{"enabled":true}""")),
+            ],
+        });
+        await f.StartAsync();
+
+        Assert.Equal([resizeId, grayscaleId], f.Steps.Steps.Select(s => s.Id));
+        Assert.Equal(new ResizeOptions(true, 320, 240), f.ResizeSettings.Current);
+        Assert.True(f.GrayscaleSettings.Current.Enabled);
+        Assert.Equal(grayscaleId, f.Tabs.SelectedStepId);
+        Assert.Equal(1, f.Tabs.SelectedIndex);
+    });
+
+    [Fact]
+    public void AVersion2File_KeepsUnavailableStepsInPlace_AndGivesRepeatedIdsNewOnes() => SingleThreadedContext.Run(async () =>
+    {
+        var id = Guid.NewGuid();
+        using var f = new Fixture(new AppSettings
+        {
+            Pipeline =
+            [
+                new(id, ProcessorTypeIds.Grayscale, Json("""{"enabled":true}""")),
+                new(id, "someplugin.sepia", Json("""{"strength":0.4}""")),
+                new(Guid.Empty, ProcessorTypeIds.Resize, Json("""{"maxWidth":-5}""")),
+            ],
+        });
+        await f.StartAsync();
+        f.Layout.Toggle();
+        f.Coordinator.Flush();
+
+        var saved = Assert.Single(f.Store.Saves).Pipeline!;
+        Assert.Equal([ProcessorTypeIds.Grayscale, "someplugin.sepia", ProcessorTypeIds.Resize], saved.Select(s => s.Type));
+        Assert.Equal(id, saved[0].Id);
+        Assert.Equal(3, saved.Select(s => s.Id).Distinct().Count());
+        Assert.DoesNotContain(Guid.Empty, saved.Select(s => s.Id));
+        Assert.Equal(0.4, saved[1].Options.GetProperty("strength").GetDouble());
+        Assert.Equal(new ResizeOptions(), f.ResizeSettings.Current); // invalid options keep the defaults
+    });
 
     [Fact]
     public void Startup_AppliesLayoutScalingTabAndProcessorSnippets() => SingleThreadedContext.Run(async () =>
@@ -278,8 +364,8 @@ public class SettingsCoordinatorTests
         var saved = Assert.Single(f.Store.Saves);
         Assert.Equal(LayoutOrientation.Horizontal, saved.Orientation);
         Assert.Equal(ViewportScaleMode.ActualSize, saved.ScaleMode);
-        Assert.Equal("Resize", saved.ActiveProcessorTab);
-        Assert.True(saved.Processors["flyerflipper.grayscale"].GetProperty("enabled").GetBoolean());
+        Assert.Equal(f.Steps.Steps[1].Id, saved.ActiveStepId);
+        Assert.True(Step(saved, ProcessorTypeIds.Grayscale).Options.GetProperty("enabled").GetBoolean());
     });
 
     [Fact]
@@ -336,10 +422,10 @@ public class SettingsCoordinatorTests
         await f.ElapseSaveDelayAsync();
 
         var saved = Assert.Single(f.Store.Saves);
-        Assert.Equal(0.4, saved.Processors["someplugin.sepia"].GetProperty("strength").GetDouble());
-        Assert.True(saved.Processors["flyerflipper.grayscale"].GetProperty("enabled").GetBoolean());
-        Assert.True(saved.Processors.ContainsKey("flyerflipper.resize"));
-        Assert.Equal(3, saved.Processors.Count); // non-configurable processors contribute nothing
+        Assert.Equal([ProcessorTypeIds.Grayscale, ProcessorTypeIds.Resize, "someplugin.sepia"], saved.Pipeline!.Select(s => s.Type));
+        Assert.Equal(0.4, Step(saved, "someplugin.sepia").Options.GetProperty("strength").GetDouble());
+        Assert.True(Step(saved, ProcessorTypeIds.Grayscale).Options.GetProperty("enabled").GetBoolean());
+        Assert.False(f.Tabs.SelectTab("someplugin.sepia")); // an unavailable step gets no tab
     });
 
     [Fact]

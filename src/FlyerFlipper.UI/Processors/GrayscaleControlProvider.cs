@@ -6,12 +6,8 @@ using FlyerFlipper.UI.Views.Processors;
 
 namespace FlyerFlipper.UI.Processors;
 
-public sealed class GrayscaleControlProvider(ProcessorSettings<GrayscaleOptions> settings) : IProcessorControlProvider
+public sealed class GrayscaleControlProvider() : ProcessorControlProvider<GrayscaleOptions>(ProcessorTypeIds.Grayscale)
 {
-    public string Header => "Grayscale";
-
-    public int Order => ProcessorOrder.Grayscale;
-
-    public Control CreateControl()
+    protected override Control CreateControl(ProcessorSettings<GrayscaleOptions> settings)
         => new GrayscaleSettingsView { DataContext = new GrayscaleSettingsViewModel(settings) };
 }

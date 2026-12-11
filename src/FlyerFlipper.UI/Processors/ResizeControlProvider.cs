@@ -6,12 +6,8 @@ using FlyerFlipper.UI.Views.Processors;
 
 namespace FlyerFlipper.UI.Processors;
 
-public sealed class ResizeControlProvider(ProcessorSettings<ResizeOptions> settings) : IProcessorControlProvider
+public sealed class ResizeControlProvider() : ProcessorControlProvider<ResizeOptions>(ProcessorTypeIds.Resize)
 {
-    public string Header => "Resize";
-
-    public int Order => ProcessorOrder.Resize;
-
-    public Control CreateControl()
+    protected override Control CreateControl(ProcessorSettings<ResizeOptions> settings)
         => new ResizeSettingsView { DataContext = new ResizeSettingsViewModel(settings) };
 }

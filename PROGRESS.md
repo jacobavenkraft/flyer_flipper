@@ -36,7 +36,7 @@ scrolling and exporting. Suite at **661/661** on both platforms.
 **Slice 17 (resizable controls panel): DONE — committed (`f4387a6`) and approved by the user 2026-12-06.**
 A splitter between the controls and the images (decision 31). Suite at **670/670** on both platforms; win-x64 AOT
 publish clean.
-**Slices 18a–18f (fully customizable pipeline): DESIGNED 2026-12-06 (PLAN.md decision 32) — awaiting the user's go-ahead for 18a.**
+**Slices 18a–18f (fully customizable pipeline): designed 2026-12-06 (PLAN.md decision 32). 18a (step model under the hood) IMPLEMENTED — awaiting the user's manual verification; not committed.** Suite at **692/692** on both platforms; win-x64 AOT publish clean.
 
 Old Slice 7 status line, kept for the record:
 **Slice 7 (polish + Linux verification): WAS IN PROGRESS** (started 2026-09-18; resumed 2026-09-20). Linux environment: **WSL2** (user's choice), Ubuntu 26.04.1. Automated verification is **green on both platforms** — 275/275 tests on Windows and Linux, clean AOT publish for `win-x64` and `linux-x64`. The user's first Linux smoke test found two real defects (theme, window placement); both are **fixed and verified**, and it is back with the user for re-verification and MVP acceptance.
@@ -2058,3 +2058,50 @@ Requested by the user before the next planned slice. Design: PLAN.md decision 31
 ### Still to do
 
 - [x] User's manual verification (PLAN.md, Slice 17) — approved 2026-12-06.
+
+---
+
+## Slice 18a — pipeline step model under the hood (implemented 2026-12-06; awaiting verification)
+
+First of the customizable-pipeline slices (PLAN.md decision 32). Nothing should look or behave differently;
+only the settings file format changes.
+
+### What shipped
+
+- `Core/Pipeline`: `IProcessorType` / `ProcessorType<TOptions>` (type id, display name, default order, makes a
+  `ProcessorInstance`: a processor and its own `ProcessorSettings<T>`; rejects a processor whose `SettingsId`
+  differs from the type id). The instance's settings are typed as the `IProcessorSettings` marker (implemented by
+  `ProcessorSettings<T>`), not `object`; control providers take the same type and cast to their own `T`.
+  `PipelineStep` (id, type id, instance; or *unavailable* with its saved options
+  kept). `PipelineSteps`: the ordered list, default one step per type; `Load` (version 2), `LoadLegacy`
+  (version 1 dictionary), `Capture`; `StepsChanged` for list changes, `Changed` for list or step settings.
+- `ImageProcessingPipeline` gains a steps constructor: available steps in list order, then fixed stages (the
+  debug-only diagnostic logger). Each `Process` call reads one snapshot. The fixed-processor constructor stays
+  for tests.
+- `Core/Processors/ProcessorTypeIds`: the seven ids; processors' `SettingsId` uses them.
+- `Core/Settings`: `AppSettings` version 2: `Pipeline` (list of `PipelineStepSettings(Id, Type, Options)`) and
+  `ActiveStepId`. `Processors` and `ActiveProcessorTab` are read only for migration and no longer written.
+  Which path loads is decided by whether `pipeline` is present, not by `version`.
+- `Imaging/Processors/BuiltInProcessorTypes` and `UI/Processors/BuiltInProcessorControls`: the seven types and
+  their control providers, shared by `Program.cs` and the test harness. `IProcessorControlProvider` is now
+  `TypeId` + `CreateControl(object settings)`, with a `ProcessorControlProvider<TOptions>` base; headers come
+  from the type's display name.
+- `ProcessorTabHostViewModel`: one tab per available step, rebuilt on `StepsChanged`, keeping the selected
+  step; `SelectedStepId` / `SelectStep(Guid)`; `SelectTab(header)` kept for version 1 files.
+- `SettingsCoordinator`: loads the step list (or migrates), restores the selection by id (or header), saves
+  `Pipeline` and `ActiveStepId`, listens to `PipelineSteps.Changed`.
+
+### Automated verification (all green)
+
+- New: `Pipeline/PipelineStepsTests` (14), `ViewModels/ProcessorTabHostViewModelTests` (3), five step tests in
+  `SettingsCoordinatorTests`, a version 1 load test in `JsonSettingsStoreTests`, and
+  `SettingsPersistenceUiTests.AVersion1SettingsFile_ComesThroughTheUpgrade_AndIsRewrittenAsVersion2`.
+- Suite **692/692** on Windows and Linux (WSL). win-x64 AOT publish clean (only the known NU1903).
+- Real app (Debug and AOT) run on a **copy** of the user's settings file via `--settings-path`: the version 1
+  file was rewritten as version 2 with all seven steps and their options, the Flip tab still selected, flip
+  and channel map visibly applied; the AOT build read the version 2 file back. The real settings file was not
+  touched (checksum unchanged).
+
+### Still to do
+
+- [ ] User's manual verification (PLAN.md, Slice 18a).

@@ -29,7 +29,7 @@ public sealed class ChannelMapProcessor : IConfigurableImageProcessor, IDisposab
 
     public int Order => ProcessorOrder.ChannelMap;
 
-    public string SettingsId => "flyerflipper.channelmap";
+    public string SettingsId => ProcessorTypeIds.ChannelMap;
 
     public event EventHandler? SettingsChanged;
 

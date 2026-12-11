@@ -178,7 +178,7 @@ public class SettingsPersistenceUiTests
             Store = new JsonSettingsStore(settingsPath);
             Tracker = new WindowPlacementTracker();
             Coordinator = new SettingsCoordinator(
-                Store, App.Catalog, App.Layout, App.Viewport, [App.ChannelMap, App.Invert, App.Grayscale, App.Flip, App.Rotate, App.Warp, App.Resize], App.ImageSource, App.ProcessorTabs, Tracker, App.Export, TimeProvider.System);
+                Store, App.Catalog, App.Layout, App.Viewport, App.Steps, App.ImageSource, App.ProcessorTabs, Tracker, App.Export, TimeProvider.System);
         }
 
         public AppHarness App { get; }
@@ -256,6 +256,53 @@ public class SettingsPersistenceUiTests
         // The restored tab controls show the restored settings too.
         var resizeCheck = second.Window.GetVisualDescendants().OfType<CheckBox>().Single(c => Equals(c.Content, "Shrink to fit"));
         Assert.True(resizeCheck.IsChecked);
+        second.Exit();
+    }
+
+    /// <summary>Upgrading to the step list (decision 32h) keeps every processor's settings and the selected tab.</summary>
+    [AvaloniaFact]
+    public async Task AVersion1SettingsFile_ComesThroughTheUpgrade_AndIsRewrittenAsVersion2()
+    {
+        using var temp = new TempDirectory();
+        var settingsPath = Path.Combine(temp.Path, "settings.json");
+        File.WriteAllText(settingsPath, """
+            {
+              "version": 1,
+              "activeProcessorTab": "Warp",
+              "processors": {
+                "flyerflipper.grayscale": { "enabled": true },
+                "flyerflipper.warp": { "enabled": true, "horizontalOffsetPercent": 10, "verticalOffsetPercent": -20, "radiusPercent": 80, "intensityDegrees": 270 },
+                "flyerflipper.resize": { "enabled": true, "maxWidth": 500, "maxHeight": 400 }
+              }
+            }
+            """);
+
+        using (var first = new Session(settingsPath, imageCount: 3))
+        {
+            await first.StartAsync();
+
+            Assert.Equal(
+                ["Channels", "Invert", "Grayscale", "Flip", "Rotate", "Warp", "Resize"],
+                first.App.ProcessorTabs.Tabs.Select(t => t.Header));
+            Assert.Equal("Warp", first.App.ProcessorTabs.SelectedHeader);
+            Assert.True(first.App.GrayscaleSettings.Current.Enabled);
+            Assert.Equal(new WarpOptions(true, 10, -20, 80, 270), first.App.WarpSettings.Current);
+            Assert.Equal(new ResizeOptions(true, 500, 400), first.App.ResizeSettings.Current);
+            Assert.False(first.App.InvertSettings.Current.Enabled);
+            first.App.Layout.Toggle(); // any change, so there is something to save
+            first.Exit();
+        }
+
+        var text = File.ReadAllText(settingsPath);
+        Assert.Contains("\"version\": 2", text);
+        Assert.Contains("\"pipeline\": [", text);
+        Assert.DoesNotContain("\"processors\"", text);
+
+        using var second = new Session(settingsPath, imageCount: 3);
+        await second.StartAsync();
+        Assert.Equal("Warp", second.App.ProcessorTabs.SelectedHeader);
+        Assert.Equal(new WarpOptions(true, 10, -20, 80, 270), second.App.WarpSettings.Current);
+        Assert.True(second.App.GrayscaleSettings.Current.Enabled);
         second.Exit();
     }
 }

@@ -42,60 +42,34 @@ internal sealed class AppHarness : IDisposable
         Catalog = new ImageCatalog(_source.Object);
         Layout = new LayoutModeService();
         Viewport = new ViewportModeService(Catalog);
-        ChannelMap = new ChannelMapProcessor(ChannelMapSettings);
-        Invert = new InvertProcessor(InvertSettings);
-        Grayscale = new GrayscaleProcessor(GrayscaleSettings);
-        Flip = new FlipProcessor(FlipSettings);
-        Rotate = new RotateProcessor(RotateSettings);
-        Warp = new WarpProcessor(WarpSettings);
-        Resize = new ResizeProcessor(ResizeSettings);
-        Pipeline = new ImageProcessingPipeline([ChannelMap, Invert, Grayscale, Flip, Rotate, Warp, Resize]);
+        Steps = new PipelineSteps(BuiltInProcessorTypes.Create());
+        Pipeline = new ImageProcessingPipeline(Steps, []);
         Store = new ImageStore<Bitmap>(Catalog, Viewport, Loader, Pipeline, new SkiaThumbnailService(), new AvaloniaBitmapFactory());
         ImageSource = new ImageSourceViewModel(Catalog, FolderPicker);
         Grid = new ThumbnailGridViewModel(Store, Layout, Viewport);
         Single = new SingleImageViewModel(Viewport, Store);
-        // Deliberately out of order: the host sorts by IProcessorControlProvider.Order, as Program.cs relies on.
-        ProcessorTabs = new ProcessorTabHostViewModel([
-            new ResizeControlProvider(ResizeSettings),
-            new ChannelMapControlProvider(ChannelMapSettings),
-            new InvertControlProvider(InvertSettings),
-            new RotateControlProvider(RotateSettings),
-            new WarpControlProvider(WarpSettings),
-            new GrayscaleControlProvider(GrayscaleSettings),
-            new FlipControlProvider(FlipSettings),
-        ]);
+        ProcessorTabs = new ProcessorTabHostViewModel(Steps, BuiltInProcessorControls.Create());
         Writer = new ProcessedImageWriter(Loader, Pipeline, new SkiaImageEncoder());
         SaveImage = new SaveImageViewModel(Viewport, Writer, SaveFilePicker, Choices, Export, Time);
         MainViewModel = new MainWindowViewModel(Layout, Viewport, Mock.Of<IApplicationShutdown>(), ImageSource, Grid, Single, ProcessorTabs, SaveImage, ExportDialog);
     }
 
-    public ProcessorSettings<GrayscaleOptions> GrayscaleSettings { get; } = new(new GrayscaleOptions());
+    public PipelineSteps Steps { get; }
 
-    public ProcessorSettings<ResizeOptions> ResizeSettings { get; } = new(new ResizeOptions());
+    // The settings of the first step of each type. Looked up each time: loading settings replaces the steps.
+    public ProcessorSettings<GrayscaleOptions> GrayscaleSettings => SettingsOf<GrayscaleOptions>(ProcessorTypeIds.Grayscale);
 
-    public ProcessorSettings<ChannelMapOptions> ChannelMapSettings { get; } = new(new ChannelMapOptions());
+    public ProcessorSettings<ResizeOptions> ResizeSettings => SettingsOf<ResizeOptions>(ProcessorTypeIds.Resize);
 
-    public ProcessorSettings<InvertOptions> InvertSettings { get; } = new(new InvertOptions());
+    public ProcessorSettings<ChannelMapOptions> ChannelMapSettings => SettingsOf<ChannelMapOptions>(ProcessorTypeIds.ChannelMap);
 
-    public ProcessorSettings<FlipOptions> FlipSettings { get; } = new(new FlipOptions());
+    public ProcessorSettings<InvertOptions> InvertSettings => SettingsOf<InvertOptions>(ProcessorTypeIds.Invert);
 
-    public ProcessorSettings<RotateOptions> RotateSettings { get; } = new(new RotateOptions());
+    public ProcessorSettings<FlipOptions> FlipSettings => SettingsOf<FlipOptions>(ProcessorTypeIds.Flip);
 
-    public ProcessorSettings<WarpOptions> WarpSettings { get; } = new(new WarpOptions());
+    public ProcessorSettings<RotateOptions> RotateSettings => SettingsOf<RotateOptions>(ProcessorTypeIds.Rotate);
 
-    public GrayscaleProcessor Grayscale { get; }
-
-    public ResizeProcessor Resize { get; }
-
-    public ChannelMapProcessor ChannelMap { get; }
-
-    public InvertProcessor Invert { get; }
-
-    public FlipProcessor Flip { get; }
-
-    public RotateProcessor Rotate { get; }
-
-    public WarpProcessor Warp { get; }
+    public ProcessorSettings<WarpOptions> WarpSettings => SettingsOf<WarpOptions>(ProcessorTypeIds.Warp);
 
     public ImageProcessingPipeline Pipeline { get; }
 
@@ -189,7 +163,14 @@ internal sealed class AppHarness : IDisposable
         Grid.Dispose();
         Store.Dispose();
         Viewport.Dispose();
+        ProcessorTabs.Dispose();
+        Pipeline.Dispose();
+        Steps.Dispose();
     }
+
+    private ProcessorSettings<T> SettingsOf<T>(string typeId)
+        where T : class
+        => (ProcessorSettings<T>)Steps.Steps.First(s => s.TypeId == typeId).Instance!.Settings;
 }
 
 /// <summary>Returns a small solid image per path and records how often each path was decoded.</summary>

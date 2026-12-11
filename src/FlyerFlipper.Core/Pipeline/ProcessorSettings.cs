@@ -9,7 +9,7 @@ namespace FlyerFlipper.Core.Pipeline;
 /// Registered as a DI singleton shared by both.
 /// </summary>
 /// <typeparam name="TOptions">An immutable record, so equality detects real changes.</typeparam>
-public sealed class ProcessorSettings<TOptions>
+public sealed class ProcessorSettings<TOptions> : IProcessorSettings
     where TOptions : class
 {
     private TOptions _current;

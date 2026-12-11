@@ -30,7 +30,7 @@ public sealed class InvertProcessor : IConfigurableImageProcessor, IDisposable
 
     public int Order => ProcessorOrder.Invert;
 
-    public string SettingsId => "flyerflipper.invert";
+    public string SettingsId => ProcessorTypeIds.Invert;
 
     public event EventHandler? SettingsChanged;
 

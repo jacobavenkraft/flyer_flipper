@@ -1,20 +1,39 @@
 using Avalonia.Controls;
+using FlyerFlipper.Core.Pipeline;
 
 namespace FlyerFlipper.UI.Processors;
 
 /// <summary>
-/// Supplies the settings tab for one image processor. Resolved from DI (one per processor) and hosted by
-/// the processor tab strip. Lives in the UI layer because it produces an Avalonia control (PLAN.md
-/// decision 15); a future native plugin would return a <c>NativeControlHost</c>-based control here.
+/// Makes the settings control for steps of one processor type (decision 32a). Lives in the UI layer because
+/// it produces an Avalonia control (PLAN.md decision 15); a future native plugin would return a
+/// <c>NativeControlHost</c>-based control here. The name and position come from the processor type.
 /// </summary>
 public interface IProcessorControlProvider
 {
-    /// <summary>Tab header text.</summary>
-    string Header { get; }
+    /// <summary>The <see cref="IProcessorType.TypeId"/> this makes controls for.</summary>
+    string TypeId { get; }
 
-    /// <summary>Tab position; conventionally the paired processor's <c>Order</c>.</summary>
-    int Order { get; }
+    /// <summary>
+    /// Creates a step's settings control, bound to that step's <see cref="ProcessorInstance.Settings"/>.
+    /// Called on the UI thread.
+    /// </summary>
+    Control CreateControl(IProcessorSettings settings);
+}
 
-    /// <summary>Creates the tab content. Called once, on the UI thread.</summary>
-    Control CreateControl();
+/// <summary>A provider for a type whose steps read a <see cref="ProcessorSettings{TOptions}"/>.</summary>
+public abstract class ProcessorControlProvider<TOptions> : IProcessorControlProvider
+    where TOptions : class
+{
+    protected ProcessorControlProvider(string typeId)
+    {
+        TypeId = typeId;
+    }
+
+    public string TypeId { get; }
+
+    public Control CreateControl(IProcessorSettings settings)
+        => CreateControl(settings as ProcessorSettings<TOptions>
+            ?? throw new ArgumentException($"'{TypeId}' controls need a {typeof(ProcessorSettings<TOptions>).Name}.", nameof(settings)));
+
+    protected abstract Control CreateControl(ProcessorSettings<TOptions> settings);
 }

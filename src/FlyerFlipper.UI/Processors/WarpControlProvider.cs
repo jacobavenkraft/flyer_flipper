@@ -6,12 +6,8 @@ using FlyerFlipper.UI.Views.Processors;
 
 namespace FlyerFlipper.UI.Processors;
 
-public sealed class WarpControlProvider(ProcessorSettings<WarpOptions> settings) : IProcessorControlProvider
+public sealed class WarpControlProvider() : ProcessorControlProvider<WarpOptions>(ProcessorTypeIds.Warp)
 {
-    public string Header => "Warp";
-
-    public int Order => ProcessorOrder.Warp;
-
-    public Control CreateControl()
+    protected override Control CreateControl(ProcessorSettings<WarpOptions> settings)
         => new WarpSettingsView { DataContext = new WarpSettingsViewModel(settings) };
 }

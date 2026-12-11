@@ -26,7 +26,6 @@ internal static class Program
         builder.Services.AddSingleton<ILayoutModeService, LayoutModeService>();
         builder.Services.AddSingleton<IImageCatalog, ImageCatalog>();
         builder.Services.AddSingleton<IViewportModeService, ViewportModeService>();
-        builder.Services.AddSingleton<IImageProcessingPipeline, ImageProcessingPipeline>();
         builder.Services.AddSingleton<IProcessedImageWriter, ProcessedImageWriter>();
         builder.Services.AddSingleton<IImageExporter, ImageExporter>();
         builder.Services.AddSingleton<ExportPreferences>();
@@ -36,35 +35,21 @@ internal static class Program
         builder.Services.AddFlyerFlipperImaging();
         builder.Services.AddFlyerFlipperUi();
 
-        // Processors (IImageProcessor), resolved by the pipeline in Order sequence. Each configurable
-        // processor is paired with a settings object (shared with its tab) and an IProcessorControlProvider.
-        builder.Services.AddSingleton(new ProcessorSettings<ChannelMapOptions>(new ChannelMapOptions()));
-        builder.Services.AddSingleton<IImageProcessor, ChannelMapProcessor>();
-        builder.Services.AddSingleton<IProcessorControlProvider, ChannelMapControlProvider>();
+        // The pipeline is a list of steps (decision 32a): the registered processor types, each with a settings-control
+        // provider, make each step's processor and settings. Plain IImageProcessors are fixed stages run after the steps.
+        foreach (var type in BuiltInProcessorTypes.Create())
+        {
+            builder.Services.AddSingleton(type);
+        }
 
-        builder.Services.AddSingleton(new ProcessorSettings<InvertOptions>(new InvertOptions()));
-        builder.Services.AddSingleton<IImageProcessor, InvertProcessor>();
-        builder.Services.AddSingleton<IProcessorControlProvider, InvertControlProvider>();
+        foreach (var controls in BuiltInProcessorControls.Create())
+        {
+            builder.Services.AddSingleton(controls);
+        }
 
-        builder.Services.AddSingleton(new ProcessorSettings<GrayscaleOptions>(new GrayscaleOptions()));
-        builder.Services.AddSingleton<IImageProcessor, GrayscaleProcessor>();
-        builder.Services.AddSingleton<IProcessorControlProvider, GrayscaleControlProvider>();
-
-        builder.Services.AddSingleton(new ProcessorSettings<FlipOptions>(new FlipOptions()));
-        builder.Services.AddSingleton<IImageProcessor, FlipProcessor>();
-        builder.Services.AddSingleton<IProcessorControlProvider, FlipControlProvider>();
-
-        builder.Services.AddSingleton(new ProcessorSettings<RotateOptions>(new RotateOptions()));
-        builder.Services.AddSingleton<IImageProcessor, RotateProcessor>();
-        builder.Services.AddSingleton<IProcessorControlProvider, RotateControlProvider>();
-
-        builder.Services.AddSingleton(new ProcessorSettings<WarpOptions>(new WarpOptions()));
-        builder.Services.AddSingleton<IImageProcessor, WarpProcessor>();
-        builder.Services.AddSingleton<IProcessorControlProvider, WarpControlProvider>();
-
-        builder.Services.AddSingleton(new ProcessorSettings<ResizeOptions>(new ResizeOptions()));
-        builder.Services.AddSingleton<IImageProcessor, ResizeProcessor>();
-        builder.Services.AddSingleton<IProcessorControlProvider, ResizeControlProvider>();
+        builder.Services.AddSingleton<PipelineSteps>();
+        builder.Services.AddSingleton<IImageProcessingPipeline>(static sp => new ImageProcessingPipeline(
+            sp.GetRequiredService<PipelineSteps>(), sp.GetServices<IImageProcessor>()));
 
 #if DEBUG
         builder.Services.AddSingleton<IImageProcessor, DiagnosticLoggingProcessor>();

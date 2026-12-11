@@ -19,7 +19,7 @@ public sealed class RotateProcessor : IConfigurableImageProcessor, IDisposable
 
     public int Order => ProcessorOrder.Rotate;
 
-    public string SettingsId => "flyerflipper.rotate";
+    public string SettingsId => ProcessorTypeIds.Rotate;
 
     public event EventHandler? SettingsChanged;
 

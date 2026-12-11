@@ -36,7 +36,7 @@ public sealed class WarpProcessor : IConfigurableImageProcessor, IDisposable
 
     public int Order => ProcessorOrder.Warp;
 
-    public string SettingsId => "flyerflipper.warp";
+    public string SettingsId => ProcessorTypeIds.Warp;
 
     public event EventHandler? SettingsChanged;
 

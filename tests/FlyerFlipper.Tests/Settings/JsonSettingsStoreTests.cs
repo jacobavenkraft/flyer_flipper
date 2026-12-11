@@ -23,6 +23,10 @@ public class JsonSettingsStoreTests : IDisposable
         return document.RootElement.Clone();
     }
 
+    private static readonly Guid GrayscaleStep = Guid.Parse("8f0c2a51-5d0e-4a3e-9c64-0d2f7b1e4a10");
+
+    private static readonly Guid ResizeStep = Guid.Parse("1b7e9d33-2c4f-4f6a-8e15-6a9c0b3d2e21");
+
     private static AppSettings FullySpecified() => new()
     {
         LastFolder = @"D:\flyers",
@@ -30,13 +34,13 @@ public class JsonSettingsStoreTests : IDisposable
         ViewportMode = ViewportMode.Single,
         ViewedImagePath = "Austin_TX.jpg",
         ScaleMode = ViewportScaleMode.ActualSize,
-        ActiveProcessorTab = "Resize",
+        ActiveStepId = ResizeStep,
         Window = new WindowPlacement(-1200, 80, 1024.5, 700, IsMaximized: true),
-        Processors = new Dictionary<string, JsonElement>
-        {
-            ["flyerflipper.grayscale"] = Json("""{"enabled":true}"""),
-            ["flyerflipper.resize"] = Json("""{"enabled":true,"maxWidth":640,"maxHeight":480}"""),
-        },
+        Pipeline =
+        [
+            new(GrayscaleStep, "flyerflipper.grayscale", Json("""{"enabled":true}""")),
+            new(ResizeStep, "flyerflipper.resize", Json("""{"enabled":true,"maxWidth":640,"maxHeight":480}""")),
+        ],
     };
 
     [Fact]
@@ -49,7 +53,8 @@ public class JsonSettingsStoreTests : IDisposable
         Assert.Equal(AppSettings.CurrentVersion, settings.Version);
         Assert.Null(settings.LastFolder);
         Assert.Equal(LayoutOrientation.Vertical, settings.Orientation);
-        Assert.Empty(settings.Processors);
+        Assert.Null(settings.Pipeline);
+        Assert.Null(settings.Processors);
         Assert.False(File.Exists(SettingsPath + JsonSettingsStore.BadFileSuffix));
     }
 
@@ -67,10 +72,11 @@ public class JsonSettingsStoreTests : IDisposable
         Assert.Equal(saved.ViewportMode, loaded.ViewportMode);
         Assert.Equal(saved.ViewedImagePath, loaded.ViewedImagePath);
         Assert.Equal(saved.ScaleMode, loaded.ScaleMode);
-        Assert.Equal(saved.ActiveProcessorTab, loaded.ActiveProcessorTab);
+        Assert.Equal(ResizeStep, loaded.ActiveStepId);
         Assert.Equal(saved.Window, loaded.Window);
-        Assert.Equal(["flyerflipper.grayscale", "flyerflipper.resize"], loaded.Processors.Keys.Order());
-        Assert.Equal(640, loaded.Processors["flyerflipper.resize"].GetProperty("maxWidth").GetInt32());
+        Assert.Equal([GrayscaleStep, ResizeStep], loaded.Pipeline!.Select(s => s.Id));
+        Assert.Equal(["flyerflipper.grayscale", "flyerflipper.resize"], loaded.Pipeline!.Select(s => s.Type));
+        Assert.Equal(640, loaded.Pipeline![1].Options.GetProperty("maxWidth").GetInt32());
     }
 
     [Fact]
@@ -82,7 +88,10 @@ public class JsonSettingsStoreTests : IDisposable
 
         Assert.Contains("\"orientation\": \"Horizontal\"", text);
         Assert.Contains("\"scaleMode\": \"ActualSize\"", text);
-        Assert.Contains("\"flyerflipper.grayscale\": {", text); // an object, not an escaped string
+        Assert.Contains("\"version\": 2", text);
+        Assert.Contains("\"options\": {", text); // an object, not an escaped string
+        Assert.DoesNotContain("\"processors\"", text); // the version 1 fields are no longer written
+        Assert.DoesNotContain("\"activeProcessorTab\"", text);
         Assert.False(File.Exists(SettingsPath + ".tmp"));
     }
 
@@ -267,8 +276,30 @@ public class JsonSettingsStoreTests : IDisposable
 
         var settings = new JsonSettingsStore(SettingsPath).Load();
 
-        Assert.NotNull(settings.Processors);
-        Assert.Empty(settings.Processors);
+        Assert.Null(settings.Processors); // read as "no saved processor settings": the default pipeline
         Assert.Equal(AppSettings.CurrentVersion, settings.Version);
+    }
+
+    [Fact]
+    public void AVersion1File_StillLoadsItsProcessorSettingsAndTab_ForTheMigration()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
+        File.WriteAllText(SettingsPath, """
+            {
+              "version": 1,
+              "activeProcessorTab": "Resize",
+              "processors": {
+                "flyerflipper.grayscale": { "enabled": true },
+                "flyerflipper.resize": { "enabled": true, "maxWidth": 640, "maxHeight": 480 }
+              }
+            }
+            """);
+
+        var settings = new JsonSettingsStore(SettingsPath).Load();
+
+        Assert.Equal(1, settings.Version);
+        Assert.Null(settings.Pipeline);
+        Assert.Equal("Resize", settings.ActiveProcessorTab);
+        Assert.Equal(640, settings.Processors!["flyerflipper.resize"].GetProperty("maxWidth").GetInt32());
     }
 }

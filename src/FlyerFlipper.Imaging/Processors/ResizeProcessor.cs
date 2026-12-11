@@ -23,7 +23,7 @@ public sealed class ResizeProcessor : IConfigurableImageProcessor, IDisposable
 
     public int Order => ProcessorOrder.Resize;
 
-    public string SettingsId => "flyerflipper.resize";
+    public string SettingsId => ProcessorTypeIds.Resize;
 
     public event EventHandler? SettingsChanged;
 
