@@ -75,9 +75,9 @@ public class SettingsCoordinatorTests
             Viewport = new ViewportModeService(Catalog);
             ImageSource = new ImageSourceViewModel(Catalog, new StubFolderPicker());
             Steps = new PipelineSteps(BuiltInProcessorTypes.Create().Where(t => t.TypeId is ProcessorTypeIds.Grayscale or ProcessorTypeIds.Resize));
-            Tabs = new ProcessorTabHostViewModel(Steps, [new TypeOnlyProvider(ProcessorTypeIds.Grayscale), new TypeOnlyProvider(ProcessorTypeIds.Resize)]);
+            PipelineList = new PipelineListViewModel(Steps, [new TypeOnlyProvider(ProcessorTypeIds.Grayscale), new TypeOnlyProvider(ProcessorTypeIds.Resize)], Layout);
             Coordinator = new SettingsCoordinator(
-                Store, Catalog, Layout, Viewport, Steps, ImageSource, Tabs, Window, Export, Time);
+                Store, Catalog, Layout, Viewport, Steps, ImageSource, PipelineList, Window, Export, Time);
         }
 
         /// <summary>The query of the most recent load.</summary>
@@ -100,13 +100,16 @@ public class SettingsCoordinatorTests
 
         public ProcessorSettings<ResizeOptions> ResizeSettings => SettingsOf<ResizeOptions>(ProcessorTypeIds.Resize);
 
+        /// <summary>The first step of the type; looked up each time, as loading replaces the steps.</summary>
+        public PipelineStep StepOf(string typeId) => Steps.Steps.First(s => s.TypeId == typeId);
+
         private ProcessorSettings<T> SettingsOf<T>(string typeId)
             where T : class
             => (ProcessorSettings<T>)Steps.Steps.First(s => s.TypeId == typeId).Instance!.Settings;
 
         public ImageSourceViewModel ImageSource { get; }
 
-        public ProcessorTabHostViewModel Tabs { get; }
+        public PipelineListViewModel PipelineList { get; }
 
         public FakeWindowPlacement Window { get; } = new();
 
@@ -134,7 +137,7 @@ public class SettingsCoordinatorTests
         public void Dispose()
         {
             Coordinator.Dispose();
-            Tabs.Dispose();
+            PipelineList.Dispose();
             Steps.Dispose();
             Viewport.Dispose();
         }
@@ -157,9 +160,8 @@ public class SettingsCoordinatorTests
         await f.StartAsync();
 
         Assert.Equal([ProcessorTypeIds.Grayscale, ProcessorTypeIds.Resize], f.Steps.Steps.Select(s => s.TypeId));
-        Assert.False(f.GrayscaleSettings.Current.Enabled);
-        Assert.False(f.ResizeSettings.Current.Enabled);
-        Assert.Equal("Grayscale", f.Tabs.SelectedHeader);
+        Assert.All(f.Steps.Steps, s => Assert.False(s.IsEnabled));
+        Assert.Equal("Grayscale", f.PipelineList.SelectedName);
     });
 
     [Fact]
@@ -188,11 +190,12 @@ public class SettingsCoordinatorTests
         Assert.Equal(f.Steps.Steps.Select(s => s.Id), saved.Pipeline!.Select(s => s.Id));
         Assert.Equal(f.Steps.Steps[1].Id, saved.ActiveStepId);
         Assert.Equal(320, Step(saved, ProcessorTypeIds.Resize).Options.GetProperty("maxWidth").GetInt32());
-        Assert.False(Step(saved, ProcessorTypeIds.Grayscale).Options.GetProperty("enabled").GetBoolean());
+        Assert.Equal<bool?>([false, true], saved.Pipeline!.Select(s => s.Enabled)); // on/off moved out of the options
+        Assert.False(Step(saved, ProcessorTypeIds.Resize).Options.TryGetProperty("enabled", out _));
     });
 
     [Fact]
-    public void AVersion2File_RestoresTheSteps_TheirIdsAndOptions_AndTheSelectedStep() => SingleThreadedContext.Run(async () =>
+    public void AVersion2File_RestoresTheSteps_TheirIdsOnOffAndOptions_AndTheSelectedStep() => SingleThreadedContext.Run(async () =>
     {
         var resizeId = Guid.NewGuid();
         var grayscaleId = Guid.NewGuid();
@@ -201,17 +204,17 @@ public class SettingsCoordinatorTests
             ActiveStepId = grayscaleId,
             Pipeline =
             [
-                new(resizeId, ProcessorTypeIds.Resize, Json("""{"enabled":true,"maxWidth":320,"maxHeight":240}""")),
-                new(grayscaleId, ProcessorTypeIds.Grayscale, Json("""{"enabled":true}""")),
+                new(resizeId, ProcessorTypeIds.Resize, false, Json("""{"maxWidth":320,"maxHeight":240}""")),
+                new(grayscaleId, ProcessorTypeIds.Grayscale, null, Json("""{"enabled":true}""")), // as Slice 18a wrote it
             ],
         });
         await f.StartAsync();
 
         Assert.Equal([resizeId, grayscaleId], f.Steps.Steps.Select(s => s.Id));
-        Assert.Equal(new ResizeOptions(true, 320, 240), f.ResizeSettings.Current);
-        Assert.True(f.GrayscaleSettings.Current.Enabled);
-        Assert.Equal(grayscaleId, f.Tabs.SelectedStepId);
-        Assert.Equal(1, f.Tabs.SelectedIndex);
+        Assert.Equal(new ResizeOptions(320, 240), f.ResizeSettings.Current);
+        Assert.Equal([false, true], f.Steps.Steps.Select(s => s.IsEnabled));
+        Assert.Equal(grayscaleId, f.PipelineList.SelectedStepId);
+        Assert.Equal(1, f.PipelineList.SelectedIndex);
     });
 
     [Fact]
@@ -222,9 +225,9 @@ public class SettingsCoordinatorTests
         {
             Pipeline =
             [
-                new(id, ProcessorTypeIds.Grayscale, Json("""{"enabled":true}""")),
-                new(id, "someplugin.sepia", Json("""{"strength":0.4}""")),
-                new(Guid.Empty, ProcessorTypeIds.Resize, Json("""{"maxWidth":-5}""")),
+                new(id, ProcessorTypeIds.Grayscale, true, Json("{}")),
+                new(id, "someplugin.sepia", true, Json("""{"strength":0.4}""")),
+                new(Guid.Empty, ProcessorTypeIds.Resize, null, Json("""{"maxWidth":-5}""")),
             ],
         });
         await f.StartAsync();
@@ -237,6 +240,7 @@ public class SettingsCoordinatorTests
         Assert.Equal(3, saved.Select(s => s.Id).Distinct().Count());
         Assert.DoesNotContain(Guid.Empty, saved.Select(s => s.Id));
         Assert.Equal(0.4, saved[1].Options.GetProperty("strength").GetDouble());
+        Assert.True(saved[1].Enabled);
         Assert.Equal(new ResizeOptions(), f.ResizeSettings.Current); // invalid options keep the defaults
     });
 
@@ -259,9 +263,10 @@ public class SettingsCoordinatorTests
 
         Assert.Equal(LayoutOrientation.Horizontal, f.Layout.Orientation);
         Assert.Equal(ViewportScaleMode.StretchToFill, f.Viewport.ScaleMode);
-        Assert.Equal("Resize", f.Tabs.SelectedHeader);
-        Assert.True(f.GrayscaleSettings.Current.Enabled);
-        Assert.Equal(new ResizeOptions(true, 320, 240), f.ResizeSettings.Current);
+        Assert.Equal("Resize", f.PipelineList.SelectedName);
+        Assert.True(f.StepOf(ProcessorTypeIds.Grayscale).IsEnabled);
+        Assert.True(f.StepOf(ProcessorTypeIds.Resize).IsEnabled);
+        Assert.Equal(new ResizeOptions(320, 240), f.ResizeSettings.Current);
         Assert.Empty(f.Store.Saves); // restoring alone doesn't need a save
     });
 
@@ -276,7 +281,7 @@ public class SettingsCoordinatorTests
 
         await f.StartAsync();
 
-        Assert.Equal("Grayscale", f.Tabs.SelectedHeader);
+        Assert.Equal("Grayscale", f.PipelineList.SelectedName);
         Assert.Equal(new ResizeOptions(), f.ResizeSettings.Current);
     });
 
@@ -350,12 +355,12 @@ public class SettingsCoordinatorTests
 
         f.Layout.Toggle();
         f.Viewport.SetScaleMode(ViewportScaleMode.ActualSize);
-        f.GrayscaleSettings.Update(new GrayscaleOptions(true));
+        f.StepOf(ProcessorTypeIds.Grayscale).IsEnabled = true;
         f.Time.Advance(SettingsCoordinator.SaveDelay / 2);
         await Task.Delay(20);
         Assert.Empty(f.Store.Saves);
 
-        f.Tabs.SelectedIndex = 1; // restarts the countdown
+        f.PipelineList.SelectedIndex = 1; // restarts the countdown
         f.Time.Advance(SettingsCoordinator.SaveDelay / 2);
         await Task.Delay(20);
         Assert.Empty(f.Store.Saves);
@@ -365,7 +370,7 @@ public class SettingsCoordinatorTests
         Assert.Equal(LayoutOrientation.Horizontal, saved.Orientation);
         Assert.Equal(ViewportScaleMode.ActualSize, saved.ScaleMode);
         Assert.Equal(f.Steps.Steps[1].Id, saved.ActiveStepId);
-        Assert.True(Step(saved, ProcessorTypeIds.Grayscale).Options.GetProperty("enabled").GetBoolean());
+        Assert.True(Step(saved, ProcessorTypeIds.Grayscale).Enabled);
     });
 
     [Fact]
@@ -418,14 +423,14 @@ public class SettingsCoordinatorTests
         });
         await f.StartAsync();
 
-        f.GrayscaleSettings.Update(new GrayscaleOptions(true));
+        f.StepOf(ProcessorTypeIds.Grayscale).IsEnabled = true;
         await f.ElapseSaveDelayAsync();
 
         var saved = Assert.Single(f.Store.Saves);
         Assert.Equal([ProcessorTypeIds.Grayscale, ProcessorTypeIds.Resize, "someplugin.sepia"], saved.Pipeline!.Select(s => s.Type));
         Assert.Equal(0.4, Step(saved, "someplugin.sepia").Options.GetProperty("strength").GetDouble());
-        Assert.True(Step(saved, ProcessorTypeIds.Grayscale).Options.GetProperty("enabled").GetBoolean());
-        Assert.False(f.Tabs.SelectTab("someplugin.sepia")); // an unavailable step gets no tab
+        Assert.True(Step(saved, ProcessorTypeIds.Grayscale).Enabled);
+        Assert.False(f.PipelineList.SelectByName("someplugin.sepia")); // an unavailable step gets no row
     });
 
     [Fact]

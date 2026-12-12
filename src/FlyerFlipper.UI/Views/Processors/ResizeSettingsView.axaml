@@ -4,9 +4,7 @@
              x:Class="FlyerFlipper.UI.Views.Processors.ResizeSettingsView"
              x:DataType="vm:ResizeSettingsViewModel">
 
-  <StackPanel Spacing="6" Margin="0,8,0,0">
-    <CheckBox Content="Shrink to fit" IsChecked="{Binding Enabled}"/>
-
+  <StackPanel Spacing="6">
     <WrapPanel Orientation="Horizontal">
       <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,6">
         <TextBlock Text="Max width" VerticalAlignment="Center" MinWidth="72"/>

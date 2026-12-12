@@ -21,17 +21,8 @@ public class InvertProcessorTests
         return (p[0], p[1], p[2], p[3]);
     }
 
-    private static InvertProcessor Invert(bool enabled)
-        => new(new ProcessorSettings<InvertOptions>(new InvertOptions(enabled)));
-
-    [Fact]
-    public void Disabled_PassesThroughSameInstance()
-    {
-        using var processor = Invert(enabled: false);
-        var input = Pixel(10, 20, 30);
-
-        Assert.Same(input, processor.Process(input, CancellationToken.None));
-    }
+    private static InvertProcessor Invert()
+        => new(new ProcessorSettings<InvertOptions>(new InvertOptions()));
 
     [Theory]
     [InlineData(0, 0, 0, 255, 255, 255)]        // black -> white
@@ -39,7 +30,7 @@ public class InvertProcessorTests
     [InlineData(10, 20, 30, 245, 235, 225)]
     public void OpaquePixels_AreInvertedPerChannel(byte b, byte g, byte r, byte eb, byte eg, byte er)
     {
-        using var processor = Invert(enabled: true);
+        using var processor = Invert();
 
         var output = processor.Process(Pixel(b, g, r), CancellationToken.None);
 
@@ -53,7 +44,7 @@ public class InvertProcessorTests
         // gives (1 - colour) x alpha = alpha - stored. The naive 255 - stored would give 252/248/244
         // here — larger than the pixel's own alpha, which is not a valid premultiplied pixel and shows
         // up as a bright halo.
-        using var processor = Invert(enabled: true);
+        using var processor = Invert();
 
         var output = processor.Process(Pixel(b: 3, g: 7, r: 11, a: 17), CancellationToken.None);
 
@@ -63,7 +54,7 @@ public class InvertProcessorTests
     [Fact]
     public void FullyTransparentPixel_StaysTransparentAndBlack()
     {
-        using var processor = Invert(enabled: true);
+        using var processor = Invert();
 
         var output = processor.Process(Pixel(0, 0, 0, a: 0), CancellationToken.None);
 
@@ -74,7 +65,7 @@ public class InvertProcessorTests
     public void NoChannelEverExceedsItsOwnAlpha()
     {
         // The invariant that makes a premultiplied buffer valid, checked across the whole alpha range.
-        using var processor = Invert(enabled: true);
+        using var processor = Invert();
 
         for (var alpha = 0; alpha <= 255; alpha++)
         {
@@ -90,7 +81,7 @@ public class InvertProcessorTests
     [Fact]
     public void InvertingTwice_ReturnsTheOriginal()
     {
-        using var processor = Invert(enabled: true);
+        using var processor = Invert();
         var input = Pixel(b: 3, g: 7, r: 11, a: 17);
 
         var once = processor.Process(input, CancellationToken.None);
@@ -121,7 +112,7 @@ public class InvertProcessorTests
         var input = ProcessedImage.FromSource(new SourceImage(
             new ImageReference(TestPaths.File("flyers", "gig.png")),
             new ImageBuffer(pixels, width, height, stride, ImagePixelFormat.Bgra8888Premultiplied)));
-        using var processor = Invert(enabled: true);
+        using var processor = Invert();
 
         var output = processor.Process(input, CancellationToken.None).Buffer;
 
@@ -140,7 +131,7 @@ public class InvertProcessorTests
     [Fact]
     public void KeepsSourceMetadata()
     {
-        using var processor = Invert(enabled: true);
+        using var processor = Invert();
 
         var output = processor.Process(Pixel(10, 20, 30), CancellationToken.None);
 
@@ -150,7 +141,7 @@ public class InvertProcessorTests
     [Fact]
     public void SettingsId_IsStable_AndDefaultOrderSitsBetweenChannelMapAndGrayscale()
     {
-        using var processor = Invert(enabled: false);
+        using var processor = Invert();
 
         Assert.Equal("flyerflipper.invert", processor.SettingsId);
 
@@ -161,16 +152,13 @@ public class InvertProcessorTests
     }
 
     [Fact]
-    public void JsonRoundTrip()
+    public void Json_IsAnEmptyObject_AndAFileFromBeforeSlice18bStillApplies()
     {
-        using var from = new InvertProcessor(new ProcessorSettings<InvertOptions>(new InvertOptions(true)));
-        var target = new ProcessorSettings<InvertOptions>(new InvertOptions());
-        using var to = new InvertProcessor(target);
+        using var processor = Invert();
 
-        var json = from.GetSettingsJson();
+        Assert.Equal("{}", processor.GetSettingsJson());
 
-        Assert.Equal("""{"enabled":true}""", json);
-        Assert.True(to.TryApplySettingsJson(json));
-        Assert.True(target.Current.Enabled);
+        // On/off used to live in the options (decision 32c); the property is ignored now, not an error.
+        Assert.True(processor.TryApplySettingsJson("""{"enabled":true}"""));
     }
 }

@@ -34,7 +34,6 @@ public sealed record WarpOptions
     public const double SuggestedPercentRange = 500;
 
     public WarpOptions(
-        bool enabled = false,
         double horizontalOffsetPercent = 0,
         double verticalOffsetPercent = 0,
         double radiusPercent = 100,
@@ -47,14 +46,11 @@ public sealed record WarpOptions
         // A radius of zero or less is not a big swirl or a small one; it is not a circle at all.
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(radiusPercent, 0);
 
-        Enabled = enabled;
         HorizontalOffsetPercent = horizontalOffsetPercent;
         VerticalOffsetPercent = verticalOffsetPercent;
         RadiusPercent = radiusPercent;
         IntensityDegrees = intensityDegrees;
     }
-
-    public bool Enabled { get; }
 
     /// <summary>Percent of half the image width, right of centre; negative is left. 100 is the right edge.</summary>
     public double HorizontalOffsetPercent { get; }
@@ -80,7 +76,7 @@ public sealed record WarpOptions
     public int IntensityDegrees { get; }
 
     /// <summary>True when this would actually change the image.</summary>
-    public bool HasEffect => Enabled && IntensityDegrees != 0;
+    public bool HasEffect => IntensityDegrees != 0;
 
     /// <summary>
     /// Rejects only what is incoherent. A NaN or infinity would turn every sample coordinate into NaN

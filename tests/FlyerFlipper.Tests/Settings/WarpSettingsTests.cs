@@ -20,7 +20,7 @@ public class WarpSettingsTests
     public void JsonRoundTrip()
     {
         using var from = new WarpProcessor(new ProcessorSettings<WarpOptions>(
-            new WarpOptions(true, horizontalOffsetPercent: -40, verticalOffsetPercent: 25, radiusPercent: 150, intensityDegrees: -270)));
+            new WarpOptions(horizontalOffsetPercent: -40, verticalOffsetPercent: 25, radiusPercent: 150, intensityDegrees: -270)));
         var target = new ProcessorSettings<WarpOptions>(new WarpOptions());
         using var to = new WarpProcessor(target);
 
@@ -32,7 +32,7 @@ public class WarpSettingsTests
         Assert.Equal(150, document.RootElement.GetProperty("radiusPercent").GetDouble());
         Assert.True(to.TryApplySettingsJson(json));
         Assert.Equal(
-            new WarpOptions(true, horizontalOffsetPercent: -40, verticalOffsetPercent: 25, radiusPercent: 150, intensityDegrees: -270),
+            new WarpOptions(horizontalOffsetPercent: -40, verticalOffsetPercent: 25, radiusPercent: 150, intensityDegrees: -270),
             target.Current);
     }
 
@@ -40,13 +40,13 @@ public class WarpSettingsTests
     [InlineData("not json")]
     [InlineData("null")]
     [InlineData("[]")]
-    [InlineData("""{"enabled":"yes"}""")]
-    [InlineData("""{"enabled":true,"radiusPercent":0}""")]          // nothing left to twist
-    [InlineData("""{"enabled":true,"intensityDegrees":99999999999}""")]  // does not fit an int
-    [InlineData("""{"enabled":true,"intensityDegrees":1.5}""")]   // whole degrees only
+    [InlineData("""{"radiusPercent":"yes"}""")]
+    [InlineData("""{"radiusPercent":0}""")]          // nothing left to twist
+    [InlineData("""{"intensityDegrees":99999999999}""")]  // does not fit an int
+    [InlineData("""{"intensityDegrees":1.5}""")]   // whole degrees only
     public void InvalidJson_IsRejected_LeavingSettingsUnchanged(string json)
     {
-        var original = new WarpOptions(true, 10, 20, 100, 90);
+        var original = new WarpOptions(10, 20, 100, 90);
         var settings = new ProcessorSettings<WarpOptions>(original);
         using var processor = new WarpProcessor(settings);
         var raised = 0;
@@ -66,40 +66,39 @@ public class WarpSettingsTests
     public void AnyAmountOfTwistIsAccepted(int degrees)
     {
         // No cap: winding it far past a few turns is a look, not a mistake.
-        Assert.Equal(degrees, new WarpOptions(true, intensityDegrees: degrees).IntensityDegrees);
+        Assert.Equal(degrees, new WarpOptions(intensityDegrees: degrees).IntensityDegrees);
     }
 
     [Theory]
-    [InlineData(false, 180, false)]
-    [InlineData(true, 0, false)]
-    [InlineData(true, -90, true)]
-    public void HasEffect_NeedsEnablingAndANonZeroTwist(bool enabled, int degrees, bool expected)
+    [InlineData(0, false)]
+    [InlineData(-90, true)]
+    public void HasEffect_NeedsANonZeroTwist(int degrees, bool expected)
     {
-        Assert.Equal(expected, new WarpOptions(enabled, intensityDegrees: degrees).HasEffect);
+        Assert.Equal(expected, new WarpOptions(intensityDegrees: degrees).HasEffect);
     }
 
     [Fact]
-    public void MovingTheCentreWhileDisabled_DoesNotAskForReprocessing()
+    public void MovingTheCentreWithNoTwist_DoesNotAskForReprocessing()
     {
-        var settings = new ProcessorSettings<WarpOptions>(new WarpOptions());
+        var settings = new ProcessorSettings<WarpOptions>(new WarpOptions(intensityDegrees: 0));
         using var processor = new WarpProcessor(settings);
         var raised = 0;
         processor.SettingsChanged += (_, _) => raised++;
 
-        settings.Update(new WarpOptions(enabled: false, horizontalOffsetPercent: 50));
+        settings.Update(new WarpOptions(horizontalOffsetPercent: 50, intensityDegrees: 0));
 
         Assert.Equal(0, raised);
     }
 
     [Fact]
-    public void EnablingWithATwist_AsksForReprocessing()
+    public void AddingATwist_AsksForReprocessing()
     {
-        var settings = new ProcessorSettings<WarpOptions>(new WarpOptions(intensityDegrees: 90));
+        var settings = new ProcessorSettings<WarpOptions>(new WarpOptions(intensityDegrees: 0));
         using var processor = new WarpProcessor(settings);
         var raised = 0;
         processor.SettingsChanged += (_, _) => raised++;
 
-        settings.Update(new WarpOptions(enabled: true, intensityDegrees: 90));
+        settings.Update(new WarpOptions(intensityDegrees: 90));
 
         Assert.Equal(1, raised);
     }
@@ -111,9 +110,9 @@ public class WarpSettingsTests
     public void NonFinitePercentages_AreRejected(double percent)
     {
         // A NaN would turn every sample coordinate into NaN and blank the image.
-        Assert.Throws<ArgumentOutOfRangeException>(() => new WarpOptions(true, horizontalOffsetPercent: percent));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new WarpOptions(true, verticalOffsetPercent: percent));
-        Assert.Throws<ArgumentOutOfRangeException>(() => new WarpOptions(true, radiusPercent: percent));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new WarpOptions(horizontalOffsetPercent: percent));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new WarpOptions(verticalOffsetPercent: percent));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new WarpOptions(radiusPercent: percent));
     }
 
     [Theory]
@@ -123,8 +122,8 @@ public class WarpSettingsTests
     public void AnyFiniteOffsetIsAccepted(double percent)
     {
         // No cap for taste: putting the centre far outside the image is a legitimate thing to ask for.
-        Assert.Equal(percent, new WarpOptions(true, horizontalOffsetPercent: percent).HorizontalOffsetPercent);
-        Assert.Equal(percent, new WarpOptions(true, verticalOffsetPercent: percent).VerticalOffsetPercent);
+        Assert.Equal(percent, new WarpOptions(horizontalOffsetPercent: percent).HorizontalOffsetPercent);
+        Assert.Equal(percent, new WarpOptions(verticalOffsetPercent: percent).VerticalOffsetPercent);
     }
 
     [Theory]
@@ -133,7 +132,7 @@ public class WarpSettingsTests
     public void ANonPositiveRadiusIsRejected(double percent)
     {
         // Not a big swirl or a small one — not a circle at all.
-        Assert.Throws<ArgumentOutOfRangeException>(() => new WarpOptions(true, radiusPercent: percent));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new WarpOptions(radiusPercent: percent));
     }
 
     [Fact]

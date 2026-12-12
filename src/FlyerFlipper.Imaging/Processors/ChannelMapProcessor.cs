@@ -5,7 +5,7 @@ using FlyerFlipper.Core.Processors;
 namespace FlyerFlipper.Imaging.Processors;
 
 /// <summary>
-/// Rewrites each colour channel from a chosen source channel, when enabled. Alpha is left alone.
+/// Rewrites each colour channel from a chosen source channel. Alpha is left alone.
 /// </summary>
 /// <remarks>
 /// Done on the bytes rather than through an <c>SKColorFilter</c> colour matrix, which is how
@@ -18,12 +18,10 @@ namespace FlyerFlipper.Imaging.Processors;
 public sealed class ChannelMapProcessor : IConfigurableImageProcessor, IDisposable
 {
     private readonly ProcessorSettings<ChannelMapOptions> _settings;
-    private ChannelMapOptions _lastSeen;
 
     public ChannelMapProcessor(ProcessorSettings<ChannelMapOptions> settings)
     {
         _settings = settings;
-        _lastSeen = settings.Current;
         _settings.Changed += OnSettingsChanged;
     }
 
@@ -105,16 +103,7 @@ public sealed class ChannelMapProcessor : IConfigurableImageProcessor, IDisposab
         _ => r,
     };
 
-    private void OnSettingsChanged(object? sender, ChannelMapOptions e)
-    {
-        // Rearranging channels while the processor is off changes no output — don't reprocess for it.
-        var affectsOutput = _lastSeen.HasEffect || e.HasEffect;
-        _lastSeen = e;
-        if (affectsOutput)
-        {
-            SettingsChanged?.Invoke(this, EventArgs.Empty);
-        }
-    }
+    private void OnSettingsChanged(object? sender, ChannelMapOptions e) => SettingsChanged?.Invoke(this, EventArgs.Empty);
 
     public void Dispose() => _settings.Changed -= OnSettingsChanged;
 }

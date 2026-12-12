@@ -148,8 +148,8 @@ public sealed class SplitLayout : Control
         var cross = Across(availableSize);
 
         // Sized by its content, the pane is only ever measured unconstrained along the split. Layout re-measures
-        // a control with the constraint it last had, so a finite one would hide the content growing, say a
-        // taller tab, and the pane would not grow with it.
+        // a control with the constraint it last had, so a finite one would hide the content growing, say selecting a
+        // step with taller settings, and the pane would not grow with it.
         if (double.IsNaN(PaneMinimum))
         {
             Pane?.Measure(Make(double.PositiveInfinity, cross));

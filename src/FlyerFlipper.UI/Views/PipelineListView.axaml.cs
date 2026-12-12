@@ -2,9 +2,9 @@ using Avalonia.Controls;
 
 namespace FlyerFlipper.UI.Views;
 
-public partial class ProcessorTabHost : UserControl
+public partial class PipelineListView : UserControl
 {
-    public ProcessorTabHost()
+    public PipelineListView()
     {
         InitializeComponent();
     }

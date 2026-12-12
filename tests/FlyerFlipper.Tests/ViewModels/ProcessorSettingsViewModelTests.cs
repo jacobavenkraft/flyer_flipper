@@ -7,23 +7,10 @@ namespace FlyerFlipper.Tests.ViewModels;
 public class ProcessorSettingsViewModelTests
 {
     [Fact]
-    public void Grayscale_ReflectsCurrentSettings_AndAppliesEnabled()
-    {
-        var settings = new ProcessorSettings<GrayscaleOptions>(new GrayscaleOptions(true));
-        var vm = new GrayscaleSettingsViewModel(settings);
-        Assert.True(vm.Enabled);
-
-        vm.Enabled = false;
-
-        Assert.False(settings.Current.Enabled);
-    }
-
-    [Fact]
     public void Resize_ReflectsCurrentSettings()
     {
-        var vm = new ResizeSettingsViewModel(new ProcessorSettings<ResizeOptions>(new ResizeOptions(true, 640, 480)));
+        var vm = new ResizeSettingsViewModel(new ProcessorSettings<ResizeOptions>(new ResizeOptions(640, 480)));
 
-        Assert.True(vm.Enabled);
         Assert.Equal(640m, vm.MaxWidth);
         Assert.Equal(480m, vm.MaxHeight);
         Assert.Equal(1m, vm.Minimum);
@@ -36,33 +23,21 @@ public class ProcessorSettingsViewModelTests
         var settings = new ProcessorSettings<ResizeOptions>(new ResizeOptions());
         var vm = new ResizeSettingsViewModel(settings);
 
-        vm.Enabled = true;
         vm.MaxWidth = 1200;
         vm.MaxHeight = 900;
 
-        Assert.Equal(new ResizeOptions(true, 1200, 900), settings.Current);
+        Assert.Equal(new ResizeOptions(1200, 900), settings.Current);
     }
 
     [Fact]
     public void Resize_ClearedField_KeepsLastValidValue()
     {
-        var settings = new ProcessorSettings<ResizeOptions>(new ResizeOptions(true, 640, 480));
+        var settings = new ProcessorSettings<ResizeOptions>(new ResizeOptions(640, 480));
         var vm = new ResizeSettingsViewModel(settings);
 
         vm.MaxWidth = null;
 
         Assert.Equal(640, settings.Current.MaxWidth);
-    }
-
-    [Fact]
-    public void Grayscale_FollowsSettingsChangedElsewhere()
-    {
-        var settings = new ProcessorSettings<GrayscaleOptions>(new GrayscaleOptions());
-        var vm = new GrayscaleSettingsViewModel(settings);
-
-        settings.Update(new GrayscaleOptions(true));
-
-        Assert.True(vm.Enabled);
     }
 
     [Fact]
@@ -73,23 +48,23 @@ public class ProcessorSettingsViewModelTests
         var raised = 0;
         settings.Changed += (_, _) => raised++;
 
-        settings.Update(new ResizeOptions(true, 30, 40));
+        settings.Update(new ResizeOptions(30, 40));
 
-        Assert.Equal((true, 30m, 40m), (vm.Enabled, vm.MaxWidth, vm.MaxHeight));
-        Assert.Equal(new ResizeOptions(true, 30, 40), settings.Current);
+        Assert.Equal((30m, 40m), (vm.MaxWidth, vm.MaxHeight));
+        Assert.Equal(new ResizeOptions(30, 40), settings.Current);
         Assert.Equal(1, raised); // syncing the view model didn't write intermediate combinations back
     }
 
     [Fact]
     public void Dispose_StopsFollowingSettings()
     {
-        var settings = new ProcessorSettings<GrayscaleOptions>(new GrayscaleOptions());
-        var vm = new GrayscaleSettingsViewModel(settings);
+        var settings = new ProcessorSettings<ResizeOptions>(new ResizeOptions());
+        var vm = new ResizeSettingsViewModel(settings);
 
         vm.Dispose();
-        settings.Update(new GrayscaleOptions(true));
+        settings.Update(new ResizeOptions(30, 40));
 
-        Assert.False(vm.Enabled);
+        Assert.Equal(800m, vm.MaxWidth);
     }
 
     [Theory]

@@ -4,7 +4,7 @@ using FlyerFlipper.Core.Processors;
 
 namespace FlyerFlipper.Imaging.Processors;
 
-/// <summary>Replaces each colour with its opposite, when enabled. Transparency is left alone.</summary>
+/// <summary>Replaces each colour with its opposite. Transparency is left alone.</summary>
 /// <remarks>
 /// The buffers are <em>premultiplied</em>, which decides the arithmetic. A stored channel holds
 /// <c>colour × alpha</c>, so inverting the colour to <c>1 − colour</c> stores
@@ -41,11 +41,6 @@ public sealed class InvertProcessor : IConfigurableImageProcessor, IDisposable
 
     public ProcessedImage Process(ProcessedImage input, CancellationToken cancellationToken)
     {
-        if (!_settings.Current.Enabled)
-        {
-            return input;
-        }
-
         cancellationToken.ThrowIfCancellationRequested();
         var buffer = input.Buffer;
         if (buffer.Format != ImagePixelFormat.Bgra8888Premultiplied)

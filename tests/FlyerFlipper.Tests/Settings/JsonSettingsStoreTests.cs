@@ -38,8 +38,8 @@ public class JsonSettingsStoreTests : IDisposable
         Window = new WindowPlacement(-1200, 80, 1024.5, 700, IsMaximized: true),
         Pipeline =
         [
-            new(GrayscaleStep, "flyerflipper.grayscale", Json("""{"enabled":true}""")),
-            new(ResizeStep, "flyerflipper.resize", Json("""{"enabled":true,"maxWidth":640,"maxHeight":480}""")),
+            new(GrayscaleStep, "flyerflipper.grayscale", true, Json("{}")),
+            new(ResizeStep, "flyerflipper.resize", false, Json("""{"maxWidth":640,"maxHeight":480}""")),
         ],
     };
 
@@ -76,6 +76,7 @@ public class JsonSettingsStoreTests : IDisposable
         Assert.Equal(saved.Window, loaded.Window);
         Assert.Equal([GrayscaleStep, ResizeStep], loaded.Pipeline!.Select(s => s.Id));
         Assert.Equal(["flyerflipper.grayscale", "flyerflipper.resize"], loaded.Pipeline!.Select(s => s.Type));
+        Assert.Equal<bool?>([true, false], loaded.Pipeline!.Select(s => s.Enabled));
         Assert.Equal(640, loaded.Pipeline![1].Options.GetProperty("maxWidth").GetInt32());
     }
 
@@ -301,5 +302,25 @@ public class JsonSettingsStoreTests : IDisposable
         Assert.Null(settings.Pipeline);
         Assert.Equal("Resize", settings.ActiveProcessorTab);
         Assert.Equal(640, settings.Processors!["flyerflipper.resize"].GetProperty("maxWidth").GetInt32());
+    }
+
+    [Fact]
+    public void AStepWrittenBeforeSlice18b_LoadsWithNoOnOff_SoItIsReadFromItsOptions()
+    {
+        // Slice 18a wrote version 2 with on/off still inside each step's options (decision 32c).
+        Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
+        File.WriteAllText(SettingsPath, """
+            {
+              "version": 2,
+              "pipeline": [
+                { "id": "8d3f8c1e-0b5a-4f7e-9a51-2c6c7e0f4a10", "type": "flyerflipper.grayscale", "options": { "enabled": true } }
+              ]
+            }
+            """);
+
+        var step = Assert.Single(new JsonSettingsStore(SettingsPath).Load().Pipeline!);
+
+        Assert.Null(step.Enabled);
+        Assert.True(step.Options.GetProperty("enabled").GetBoolean());
     }
 }

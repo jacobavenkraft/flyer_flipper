@@ -146,7 +146,7 @@ public sealed class WarpProcessor : IConfigurableImageProcessor, IDisposable
 
     private void OnSettingsChanged(object? sender, WarpOptions e)
     {
-        // Moving the centre while the twist is zero, or while warping is off, changes no output.
+        // Moving the centre while the twist is zero changes no output.
         var affectsOutput = _lastSeen.HasEffect || e.HasEffect;
         _lastSeen = e;
         if (affectsOutput)

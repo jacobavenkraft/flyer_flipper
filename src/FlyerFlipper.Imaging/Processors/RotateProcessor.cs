@@ -4,16 +4,14 @@ using SkiaSharp;
 
 namespace FlyerFlipper.Imaging.Processors;
 
-/// <summary>Turns images by a quarter-turn multiple, clockwise, when enabled.</summary>
+/// <summary>Turns images by a quarter-turn multiple, clockwise.</summary>
 public sealed class RotateProcessor : IConfigurableImageProcessor, IDisposable
 {
     private readonly ProcessorSettings<RotateOptions> _settings;
-    private RotateOptions _lastSeen;
 
     public RotateProcessor(ProcessorSettings<RotateOptions> settings)
     {
         _settings = settings;
-        _lastSeen = settings.Current;
         _settings.Changed += OnSettingsChanged;
     }
 
@@ -74,16 +72,7 @@ public sealed class RotateProcessor : IConfigurableImageProcessor, IDisposable
         }
     }
 
-    private void OnSettingsChanged(object? sender, RotateOptions e)
-    {
-        // Changing the angle while rotation is off changes no output — don't reprocess the folder for it.
-        var affectsOutput = _lastSeen.HasEffect || e.HasEffect;
-        _lastSeen = e;
-        if (affectsOutput)
-        {
-            SettingsChanged?.Invoke(this, EventArgs.Empty);
-        }
-    }
+    private void OnSettingsChanged(object? sender, RotateOptions e) => SettingsChanged?.Invoke(this, EventArgs.Empty);
 
     public void Dispose() => _settings.Changed -= OnSettingsChanged;
 }

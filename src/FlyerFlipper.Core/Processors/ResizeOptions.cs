@@ -10,19 +10,16 @@ public sealed record ResizeOptions
 
     public const int MaxDimension = 20_000;
 
-    public ResizeOptions(bool enabled = false, int maxWidth = 800, int maxHeight = 800)
+    public ResizeOptions(int maxWidth = 800, int maxHeight = 800)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(maxWidth, MinDimension);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maxWidth, MaxDimension);
         ArgumentOutOfRangeException.ThrowIfLessThan(maxHeight, MinDimension);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maxHeight, MaxDimension);
 
-        Enabled = enabled;
         MaxWidth = maxWidth;
         MaxHeight = maxHeight;
     }
-
-    public bool Enabled { get; }
 
     public int MaxWidth { get; }
 

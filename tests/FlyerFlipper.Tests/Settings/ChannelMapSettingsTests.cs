@@ -20,7 +20,7 @@ public class ChannelMapSettingsTests
     public void JsonRoundTrip_WritesChannelsAsNames()
     {
         using var from = new ChannelMapProcessor(new ProcessorSettings<ChannelMapOptions>(
-            new ChannelMapOptions(true, red: ColorChannel.Blue, green: ColorChannel.Blue, blue: ColorChannel.Red)));
+            new ChannelMapOptions(red: ColorChannel.Blue, green: ColorChannel.Blue, blue: ColorChannel.Red)));
         var target = new ProcessorSettings<ChannelMapOptions>(new ChannelMapOptions());
         using var to = new ChannelMapProcessor(target);
 
@@ -31,7 +31,7 @@ public class ChannelMapSettingsTests
         Assert.Equal("Red", document.RootElement.GetProperty("blue").GetString());
         Assert.True(to.TryApplySettingsJson(json));
         Assert.Equal(
-            new ChannelMapOptions(true, red: ColorChannel.Blue, green: ColorChannel.Blue, blue: ColorChannel.Red),
+            new ChannelMapOptions(red: ColorChannel.Blue, green: ColorChannel.Blue, blue: ColorChannel.Red),
             target.Current);
     }
 
@@ -39,13 +39,13 @@ public class ChannelMapSettingsTests
     [InlineData("not json")]
     [InlineData("null")]
     [InlineData("[]")]
-    [InlineData("""{"enabled":"yes"}""")]
-    [InlineData("""{"enabled":true,"red":"Cyan"}""")]
-    [InlineData("""{"enabled":true,"red":7}""")]
-    [InlineData("""{"enabled":true,"blue":-1}""")]
+    [InlineData("""{"green":true}""")]
+    [InlineData("""{"red":"Cyan"}""")]
+    [InlineData("""{"red":7}""")]
+    [InlineData("""{"blue":-1}""")]
     public void InvalidJson_IsRejected_LeavingSettingsUnchanged(string json)
     {
-        var original = new ChannelMapOptions(true, red: ColorChannel.Green);
+        var original = new ChannelMapOptions(red: ColorChannel.Green);
         var settings = new ProcessorSettings<ChannelMapOptions>(original);
         using var processor = new ChannelMapProcessor(settings);
         var raised = 0;
@@ -58,38 +58,25 @@ public class ChannelMapSettingsTests
     }
 
     [Theory]
-    [InlineData(false, ColorChannel.Blue, false)]                 // disabled
-    [InlineData(true, ColorChannel.Red, false)]                   // identity
-    [InlineData(true, ColorChannel.Blue, true)]
-    public void HasEffect_IsTrueOnlyWhenEnabledAndNotIdentity(bool enabled, ColorChannel red, bool expected)
+    [InlineData(ColorChannel.Red, false)]  // identity
+    [InlineData(ColorChannel.Blue, true)]
+    public void HasEffect_IsTrueOnlyWhenNotIdentity(ColorChannel red, bool expected)
     {
-        Assert.Equal(expected, new ChannelMapOptions(enabled, red: red).HasEffect);
+        Assert.Equal(expected, new ChannelMapOptions(red: red).HasEffect);
     }
 
     [Fact]
-    public void RearrangingChannelsWhileDisabled_DoesNotAskForReprocessing()
+    public void RearrangingChannels_AsksForReprocessing()
     {
         var settings = new ProcessorSettings<ChannelMapOptions>(new ChannelMapOptions());
         using var processor = new ChannelMapProcessor(settings);
         var raised = 0;
         processor.SettingsChanged += (_, _) => raised++;
 
-        settings.Update(new ChannelMapOptions(enabled: false, red: ColorChannel.Blue));
+        settings.Update(new ChannelMapOptions(red: ColorChannel.Blue));
+        settings.Update(new ChannelMapOptions());
 
-        Assert.Equal(0, raised);
-    }
-
-    [Fact]
-    public void EnablingANonIdentityMap_AsksForReprocessing()
-    {
-        var settings = new ProcessorSettings<ChannelMapOptions>(new ChannelMapOptions(red: ColorChannel.Blue));
-        using var processor = new ChannelMapProcessor(settings);
-        var raised = 0;
-        processor.SettingsChanged += (_, _) => raised++;
-
-        settings.Update(new ChannelMapOptions(enabled: true, red: ColorChannel.Blue));
-
-        Assert.Equal(1, raised);
+        Assert.Equal(2, raised);
     }
 
     [Fact]

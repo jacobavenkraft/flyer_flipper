@@ -16,10 +16,8 @@
     </Style>
   </UserControl.Styles>
 
-  <StackPanel Spacing="6" Margin="0,8,0,0">
-    <CheckBox Content="Warp image" IsChecked="{Binding Enabled}"/>
-
-    <StackPanel Margin="20,4,0,0" Spacing="6" IsEnabled="{Binding Enabled}">
+  <StackPanel Spacing="6">
+    <StackPanel Spacing="6">
       <TextBlock Text="All measured as a percentage of the image, so the same settings suit any size. 100% reaches the edge."
                  Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
 

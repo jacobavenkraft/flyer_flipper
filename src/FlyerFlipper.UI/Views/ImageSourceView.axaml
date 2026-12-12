@@ -19,8 +19,6 @@
   </UserControl.Styles>
 
   <StackPanel Spacing="6">
-    <TextBlock Text="Image folder" FontWeight="SemiBold"/>
-
     <Grid ColumnDefinitions="*,Auto,Auto">
       <TextBox x:Name="FolderPathInput"
                Text="{Binding FolderPath}"

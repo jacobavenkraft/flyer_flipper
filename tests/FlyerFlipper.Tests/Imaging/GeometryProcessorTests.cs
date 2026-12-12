@@ -40,11 +40,11 @@ public class GeometryProcessorTests
         return (pixel[0], pixel[1]);
     }
 
-    private static FlipProcessor Flip(bool enabled, bool horizontal = false, bool vertical = false)
-        => new(new ProcessorSettings<FlipOptions>(new FlipOptions(enabled, horizontal, vertical)));
+    private static FlipProcessor Flip(bool horizontal = false, bool vertical = false)
+        => new(new ProcessorSettings<FlipOptions>(new FlipOptions(horizontal, vertical)));
 
-    private static RotateProcessor Rotate(bool enabled, RotationAngle angle)
-        => new(new ProcessorSettings<RotateOptions>(new RotateOptions(enabled, angle)));
+    private static RotateProcessor Rotate(RotationAngle angle)
+        => new(new ProcessorSettings<RotateOptions>(new RotateOptions(angle)));
 
     /// <summary>Asserts every output pixel came from where <paramref name="expected"/> says it did.</summary>
     private static void AssertMapping(ImageBuffer output, int width, int height, Func<int, int, (int X, int Y)> expected)
@@ -63,18 +63,9 @@ public class GeometryProcessorTests
     // ---- Flip ----------------------------------------------------------------------------------
 
     [Fact]
-    public void Flip_Disabled_PassesThroughSameInstance()
+    public void Flip_NoAxisChosen_PassesThroughSameInstance()
     {
-        using var processor = Flip(enabled: false, horizontal: true, vertical: true);
-        var input = Ramp(4, 3);
-
-        Assert.Same(input, processor.Process(input, CancellationToken.None));
-    }
-
-    [Fact]
-    public void Flip_EnabledWithNoAxisChosen_PassesThroughSameInstance()
-    {
-        using var processor = Flip(enabled: true);
+        using var processor = Flip();
         var input = Ramp(4, 3);
 
         Assert.Same(input, processor.Process(input, CancellationToken.None));
@@ -83,7 +74,7 @@ public class GeometryProcessorTests
     [Fact]
     public void Flip_MirrorHorizontally_SwapsLeftAndRight()
     {
-        using var processor = Flip(enabled: true, horizontal: true);
+        using var processor = Flip(horizontal: true);
 
         var output = processor.Process(Ramp(4, 3), CancellationToken.None);
 
@@ -93,7 +84,7 @@ public class GeometryProcessorTests
     [Fact]
     public void Flip_MirrorVertically_SwapsTopAndBottom()
     {
-        using var processor = Flip(enabled: true, vertical: true);
+        using var processor = Flip(vertical: true);
 
         var output = processor.Process(Ramp(4, 3), CancellationToken.None);
 
@@ -103,8 +94,8 @@ public class GeometryProcessorTests
     [Fact]
     public void Flip_BothAxes_MatchesA180Rotation()
     {
-        using var flip = Flip(enabled: true, horizontal: true, vertical: true);
-        using var rotate = Rotate(enabled: true, RotationAngle.Clockwise180);
+        using var flip = Flip(horizontal: true, vertical: true);
+        using var rotate = Rotate(RotationAngle.Clockwise180);
 
         var flipped = flip.Process(Ramp(4, 3), CancellationToken.None).Buffer;
         var rotated = rotate.Process(Ramp(4, 3), CancellationToken.None).Buffer;
@@ -115,7 +106,7 @@ public class GeometryProcessorTests
     [Fact]
     public void Flip_KeepsSourceMetadata()
     {
-        using var processor = Flip(enabled: true, horizontal: true);
+        using var processor = Flip(horizontal: true);
 
         var output = processor.Process(Ramp(4, 3), CancellationToken.None);
 
@@ -125,18 +116,9 @@ public class GeometryProcessorTests
     // ---- Rotate --------------------------------------------------------------------------------
 
     [Fact]
-    public void Rotate_Disabled_PassesThroughSameInstance()
-    {
-        using var processor = Rotate(enabled: false, RotationAngle.Clockwise90);
-        var input = Ramp(4, 3);
-
-        Assert.Same(input, processor.Process(input, CancellationToken.None));
-    }
-
-    [Fact]
     public void Rotate_None_PassesThroughSameInstance()
     {
-        using var processor = Rotate(enabled: true, RotationAngle.None);
+        using var processor = Rotate(RotationAngle.None);
         var input = Ramp(4, 3);
 
         Assert.Same(input, processor.Process(input, CancellationToken.None));
@@ -146,7 +128,7 @@ public class GeometryProcessorTests
     public void Rotate90_TurnsClockwise_AndSwapsDimensions()
     {
         // Source top-left must end up top-right.
-        using var processor = Rotate(enabled: true, RotationAngle.Clockwise90);
+        using var processor = Rotate(RotationAngle.Clockwise90);
 
         var output = processor.Process(Ramp(4, 3), CancellationToken.None);
 
@@ -157,7 +139,7 @@ public class GeometryProcessorTests
     [Fact]
     public void Rotate180_KeepsDimensions()
     {
-        using var processor = Rotate(enabled: true, RotationAngle.Clockwise180);
+        using var processor = Rotate(RotationAngle.Clockwise180);
 
         var output = processor.Process(Ramp(4, 3), CancellationToken.None);
 
@@ -168,7 +150,7 @@ public class GeometryProcessorTests
     public void Rotate270_TurnsAnticlockwise_AndSwapsDimensions()
     {
         // Source top-left must end up bottom-left.
-        using var processor = Rotate(enabled: true, RotationAngle.Clockwise270);
+        using var processor = Rotate(RotationAngle.Clockwise270);
 
         var output = processor.Process(Ramp(4, 3), CancellationToken.None);
 
@@ -179,7 +161,7 @@ public class GeometryProcessorTests
     [Fact]
     public void Rotate90_FourTimes_ReturnsTheOriginal()
     {
-        using var processor = Rotate(enabled: true, RotationAngle.Clockwise90);
+        using var processor = Rotate(RotationAngle.Clockwise90);
         var image = Ramp(4, 3);
 
         var turned = image;
@@ -194,7 +176,7 @@ public class GeometryProcessorTests
     [Fact]
     public void Rotate_KeepsSourceMetadata()
     {
-        using var processor = Rotate(enabled: true, RotationAngle.Clockwise90);
+        using var processor = Rotate(RotationAngle.Clockwise90);
 
         var output = processor.Process(Ramp(4, 3), CancellationToken.None);
 

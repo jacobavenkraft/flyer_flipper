@@ -5,8 +5,8 @@ namespace FlyerFlipper.Core.Pipeline;
 
 /// <summary>
 /// Holds a processor's current options as an immutable value. The processor reads <see cref="Current"/>
-/// (any thread, once per image); its settings tab calls <see cref="Update"/> (UI thread).
-/// Registered as a DI singleton shared by both.
+/// (any thread, once per image); its settings view calls <see cref="Update"/> (UI thread).
+/// One per pipeline step (decision 32a), shared by both.
 /// </summary>
 /// <typeparam name="TOptions">An immutable record, so equality detects real changes.</typeparam>
 public sealed class ProcessorSettings<TOptions> : IProcessorSettings

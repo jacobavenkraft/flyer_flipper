@@ -10,24 +10,24 @@ public class ProcessorSettingsTests
     [Fact]
     public void Update_WithDifferentValue_ReplacesCurrentAndRaisesOnce()
     {
-        var settings = new ProcessorSettings<GrayscaleOptions>(new GrayscaleOptions());
-        var raised = new List<GrayscaleOptions>();
+        var settings = new ProcessorSettings<ResizeOptions>(new ResizeOptions());
+        var raised = new List<ResizeOptions>();
         settings.Changed += (_, options) => raised.Add(options);
 
-        settings.Update(new GrayscaleOptions(Enabled: true));
+        settings.Update(new ResizeOptions(640, 480));
 
-        Assert.True(settings.Current.Enabled);
-        Assert.Equal([new GrayscaleOptions(true)], raised);
+        Assert.Equal(new ResizeOptions(640, 480), settings.Current);
+        Assert.Equal([new ResizeOptions(640, 480)], raised);
     }
 
     [Fact]
     public void Update_WithEqualValue_DoesNotRaise()
     {
-        var settings = new ProcessorSettings<ResizeOptions>(new ResizeOptions(true, 640, 480));
+        var settings = new ProcessorSettings<ResizeOptions>(new ResizeOptions(640, 480));
         var raised = 0;
         settings.Changed += (_, _) => raised++;
 
-        settings.Update(new ResizeOptions(true, 640, 480));
+        settings.Update(new ResizeOptions(640, 480));
 
         Assert.Equal(0, raised);
     }
@@ -39,13 +39,13 @@ public class ProcessorSettingsTests
     [InlineData(10, 20_001)]
     public void ResizeOptions_RejectsOutOfRangeDimensions(int width, int height)
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => new ResizeOptions(true, width, height));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ResizeOptions(width, height));
     }
 
     [Fact]
-    public void ResizeOptions_DefaultsToDisabled800Box()
+    public void ResizeOptions_DefaultsTo800Box()
     {
-        Assert.Equal(new ResizeOptions(false, 800, 800), new ResizeOptions());
+        Assert.Equal(new ResizeOptions(800, 800), new ResizeOptions());
     }
 
     [Fact]

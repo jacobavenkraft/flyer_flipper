@@ -15,7 +15,7 @@ public class ProcessedImageWriterTests : IDisposable
 {
     private readonly TempDirectory _temp = new();
     private readonly SkiaImageLoader _loader = new();
-    private readonly ProcessorSettings<InvertOptions> _invert = new(new InvertOptions(Enabled: true));
+    private readonly ProcessorSettings<InvertOptions> _invert = new(new InvertOptions());
 
     public void Dispose() => _temp.Dispose();
 

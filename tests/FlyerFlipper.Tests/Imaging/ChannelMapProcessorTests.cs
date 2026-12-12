@@ -24,23 +24,14 @@ public class ChannelMapProcessorTests
     }
 
     private static ChannelMapProcessor Map(
-        bool enabled, ColorChannel red = ColorChannel.Red, ColorChannel green = ColorChannel.Green, ColorChannel blue = ColorChannel.Blue)
-        => new(new ProcessorSettings<ChannelMapOptions>(new ChannelMapOptions(enabled, red, green, blue)));
-
-    [Fact]
-    public void Disabled_PassesThroughSameInstance()
-    {
-        using var processor = Map(enabled: false, red: ColorChannel.Blue);
-        var input = Pixel(10, 20, 30);
-
-        Assert.Same(input, processor.Process(input, CancellationToken.None));
-    }
+        ColorChannel red = ColorChannel.Red, ColorChannel green = ColorChannel.Green, ColorChannel blue = ColorChannel.Blue)
+        => new(new ProcessorSettings<ChannelMapOptions>(new ChannelMapOptions(red, green, blue)));
 
     [Fact]
     public void IdentityMap_PassesThroughSameInstance()
     {
-        // Enabled but every channel mapped to itself: no work to do.
-        using var processor = Map(enabled: true);
+        // Every channel mapped to itself: no work to do.
+        using var processor = Map();
         var input = Pixel(10, 20, 30);
 
         Assert.Same(input, processor.Process(input, CancellationToken.None));
@@ -49,7 +40,7 @@ public class ChannelMapProcessorTests
     [Fact]
     public void SwapsRedAndBlue()
     {
-        using var processor = Map(enabled: true, red: ColorChannel.Blue, blue: ColorChannel.Red);
+        using var processor = Map(red: ColorChannel.Blue, blue: ColorChannel.Red);
 
         var output = processor.Process(Pixel(b: 10, g: 20, r: 30), CancellationToken.None);
 
@@ -61,7 +52,7 @@ public class ChannelMapProcessorTests
     public void RotatesAllThreeChannels()
     {
         // red←green, green←blue, blue←red: every channel both read and overwritten.
-        using var processor = Map(enabled: true, red: ColorChannel.Green, green: ColorChannel.Blue, blue: ColorChannel.Red);
+        using var processor = Map(red: ColorChannel.Green, green: ColorChannel.Blue, blue: ColorChannel.Red);
 
         var output = processor.Process(Pixel(b: 10, g: 20, r: 30), CancellationToken.None);
 
@@ -72,7 +63,7 @@ public class ChannelMapProcessorTests
     public void OneChannelCanFeedAllThree()
     {
         // The user's example: everything from blue. The result is meant to look like that.
-        using var processor = Map(enabled: true, red: ColorChannel.Blue, green: ColorChannel.Blue, blue: ColorChannel.Blue);
+        using var processor = Map(red: ColorChannel.Blue, green: ColorChannel.Blue, blue: ColorChannel.Blue);
 
         var output = processor.Process(Pixel(b: 10, g: 20, r: 30), CancellationToken.None);
 
@@ -84,7 +75,7 @@ public class ChannelMapProcessorTests
     {
         // Channel values in a premultiplied pixel all carry the same alpha factor, so moving them is
         // exact. Going via an unpremultiplying colour matrix would not be.
-        using var processor = Map(enabled: true, red: ColorChannel.Blue, blue: ColorChannel.Red);
+        using var processor = Map(red: ColorChannel.Blue, blue: ColorChannel.Red);
 
         var output = processor.Process(Pixel(b: 3, g: 7, r: 11, a: 17), CancellationToken.None);
 
@@ -114,7 +105,7 @@ public class ChannelMapProcessorTests
         var buffer = new ImageBuffer(pixels, width, height, stride, ImagePixelFormat.Bgra8888Premultiplied);
         var input = ProcessedImage.FromSource(
             new SourceImage(new ImageReference(TestPaths.File("flyers", "gig.png")), buffer));
-        using var processor = Map(enabled: true, red: ColorChannel.Blue, blue: ColorChannel.Red);
+        using var processor = Map(red: ColorChannel.Blue, blue: ColorChannel.Red);
 
         var output = processor.Process(input, CancellationToken.None).Buffer;
 
@@ -136,7 +127,7 @@ public class ChannelMapProcessorTests
     [Fact]
     public void KeepsSourceMetadata()
     {
-        using var processor = Map(enabled: true, red: ColorChannel.Blue);
+        using var processor = Map(red: ColorChannel.Blue);
 
         var output = processor.Process(Pixel(10, 20, 30), CancellationToken.None);
 

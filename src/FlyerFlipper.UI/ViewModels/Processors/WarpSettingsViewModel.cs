@@ -10,9 +10,6 @@ public sealed partial class WarpSettingsViewModel : ObservableObject, IDisposabl
     private bool _applying;
 
     [ObservableProperty]
-    private bool _enabled;
-
-    [ObservableProperty]
     private double _horizontalOffsetPercent;
 
     [ObservableProperty]
@@ -28,7 +25,6 @@ public sealed partial class WarpSettingsViewModel : ObservableObject, IDisposabl
     {
         _settings = settings;
         var current = settings.Current;
-        _enabled = current.Enabled;
         _horizontalOffsetPercent = current.HorizontalOffsetPercent;
         _verticalOffsetPercent = current.VerticalOffsetPercent;
         _radiusPercent = current.RadiusPercent;
@@ -50,8 +46,6 @@ public sealed partial class WarpSettingsViewModel : ObservableObject, IDisposabl
 
     public int IntensityMaximum => int.MaxValue;
 
-    partial void OnEnabledChanged(bool value) => Apply();
-
     partial void OnHorizontalOffsetPercentChanged(double value) => Apply();
 
     partial void OnVerticalOffsetPercentChanged(double value) => Apply();
@@ -61,7 +55,7 @@ public sealed partial class WarpSettingsViewModel : ObservableObject, IDisposabl
     partial void OnIntensityDegreesChanged(int value) => Apply();
 
     /// <summary>
-    /// Pushes all five values at once. WarpOptions validates its ranges, so its properties are get-only
+    /// Pushes all four values at once. WarpOptions validates its ranges, so its properties are get-only
     /// and a new instance is built rather than `with`-ed.
     /// </summary>
     private void Apply()
@@ -72,17 +66,16 @@ public sealed partial class WarpSettingsViewModel : ObservableObject, IDisposabl
         }
 
         _settings.Update(new WarpOptions(
-            Enabled, HorizontalOffsetPercent, VerticalOffsetPercent, RadiusPercent, IntensityDegrees));
+            HorizontalOffsetPercent, VerticalOffsetPercent, RadiusPercent, IntensityDegrees));
     }
 
-    /// <summary>Keeps the tab in sync when settings change elsewhere (e.g. restored from disk).</summary>
+    /// <summary>Keeps the view in sync when settings change elsewhere (e.g. restored from disk).</summary>
     private void OnSettingsChanged(object? sender, WarpOptions options)
     {
-        // Setting five properties would otherwise push five half-updated option sets back at the store.
+        // Setting four properties would otherwise push four half-updated option sets back at the store.
         _applying = true;
         try
         {
-            Enabled = options.Enabled;
             HorizontalOffsetPercent = options.HorizontalOffsetPercent;
             VerticalOffsetPercent = options.VerticalOffsetPercent;
             RadiusPercent = options.RadiusPercent;

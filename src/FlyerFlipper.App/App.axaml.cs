@@ -29,7 +29,7 @@ public partial class App : Avalonia.Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            // Restore saved state (decision 16): layout, scaling, processors, and tab before the window is shown;
+            // Restore saved state (decision 16): layout, scaling, the pipeline, and the selected step before the window is shown;
             // window placement as it is created; the folder and viewed image once it is open.
             var settings = Services.GetRequiredService<SettingsCoordinator>();
             var saved = settings.LoadAndApplyStartupState();

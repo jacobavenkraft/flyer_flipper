@@ -26,7 +26,7 @@ public sealed class SettingsCoordinator : IDisposable
     private readonly IViewportModeService _viewport;
     private readonly PipelineSteps _steps;
     private readonly ImageSourceViewModel _imageSource;
-    private readonly ProcessorTabHostViewModel _tabs;
+    private readonly PipelineListViewModel _pipelineList;
     private readonly IWindowPlacementSource _windowPlacement;
     private readonly ExportPreferences _export;
     private readonly TimeProvider _timeProvider;
@@ -44,7 +44,7 @@ public sealed class SettingsCoordinator : IDisposable
         IViewportModeService viewport,
         PipelineSteps steps,
         ImageSourceViewModel imageSource,
-        ProcessorTabHostViewModel tabs,
+        PipelineListViewModel pipelineList,
         IWindowPlacementSource windowPlacement,
         ExportPreferences export,
         TimeProvider timeProvider)
@@ -55,7 +55,7 @@ public sealed class SettingsCoordinator : IDisposable
         _viewport = viewport;
         _steps = steps;
         _imageSource = imageSource;
-        _tabs = tabs;
+        _pipelineList = pipelineList;
         _windowPlacement = windowPlacement;
         _export = export;
         _timeProvider = timeProvider;
@@ -102,11 +102,11 @@ public sealed class SettingsCoordinator : IDisposable
 
         if (_loaded.ActiveStepId is { } stepId)
         {
-            _tabs.SelectStep(stepId);
+            _pipelineList.SelectStep(stepId);
         }
         else if (_loaded.ActiveProcessorTab is { } tab)
         {
-            _tabs.SelectTab(tab);
+            _pipelineList.SelectByName(tab);
         }
 
         Subscribe();
@@ -175,7 +175,7 @@ public sealed class SettingsCoordinator : IDisposable
                 ? _loaded.ViewedImagePath ?? _loaded.ViewedImageFileName
                 : _viewport.CurrentImage?.DisplayName,
             ScaleMode = _viewport.ScaleMode,
-            ActiveStepId = _tabs.SelectedStepId,
+            ActiveStepId = _pipelineList.SelectedStepId,
             Window = _windowPlacement.Current ?? _loaded.Window,
             Export = _export.Current,
             Source = _imageSource.Settings,
@@ -222,7 +222,7 @@ public sealed class SettingsCoordinator : IDisposable
         _windowPlacement.Changed += OnChanged;
         _export.Changed += OnChanged;
         _imageSource.SettingsChanged += OnChanged;
-        _tabs.PropertyChanged += OnTabsPropertyChanged;
+        _pipelineList.PropertyChanged += OnPipelineListPropertyChanged;
         _steps.Changed += OnChanged;
     }
 
@@ -234,9 +234,9 @@ public sealed class SettingsCoordinator : IDisposable
 
     private void OnScaleModeChanged(object? sender, ViewportScaleMode e) => ScheduleSave();
 
-    private void OnTabsPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    private void OnPipelineListPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ProcessorTabHostViewModel.SelectedIndex))
+        if (e.PropertyName == nameof(PipelineListViewModel.SelectedStepId))
         {
             ScheduleSave();
         }
@@ -310,7 +310,7 @@ public sealed class SettingsCoordinator : IDisposable
         _windowPlacement.Changed -= OnChanged;
         _export.Changed -= OnChanged;
         _imageSource.SettingsChanged -= OnChanged;
-        _tabs.PropertyChanged -= OnTabsPropertyChanged;
+        _pipelineList.PropertyChanged -= OnPipelineListPropertyChanged;
         _steps.Changed -= OnChanged;
     }
 }

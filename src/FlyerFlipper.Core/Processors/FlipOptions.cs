@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace FlyerFlipper.Core.Processors;
 
 /// <summary>
@@ -9,10 +11,13 @@ namespace FlyerFlipper.Core.Processors;
 /// (reflecting about the vertical axis); <see cref="MirrorVertically"/> swaps top and bottom.
 /// Both together are the same as rotating 180°.
 /// </remarks>
-/// <param name="Enabled">When false the processor passes images through unchanged.</param>
 /// <param name="MirrorHorizontally">Swap left and right.</param>
 /// <param name="MirrorVertically">Swap top and bottom.</param>
 public sealed record FlipOptions(
-    bool Enabled = false,
     bool MirrorHorizontally = false,
-    bool MirrorVertically = false);
+    bool MirrorVertically = false)
+{
+    /// <summary>True when this would actually change the image. Derived, so not saved.</summary>
+    [JsonIgnore]
+    public bool HasEffect => MirrorHorizontally || MirrorVertically;
+}

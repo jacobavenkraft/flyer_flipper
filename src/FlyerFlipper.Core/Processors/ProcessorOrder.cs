@@ -2,7 +2,7 @@ namespace FlyerFlipper.Core.Processors;
 
 /// <summary>
 /// The <em>default</em> <see cref="Pipeline.IImageProcessor.Order"/> values for the built-in processors,
-/// also used to order their settings tabs. Spaced out so further processors can slot in between.
+/// also the default order of the steps. Spaced out so further processors can slot in between.
 /// </summary>
 /// <remarks>
 /// These are starting values, not a fixed property of the pipeline: the architecture resolves processors

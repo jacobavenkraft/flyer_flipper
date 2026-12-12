@@ -22,15 +22,15 @@ public class GeometryProcessorSettingsTests
     public void Flip_JsonRoundTrip()
     {
         using var from = new FlipProcessor(
-            new ProcessorSettings<FlipOptions>(new FlipOptions(true, MirrorHorizontally: true)));
+            new ProcessorSettings<FlipOptions>(new FlipOptions(MirrorHorizontally: true)));
         var target = new ProcessorSettings<FlipOptions>(new FlipOptions());
         using var to = new FlipProcessor(target);
 
         var json = from.GetSettingsJson();
 
-        Assert.Equal("""{"enabled":true,"mirrorHorizontally":true,"mirrorVertically":false}""", json);
+        Assert.Equal("""{"mirrorHorizontally":true,"mirrorVertically":false}""", json);
         Assert.True(to.TryApplySettingsJson(json));
-        Assert.Equal(new FlipOptions(true, MirrorHorizontally: true), target.Current);
+        Assert.Equal(new FlipOptions(MirrorHorizontally: true), target.Current);
     }
 
     [Fact]
@@ -39,7 +39,7 @@ public class GeometryProcessorSettingsTests
         // A name rather than a number, so a hand-edited settings file stays readable and a reordered
         // enum cannot silently change what a saved file means.
         using var from = new RotateProcessor(
-            new ProcessorSettings<RotateOptions>(new RotateOptions(true, RotationAngle.Clockwise270)));
+            new ProcessorSettings<RotateOptions>(new RotateOptions(RotationAngle.Clockwise270)));
         var target = new ProcessorSettings<RotateOptions>(new RotateOptions());
         using var to = new RotateProcessor(target);
 
@@ -48,95 +48,71 @@ public class GeometryProcessorSettingsTests
 
         Assert.Equal("Clockwise270", document.RootElement.GetProperty("angle").GetString());
         Assert.True(to.TryApplySettingsJson(json));
-        Assert.Equal(new RotateOptions(true, RotationAngle.Clockwise270), target.Current);
+        Assert.Equal(new RotateOptions(RotationAngle.Clockwise270), target.Current);
     }
 
     [Theory]
     [InlineData("not json")]
     [InlineData("null")]
     [InlineData("[]")]
-    [InlineData("""{"enabled":"yes"}""")]
-    [InlineData("""{"enabled":true,"angle":"Clockwise45"}""")]
-    [InlineData("""{"enabled":true,"angle":42}""")]
+    [InlineData("""{"angle":true}""")]
+    [InlineData("""{"angle":"Clockwise45"}""")]
+    [InlineData("""{"angle":42}""")]
     public void Rotate_InvalidJson_IsRejected_LeavingSettingsUnchanged(string json)
     {
-        var settings = new ProcessorSettings<RotateOptions>(new RotateOptions(true, RotationAngle.Clockwise90));
+        var settings = new ProcessorSettings<RotateOptions>(new RotateOptions(RotationAngle.Clockwise90));
         using var processor = new RotateProcessor(settings);
         var raised = 0;
         processor.SettingsChanged += (_, _) => raised++;
 
         Assert.False(processor.TryApplySettingsJson(json));
 
-        Assert.Equal(new RotateOptions(true, RotationAngle.Clockwise90), settings.Current);
+        Assert.Equal(new RotateOptions(RotationAngle.Clockwise90), settings.Current);
         Assert.Equal(0, raised);
     }
 
-    // ---- Reprocessing is only requested when output actually changes ---------------------------
+    // ---- Reprocessing is requested for every real change ------------------------------------------
 
     [Fact]
-    public void Flip_ChangingAnAxisWhileDisabled_DoesNotAskForReprocessing()
+    public void Flip_ChangingAnAxis_AsksForReprocessing()
     {
+        // On/off is the step's now (decision 32c), so any real change to the options changes the output.
         var settings = new ProcessorSettings<FlipOptions>(new FlipOptions());
         using var processor = new FlipProcessor(settings);
         var raised = 0;
         processor.SettingsChanged += (_, _) => raised++;
 
-        settings.Update(new FlipOptions(Enabled: false, MirrorHorizontally: true));
+        settings.Update(new FlipOptions(MirrorHorizontally: true));
+        settings.Update(new FlipOptions(MirrorHorizontally: true, MirrorVertically: true));
 
-        Assert.Equal(0, raised);
+        Assert.Equal(2, raised);
     }
 
     [Fact]
-    public void Flip_EnablingWithAnAxisChosen_AsksForReprocessing()
-    {
-        var settings = new ProcessorSettings<FlipOptions>(new FlipOptions(MirrorHorizontally: true));
-        using var processor = new FlipProcessor(settings);
-        var raised = 0;
-        processor.SettingsChanged += (_, _) => raised++;
-
-        settings.Update(new FlipOptions(Enabled: true, MirrorHorizontally: true));
-
-        Assert.Equal(1, raised);
-    }
-
-    [Fact]
-    public void Rotate_ChangingTheAngleWhileDisabled_DoesNotAskForReprocessing()
+    public void Rotate_ChangingTheAngle_AsksForReprocessing()
     {
         var settings = new ProcessorSettings<RotateOptions>(new RotateOptions());
         using var processor = new RotateProcessor(settings);
         var raised = 0;
         processor.SettingsChanged += (_, _) => raised++;
 
-        settings.Update(new RotateOptions(enabled: false, angle: RotationAngle.Clockwise180));
+        settings.Update(new RotateOptions(RotationAngle.Clockwise180));
+        settings.Update(new RotateOptions(RotationAngle.None));
 
-        Assert.Equal(0, raised);
-    }
-
-    [Fact]
-    public void Rotate_EnablingWithAnAngle_AsksForReprocessing()
-    {
-        var settings = new ProcessorSettings<RotateOptions>(new RotateOptions(angle: RotationAngle.Clockwise180));
-        using var processor = new RotateProcessor(settings);
-        var raised = 0;
-        processor.SettingsChanged += (_, _) => raised++;
-
-        settings.Update(new RotateOptions(enabled: true, angle: RotationAngle.Clockwise180));
-
-        Assert.Equal(1, raised);
+        Assert.Equal(2, raised);
     }
 
     // ---- Options -------------------------------------------------------------------------------
 
     [Theory]
-    [InlineData(false, RotationAngle.Clockwise90, false, false)]
-    [InlineData(true, RotationAngle.None, false, false)]
-    [InlineData(true, RotationAngle.Clockwise90, true, true)]
-    [InlineData(true, RotationAngle.Clockwise180, true, false)]
-    [InlineData(true, RotationAngle.Clockwise270, true, true)]
+    [InlineData(RotationAngle.None, false, false)]
+    [InlineData(RotationAngle.Clockwise90, true, true)]
+    [InlineData(RotationAngle.Clockwise180, true, false)]
+    [InlineData(RotationAngle.Clockwise270, true, true)]
     public void RotateOptions_ReportsEffectAndDimensionSwap(
-        bool enabled, RotationAngle angle, bool hasEffect, bool swaps)
+        RotationAngle angle, bool hasEffect, bool swaps)
     {
-        var options = new RotateOptions(enabled, angle);
+        var options = new RotateOptions(angle);
 
         Assert.Equal(hasEffect, options.HasEffect);
         Assert.Equal(swaps, options.SwapsDimensions);

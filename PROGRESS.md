@@ -37,7 +37,8 @@ scrolling and exporting. Suite at **661/661** on both platforms.
 A splitter between the controls and the images (decision 31). Suite at **670/670** on both platforms; win-x64 AOT
 publish clean.
 **Slices 18a–18f (fully customizable pipeline): designed 2026-12-06 (PLAN.md decision 32).**
-**Slice 18a (step model under the hood): DONE — committed (`1d32ee2`) and approved by the user 2026-12-11.** Suite at **692/692**. Next: 18b (the list replaces the tabs) — awaiting the user's go-ahead.
+**Slice 18a (step model under the hood): DONE — committed (`1d32ee2`) and approved by the user 2026-12-11.** Suite at **692/692**.
+**Slice 18b (the list replaces the tabs): IMPLEMENTED 2026-12-11 — awaiting the user's manual verification; not committed.** Suite at **693/693** on Windows and Linux (WSL); win-x64 AOT publish clean (before the panel headings, which changed only XAML).
 
 Old Slice 7 status line, kept for the record:
 **Slice 7 (polish + Linux verification): WAS IN PROGRESS** (started 2026-09-18; resumed 2026-09-20). Linux environment: **WSL2** (user's choice), Ubuntu 26.04.1. Automated verification is **green on both platforms** — 275/275 tests on Windows and Linux, clean AOT publish for `win-x64` and `linux-x64`. The user's first Linux smoke test found two real defects (theme, window placement); both are **fixed and verified**, and it is back with the user for re-verification and MVP acceptance.
@@ -2107,9 +2108,66 @@ only the settings file format changes.
 
 - [x] User's manual verification (PLAN.md, Slice 18a) — approved 2026-12-11.
 
-### Cleanups discussed 2026-12-11, to fold into 18b
+### Cleanups discussed 2026-12-11, to fold into 18b — done in 18b (see below)
 
 - `ImageProcessingPipeline`: retire the fixed-processor constructor (move its tests to `PipelineSteps`) so
   `_fixed` only ever means the fixed tail, or at least rename it to say so.
 - `ImageProcessingPipeline`: one private `IImageProcessor[]` accessor for the snapshot read, used by both
   `Processors` and `Process` (keeps the allocation-free array loop).
+
+---
+
+## Slice 18b — the list replaces the tabs (implemented 2026-12-11; awaiting verification)
+
+Second customizable-pipeline slice (PLAN.md decision 32c, 32d). Also folds in the two 18a cleanups.
+
+### What shipped
+
+- **On/off is the step's.** `PipelineStep.IsEnabled` (+ `EnabledChanged`, and `Runs` = on and available).
+  `Enabled` is gone from all seven option records and from every settings view and view model. Grayscale
+  and Invert have no options left (empty records kept so every type has settings); their view models are
+  deleted and their views only describe what they do.
+- **Events split** in `PipelineSteps`: `StepsChanged` (list replaced), `OutputChanged` (list, on/off, or
+  settings of a step that is on), `Changed` (anything saved, including edits to a step that is off). The
+  pipeline listens to `OutputChanged` and rebuilds its snapshot of the steps that run; the coordinator
+  listens to `Changed`. So editing a step that is off is saved but does not reprocess the folder.
+- **Processors:** the on/off checks are gone. The "don't reprocess" filters in Flip, Rotate, Channel map and
+  Resize could no longer skip anything, so they were removed; Warp keeps its filter (moving the centre while
+  intensity is 0). New `FlipOptions.HasEffect` is `[JsonIgnore]`.
+- **Settings file:** `PipelineStepSettings` gains `bool? Enabled`. Missing (version 1, or 18a's version 2)
+  means "read the options' `enabled`"; anything but `true` is off. Still version 2 (which path loads is by
+  field presence, as in 18a).
+- **UI:** `ProcessorTabHostViewModel` / `ProcessorTabHost` became `PipelineListViewModel` /
+  `PipelineListView` (`git mv`). `PipelineStepItem` rows: checkbox (the step's on/off) + name; settings made
+  on first selection. `ListDock` / `ListMargin` follow the layout: list left of the settings in the vertical
+  layout, above them in the horizontal. Space toggles the selected row. `SelectTab` → `SelectByName`,
+  `SelectedHeader` → `SelectedName`; the coordinator saves on `SelectedStepId` changes.
+- **18a cleanups:** `_fixed` → `_fixedStages` (the fixed-stages-only constructor stays for tests, now
+  documented as such); one private `CurrentProcessors` array accessor shared by `Processors` and `Process`.
+- **Panel headings (user request during verification):** the controls panel is two headed sections, "IMAGES"
+  (replacing the folder's "Image folder" label) and "PROCESSING STEPS", with a 1 px line between them; the
+  steps' heading and line hide with the list. Chosen by the user: divider line + headings, "Processing Steps",
+  folder heading "Images". That pushed the vertical layout's grid below one thumbnail row at the default
+  1000�700 window (two grid tests failed), so, by the user's choice, the rows are compacted from 36 to 28 px
+  (Fluent fixes the checkbox at 32 px; `MinHeight="0"` plus a -6 px vertical margin trims the empty space).
+  The grid now gets 255 px at 700 px. New headless test for the headings' order and hiding.
+
+### Automated verification (all green)
+
+- Tests rewritten for the move (option records, processors, settings JSON, view models, coordinator,
+  headless UI); new: on/off loading/migration theory, on/off and off-step event tests, pipeline skips off
+  steps and ignores edits to them, row checkbox both ways, Space, settings position in both layouts,
+  pre-18b step loads with `Enabled` null.
+- Suite **693/693** on Windows and Linux (WSL) after the panel headings (692 before them). win-x64 AOT publish clean (only the known NU1903; this shell
+  needed the VS Installer folder on `PATH` for `vswhere.exe`).
+- Real app (Debug, then AOT) on a **copy** of the user's 18a-format settings file via `--settings-path`:
+  every step's on/off moved out of its options onto the step with values intact (Grayscale off, the rest on),
+  ids and the selected step kept, `options` no longer contain `enabled`; the AOT build read it back and wrote
+  the pipeline unchanged. The real settings file was not touched (checksum unchanged).
+
+### Still to do
+
+- [ ] User's manual verification (PLAN.md, Slice 18b): every processor works from its new place; on/off from
+  the list (checkbox and Space); both orientations (list beside the settings in vertical, above them in
+  horizontal); the selected step and each step's on/off come back after a restart. Worth a look: the
+  controls panel is taller in the vertical layout now that seven rows sit beside the settings.

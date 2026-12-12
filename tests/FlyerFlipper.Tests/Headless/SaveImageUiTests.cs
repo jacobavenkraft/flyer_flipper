@@ -122,7 +122,7 @@ public class SaveImageUiTests : IDisposable
     public async Task Saving_WritesTheProcessedImage_InTheChosenExtensionsFormat(string fileName, ImageFileFormat expected)
     {
         using var app = await SingleViewAsync();
-        app.InvertSettings.Update(new InvertOptions(Enabled: true));
+        app.StepOf(ProcessorTypeIds.Invert).IsEnabled = true;
         var destination = Path.Combine(_temp.Path, fileName);
         app.SaveFilePicker.NextPath = destination;
 

@@ -95,10 +95,30 @@
                 BorderThickness="{Binding ControlsBorderThickness}"
                 MinHeight="120" MinWidth="240"
                 Padding="16">
-          <!-- Folder input stays above the processor tabs (decision 15a). -->
+          <!--
+            Folder input stays above the pipeline list (decision 15a). Two headed sections with a line between
+            them; the pipeline's heading and line hide with the list when no step has a settings view.
+          -->
           <DockPanel LastChildFill="True">
+            <DockPanel.Styles>
+              <Style Selector="TextBlock.sectionHeading">
+                <Setter Property="FontSize" Value="12"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+                <Setter Property="LetterSpacing" Value="0.5"/>
+                <Setter Property="Opacity" Value="0.75"/>
+                <Setter Property="Margin" Value="0,0,0,6"/>
+              </Style>
+            </DockPanel.Styles>
+
+            <TextBlock x:Name="ImagesHeading" DockPanel.Dock="Top" Classes="sectionHeading" Text="IMAGES"/>
             <views:ImageSourceView DockPanel.Dock="Top" DataContext="{Binding ImageSource}"/>
-            <views:ProcessorTabHost Margin="0,12,0,0" DataContext="{Binding ProcessorTabs}"/>
+
+            <StackPanel x:Name="PipelineHeader" DockPanel.Dock="Top" IsVisible="{Binding PipelineList.HasItems}">
+              <Border x:Name="SectionDivider" Height="1" Margin="0,12,0,12"
+                      Background="{DynamicResource SystemChromeDisabledLowColor}"/>
+              <TextBlock x:Name="PipelineHeading" Classes="sectionHeading" Text="PROCESSING STEPS"/>
+            </StackPanel>
+            <views:PipelineListView DataContext="{Binding PipelineList}"/>
           </DockPanel>
         </Border>
       </views:SplitLayout.Pane>

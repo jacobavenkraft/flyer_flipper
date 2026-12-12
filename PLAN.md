@@ -383,7 +383,7 @@ Per decision 31. A small UI change requested by the user before the next planned
 
 ---
 
-### Slices 18a–18f — Fully customizable pipeline (designed 2026-12-06; 18a done and approved 2026-12-11)
+### Slices 18a–18f — Fully customizable pipeline (designed 2026-12-06; 18a done and approved 2026-12-11; 18b implemented, awaiting verification)
 
 Per decision 32. Small steps so each is easy to test, review and approve; each ends with the usual STOP gate.
 
@@ -397,6 +397,13 @@ Per decision 32. Small steps so each is easy to test, review and approve; each e
 - **18b — The list replaces the tabs.** A `ListBox` of steps with on/off checkboxes and the selected step's
   settings beside it (vertical layout) or below it (horizontal layout). `Enabled` moves from the processors'
   options and views to the step. No add, remove or reorder yet.
+  *As built (2026-12-11):* each step saves its own `enabled`; a step written before 18b (version 1, or 18a's
+  version 2) takes it from its options' `enabled`, which the processors then ignore and stop writing. A step
+  that is off stays editable (no greyed-out settings); editing it is saved but does not reprocess the images.
+  Grayscale and Invert have no options left, so their settings only describe what they do. Space turns the
+  selected step on or off. The tab host became `PipelineListViewModel` / `PipelineListView`. The controls panel is
+  headed "IMAGES" and "PROCESSING STEPS" with a line between them, and the rows are compact (28 px) so the
+  vertical layout keeps a full thumbnail row at the default window size.
   *Manual check:* every processor still works from its new place; on/off from the list; both orientations;
   the selected step comes back after a restart.
 - **18c — Reorder.** Up/down buttons and Ctrl+Up/Down; the image updates.
@@ -500,6 +507,7 @@ Items discussed during planning but explicitly deferred out of MVP. Captured her
 - **Display-sized decoding in single view.** *(Deferred in Slice 3.)* Single view shows full-resolution bitmaps (current + both neighbours kept decoded). Very large scans (e.g. 50 MP ≈ 200 MB each) could be decoded/downscaled to the viewport size instead; would need re-decoding on window resize/zoom, and must be reconciled with the pipeline output.
 - **Wider format support.** TIFF, HEIC, RAW — would need Magick.NET or platform-specific codecs beyond SkiaSharp's native set.
 - **Replace view code-behind with attached properties and attached behaviors.** *(Raised by the user 2026-11-29. Not scheduled; a refactor with no visible change.)* Move the event-handling logic out of `*.axaml.cs` files into reusable, XAML-declared attached properties/behaviors, leaving code-behind at `InitializeComponent()` (and constructor DI where unavoidable).
+- **Stop saving derived option properties.** *(Noticed in Slice 18b, 2026-12-11. Not scheduled.)* `ChannelMapOptions.HasEffect`, `RotateOptions.HasEffect` / `SwapsDimensions` and `WarpOptions.HasEffect` are computed, but the serializer writes them into each step's options (they are ignored on read). Marking them `[JsonIgnore]`, as Slice 18b did for the new `FlipOptions.HasEffect`, would drop them from `settings.json`.
   - **Candidates found today:**
     - `ResizeSettingsView` / `WarpSettingsView` — the duplicated "commit `NumericUpDown` on Enter or spin" handler (decision 15b) becomes one attached property, e.g. `CommitOnEnterOrSpin="True"`.
     - `ImageSourceView` *(Slice 15)* — the Names box commits on losing focus through a `LostFocus` handler; the same commit-on-Enter-or-focus-loss behaviour, as a `TextBox` attached property.

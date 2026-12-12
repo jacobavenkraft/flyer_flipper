@@ -26,23 +26,20 @@ public enum RotationAngle
 /// </remarks>
 public sealed record RotateOptions
 {
-    public RotateOptions(bool enabled = false, RotationAngle angle = RotationAngle.None)
+    public RotateOptions(RotationAngle angle = RotationAngle.None)
     {
         if (!Enum.IsDefined(angle))
         {
             throw new ArgumentOutOfRangeException(nameof(angle), angle, "Not a quarter-turn rotation.");
         }
 
-        Enabled = enabled;
         Angle = angle;
     }
-
-    public bool Enabled { get; }
 
     public RotationAngle Angle { get; }
 
     /// <summary>True when this would actually change the image.</summary>
-    public bool HasEffect => Enabled && Angle != RotationAngle.None;
+    public bool HasEffect => Angle != RotationAngle.None;
 
     /// <summary>True when applying it swaps the image's width and height.</summary>
     public bool SwapsDimensions => HasEffect && Angle is RotationAngle.Clockwise90 or RotationAngle.Clockwise270;

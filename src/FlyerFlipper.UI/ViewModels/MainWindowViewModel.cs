@@ -47,7 +47,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ImageSourceViewModel imageSource,
         ThumbnailGridViewModel thumbnailGrid,
         SingleImageViewModel singleImage,
-        ProcessorTabHostViewModel processorTabs,
+        PipelineListViewModel pipelineList,
         SaveImageViewModel saveImage,
         IExportDialog exportDialog)
     {
@@ -58,7 +58,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         ImageSource = imageSource;
         ThumbnailGrid = thumbnailGrid;
         SingleImage = singleImage;
-        ProcessorTabs = processorTabs;
+        PipelineList = pipelineList;
         SaveImage = saveImage;
         ApplyOrientation(layoutMode.Orientation);
         _layoutMode.OrientationChanged += OnOrientationChanged;
@@ -73,7 +73,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public SingleImageViewModel SingleImage { get; }
 
-    public ProcessorTabHostViewModel ProcessorTabs { get; }
+    public PipelineListViewModel PipelineList { get; }
 
     public SaveImageViewModel SaveImage { get; }
 

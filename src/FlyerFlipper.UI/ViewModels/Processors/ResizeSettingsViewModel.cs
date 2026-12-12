@@ -11,9 +11,6 @@ public sealed partial class ResizeSettingsViewModel : ObservableObject, IDisposa
     /// <summary>True while copying incoming settings into the properties, so they aren't re-applied piecemeal.</summary>
     private bool _syncing;
 
-    [ObservableProperty]
-    private bool _enabled;
-
     /// <summary>Bound to a NumericUpDown that commits on Enter, focus loss, or spin (decision 15b).</summary>
     [ObservableProperty]
     private decimal? _maxWidth;
@@ -32,8 +29,6 @@ public sealed partial class ResizeSettingsViewModel : ObservableObject, IDisposa
 
     public decimal Maximum => ResizeOptions.MaxDimension;
 
-    partial void OnEnabledChanged(bool value) => Apply();
-
     partial void OnMaxWidthChanged(decimal? value) => Apply();
 
     partial void OnMaxHeightChanged(decimal? value) => Apply();
@@ -50,10 +45,10 @@ public sealed partial class ResizeSettingsViewModel : ObservableObject, IDisposa
         // A cleared field keeps the last valid value rather than applying nothing or throwing.
         var width = MaxWidth is { } w ? ClampDimension(w) : current.MaxWidth;
         var height = MaxHeight is { } h ? ClampDimension(h) : current.MaxHeight;
-        _settings.Update(new ResizeOptions(Enabled, width, height));
+        _settings.Update(new ResizeOptions(width, height));
     }
 
-    /// <summary>Keeps the tab in sync when settings change elsewhere (e.g. restored from disk).</summary>
+    /// <summary>Keeps the view in sync when settings change elsewhere (e.g. restored from disk).</summary>
     private void OnSettingsChanged(object? sender, ResizeOptions options) => CopyFrom(options);
 
     private void CopyFrom(ResizeOptions options)
@@ -61,7 +56,6 @@ public sealed partial class ResizeSettingsViewModel : ObservableObject, IDisposa
         _syncing = true;
         try
         {
-            Enabled = options.Enabled;
             MaxWidth = options.MaxWidth;
             MaxHeight = options.MaxHeight;
         }

@@ -152,18 +152,18 @@ public class SettingsPersistenceUiTests
         window.Close();
     }
 
-    // ---- Tabs ------------------------------------------------------------------------------------
+    // ---- Pipeline list ---------------------------------------------------------------------------
 
     [AvaloniaFact]
-    public void TabSelectedByName_BeforeWindowOpens_IsShownSelected()
+    public void StepSelectedBeforeTheWindowOpens_IsShownSelected()
     {
         using var app = new AppHarness();
-        Assert.True(app.ProcessorTabs.SelectTab("Resize"));
+        Assert.True(app.PipelineList.SelectByName("Resize"));
 
         var window = app.ShowWindow();
 
-        Assert.Equal(app.ProcessorTabs.SelectedIndex, window.GetVisualDescendants().OfType<TabControl>().Single().SelectedIndex);
-        Assert.Equal("Resize", app.ProcessorTabs.SelectedHeader);
+        Assert.Equal(app.PipelineList.SelectedIndex, window.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "StepList").SelectedIndex);
+        Assert.Equal("Resize", app.PipelineList.SelectedName);
     }
 
     // ---- Relaunch --------------------------------------------------------------------------------
@@ -178,7 +178,7 @@ public class SettingsPersistenceUiTests
             Store = new JsonSettingsStore(settingsPath);
             Tracker = new WindowPlacementTracker();
             Coordinator = new SettingsCoordinator(
-                Store, App.Catalog, App.Layout, App.Viewport, App.Steps, App.ImageSource, App.ProcessorTabs, Tracker, App.Export, TimeProvider.System);
+                Store, App.Catalog, App.Layout, App.Viewport, App.Steps, App.ImageSource, App.PipelineList, Tracker, App.Export, TimeProvider.System);
         }
 
         public AppHarness App { get; }
@@ -227,9 +227,10 @@ public class SettingsPersistenceUiTests
             await first.App.LoadFolderAsync(6);
             first.App.Layout.Toggle();
             first.App.Viewport.SetScaleMode(ViewportScaleMode.FitWithoutEnlarging);
-            first.App.GrayscaleSettings.Update(new GrayscaleOptions(true));
-            first.App.ResizeSettings.Update(new ResizeOptions(true, 500, 400));
-            Assert.True(first.App.ProcessorTabs.SelectTab("Resize"));
+            first.App.StepOf(ProcessorTypeIds.Grayscale).IsEnabled = true;
+            first.App.StepOf(ProcessorTypeIds.Resize).IsEnabled = true;
+            first.App.ResizeSettings.Update(new ResizeOptions(500, 400));
+            Assert.True(first.App.PipelineList.SelectByName("Resize"));
             first.App.Viewport.ShowSingle(4);
             first.Window!.Position = new PixelPoint(70, 60);
             first.Window.Width = 1111;
@@ -244,22 +245,24 @@ public class SettingsPersistenceUiTests
 
         Assert.Equal(LayoutOrientation.Horizontal, second.App.Layout.Orientation);
         Assert.Equal(ViewportScaleMode.FitWithoutEnlarging, second.App.Viewport.ScaleMode);
-        Assert.True(second.App.GrayscaleSettings.Current.Enabled);
-        Assert.Equal(new ResizeOptions(true, 500, 400), second.App.ResizeSettings.Current);
-        Assert.Equal("Resize", second.App.ProcessorTabs.SelectedHeader);
+        Assert.Equal([ProcessorTypeIds.Grayscale, ProcessorTypeIds.Resize], second.App.Steps.Steps.Where(s => s.IsEnabled).Select(s => s.TypeId));
+        Assert.Equal(new ResizeOptions(500, 400), second.App.ResizeSettings.Current);
+        Assert.Equal("Resize", second.App.PipelineList.SelectedName);
         Assert.Equal(AppHarness.Folder, second.App.ImageSource.FolderPath);
         Assert.Equal(ViewportMode.Single, second.App.Viewport.Mode);
         Assert.Equal("image04.png", second.App.Viewport.CurrentImage?.FileName);
         Assert.Equal(new PixelPoint(70, 60), second.Window!.Position);
         Assert.Equal(1111, second.Window.Width);
 
-        // The restored tab controls show the restored settings too.
-        var resizeCheck = second.Window.GetVisualDescendants().OfType<CheckBox>().Single(c => Equals(c.Content, "Shrink to fit"));
-        Assert.True(resizeCheck.IsChecked);
+        // The restored list and settings controls show the restored settings too.
+        Assert.True(second.Window.GetVisualDescendants().OfType<ListBoxItem>()
+            .Single(i => i.GetVisualDescendants().OfType<TextBlock>().Any(t => t.Text == "Resize"))
+            .GetVisualDescendants().OfType<CheckBox>().Single().IsChecked);
+        Assert.Equal(500, second.Window.GetVisualDescendants().OfType<NumericUpDown>().Single(n => n.Name == "MaxWidthInput").Value);
         second.Exit();
     }
 
-    /// <summary>Upgrading to the step list (decision 32h) keeps every processor's settings and the selected tab.</summary>
+    /// <summary>Upgrading to the step list (decision 32h) keeps every processor's settings and on/off, and the selected tab.</summary>
     [AvaloniaFact]
     public async Task AVersion1SettingsFile_ComesThroughTheUpgrade_AndIsRewrittenAsVersion2()
     {
@@ -283,12 +286,13 @@ public class SettingsPersistenceUiTests
 
             Assert.Equal(
                 ["Channels", "Invert", "Grayscale", "Flip", "Rotate", "Warp", "Resize"],
-                first.App.ProcessorTabs.Tabs.Select(t => t.Header));
-            Assert.Equal("Warp", first.App.ProcessorTabs.SelectedHeader);
-            Assert.True(first.App.GrayscaleSettings.Current.Enabled);
-            Assert.Equal(new WarpOptions(true, 10, -20, 80, 270), first.App.WarpSettings.Current);
-            Assert.Equal(new ResizeOptions(true, 500, 400), first.App.ResizeSettings.Current);
-            Assert.False(first.App.InvertSettings.Current.Enabled);
+                first.App.PipelineList.Items.Select(i => i.Name));
+            Assert.Equal("Warp", first.App.PipelineList.SelectedName);
+            Assert.Equal(
+                [ProcessorTypeIds.Grayscale, ProcessorTypeIds.Warp, ProcessorTypeIds.Resize],
+                first.App.Steps.Steps.Where(s => s.IsEnabled).Select(s => s.TypeId));
+            Assert.Equal(new WarpOptions(10, -20, 80, 270), first.App.WarpSettings.Current);
+            Assert.Equal(new ResizeOptions(500, 400), first.App.ResizeSettings.Current);
             first.App.Layout.Toggle(); // any change, so there is something to save
             first.Exit();
         }
@@ -297,12 +301,13 @@ public class SettingsPersistenceUiTests
         Assert.Contains("\"version\": 2", text);
         Assert.Contains("\"pipeline\": [", text);
         Assert.DoesNotContain("\"processors\"", text);
+        Assert.Contains("\"enabled\": true", text); // on/off now belongs to the step
 
         using var second = new Session(settingsPath, imageCount: 3);
         await second.StartAsync();
-        Assert.Equal("Warp", second.App.ProcessorTabs.SelectedHeader);
-        Assert.Equal(new WarpOptions(true, 10, -20, 80, 270), second.App.WarpSettings.Current);
-        Assert.True(second.App.GrayscaleSettings.Current.Enabled);
+        Assert.Equal("Warp", second.App.PipelineList.SelectedName);
+        Assert.Equal(new WarpOptions(10, -20, 80, 270), second.App.WarpSettings.Current);
+        Assert.True(second.App.StepOf(ProcessorTypeIds.Grayscale).IsEnabled);
         second.Exit();
     }
 }

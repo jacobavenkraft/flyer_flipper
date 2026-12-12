@@ -23,14 +23,12 @@ public enum ColorChannel
 /// ask for, and the result is meant to look like that.
 /// </para>
 /// </remarks>
-/// <param name="Enabled">When false the processor passes images through unchanged.</param>
 /// <param name="Red">The channel the output's red comes from.</param>
 /// <param name="Green">The channel the output's green comes from.</param>
 /// <param name="Blue">The channel the output's blue comes from.</param>
 public sealed record ChannelMapOptions
 {
     public ChannelMapOptions(
-        bool enabled = false,
         ColorChannel red = ColorChannel.Red,
         ColorChannel green = ColorChannel.Green,
         ColorChannel blue = ColorChannel.Blue)
@@ -41,13 +39,10 @@ public sealed record ChannelMapOptions
         ThrowIfUndefined(green, nameof(green));
         ThrowIfUndefined(blue, nameof(blue));
 
-        Enabled = enabled;
         Red = red;
         Green = green;
         Blue = blue;
     }
-
-    public bool Enabled { get; }
 
     public ColorChannel Red { get; }
 
@@ -55,9 +50,9 @@ public sealed record ChannelMapOptions
 
     public ColorChannel Blue { get; }
 
-    /// <summary>True when this would actually change the image — i.e. it is enabled and not the identity map.</summary>
+    /// <summary>True when this would actually change the image — i.e. it is not the identity map.</summary>
     public bool HasEffect
-        => Enabled && (Red != ColorChannel.Red || Green != ColorChannel.Green || Blue != ColorChannel.Blue);
+        => Red != ColorChannel.Red || Green != ColorChannel.Green || Blue != ColorChannel.Blue;
 
     private static void ThrowIfUndefined(ColorChannel channel, string parameterName)
     {

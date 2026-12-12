@@ -37,23 +37,14 @@ public class WarpProcessorTests
 
     /// <summary>Offsets and radius are percentages of a half-extent: 100 reaches the edge.</summary>
     private static WarpProcessor Warp(
-        bool enabled, double dxPercent = 0, double dyPercent = 0, double radiusPercent = 100, int degrees = 180)
+        double dxPercent = 0, double dyPercent = 0, double radiusPercent = 100, int degrees = 180)
         => new(new ProcessorSettings<WarpOptions>(
-            new WarpOptions(enabled, dxPercent, dyPercent, radiusPercent, degrees)));
-
-    [Fact]
-    public void Disabled_PassesThroughSameInstance()
-    {
-        using var processor = Warp(enabled: false);
-        var input = Ramp(21, 21);
-
-        Assert.Same(input, processor.Process(input, CancellationToken.None));
-    }
+            new WarpOptions(dxPercent, dyPercent, radiusPercent, degrees)));
 
     [Fact]
     public void ZeroIntensity_PassesThroughSameInstance()
     {
-        using var processor = Warp(enabled: true, degrees: 0);
+        using var processor = Warp(degrees: 0);
         var input = Ramp(21, 21);
 
         Assert.Same(input, processor.Process(input, CancellationToken.None));
@@ -62,7 +53,7 @@ public class WarpProcessorTests
     [Fact]
     public void KeepsTheImageSize()
     {
-        using var processor = Warp(enabled: true);
+        using var processor = Warp();
 
         var output = processor.Process(Ramp(21, 15), CancellationToken.None).Buffer;
 
@@ -73,7 +64,7 @@ public class WarpProcessorTests
     public void TheCentreOfTheSwirlIsUnmoved()
     {
         // Rotating a zero-length offset leaves it at zero, whatever the angle.
-        using var processor = Warp(enabled: true, degrees: 200);
+        using var processor = Warp(degrees: 200);
         var input = Ramp(21, 21);
 
         var output = processor.Process(input, CancellationToken.None).Buffer;
@@ -85,7 +76,7 @@ public class WarpProcessorTests
     public void PixelsOutsideTheCircleAreUntouched()
     {
         // The circle is the largest that fits, so the corners of a square image lie outside it.
-        using var processor = Warp(enabled: true, degrees: 300);
+        using var processor = Warp(degrees: 300);
         var input = Ramp(21, 21);
 
         var output = processor.Process(input, CancellationToken.None).Buffer;
@@ -99,7 +90,7 @@ public class WarpProcessorTests
     [Fact]
     public void SomethingInsideTheCircleActuallyMoves()
     {
-        using var processor = Warp(enabled: true, degrees: 180);
+        using var processor = Warp(degrees: 180);
         var input = Ramp(21, 21);
 
         var output = processor.Process(input, CancellationToken.None).Buffer;
@@ -119,7 +110,7 @@ public class WarpProcessorTests
     {
         // The unmoved pixel marks where the centre of the swirl ended up. Vertical is positive UPWARDS,
         // which is the opposite of the pixel row order — the easiest thing to get backwards.
-        using var processor = Warp(enabled: true, dxPercent: dx, dyPercent: dy, degrees: 200);
+        using var processor = Warp(dxPercent: dx, dyPercent: dy, degrees: 200);
         var input = Ramp(21, 21);
 
         var output = processor.Process(input, CancellationToken.None).Buffer;
@@ -149,8 +140,8 @@ public class WarpProcessorTests
     public void RadiusControlsHowFarTheSwirlReaches()
     {
         var input = Ramp(41, 41);
-        using var small = Warp(enabled: true, radiusPercent: 40, degrees: 360);
-        using var large = Warp(enabled: true, radiusPercent: 100, degrees: 360);
+        using var small = Warp(radiusPercent: 40, degrees: 360);
+        using var large = Warp(radiusPercent: 100, degrees: 360);
 
         var near = ChangedPixels(input.Buffer, small.Process(input, CancellationToken.None).Buffer);
         var far = ChangedPixels(input.Buffer, large.Process(input, CancellationToken.None).Buffer);
@@ -164,8 +155,8 @@ public class WarpProcessorTests
         // The reported behaviour, now the specified one: winding the twist up makes the spiral tighter
         // within the same circle. Radius is what moves the boundary.
         var input = Ramp(41, 41);
-        using var gentle = Warp(enabled: true, radiusPercent: 70, degrees: 360);
-        using var fierce = Warp(enabled: true, radiusPercent: 70, degrees: 1080);
+        using var gentle = Warp(radiusPercent: 70, degrees: 360);
+        using var fierce = Warp(radiusPercent: 70, degrees: 1080);
 
         var a = gentle.Process(input, CancellationToken.None).Buffer;
         var b = fierce.Process(input, CancellationToken.None).Buffer;
@@ -194,7 +185,7 @@ public class WarpProcessorTests
     public void TheSameSettingsCoverTheSameProportionOfDifferentlySizedImages()
     {
         // The reason the settings are percentages: a folder holds images of different sizes.
-        using var processor = Warp(enabled: true, radiusPercent: 50, degrees: 360);
+        using var processor = Warp(radiusPercent: 50, degrees: 360);
         var smallImage = Ramp(21, 21);
         var largeImage = Ramp(41, 41);
 
@@ -215,7 +206,7 @@ public class WarpProcessorTests
     {
         // There is no cap on the twist, so the arithmetic has to hold up at any angle: no NaN sample
         // coordinates, and every pixel still a valid premultiplied one.
-        using var processor = Warp(enabled: true, degrees: degrees);
+        using var processor = Warp(degrees: degrees);
         var input = Ramp(21, 21);
 
         var output = processor.Process(input, CancellationToken.None).Buffer;
@@ -233,8 +224,8 @@ public class WarpProcessorTests
     [Fact]
     public void OppositeIntensitiesTwistOppositeWays()
     {
-        using var clockwise = Warp(enabled: true, degrees: 120);
-        using var anticlockwise = Warp(enabled: true, degrees: -120);
+        using var clockwise = Warp(degrees: 120);
+        using var anticlockwise = Warp(degrees: -120);
         var input = Ramp(21, 21);
 
         var a = clockwise.Process(input, CancellationToken.None).Buffer;
@@ -253,7 +244,7 @@ public class WarpProcessorTests
         var input = ProcessedImage.FromSource(new SourceImage(
             new ImageReference(TestPaths.File("flyers", "gig.png")),
             new ImageBuffer(pixels, 21, 21, 21 * 4, ImagePixelFormat.Bgra8888Premultiplied)));
-        using var processor = Warp(enabled: true, degrees: 200);
+        using var processor = Warp(degrees: 200);
 
         var output = processor.Process(input, CancellationToken.None).Buffer;
 
@@ -276,7 +267,7 @@ public class WarpProcessorTests
         var input = ProcessedImage.FromSource(new SourceImage(
             new ImageReference(TestPaths.File("flyers", "gig.png")),
             new ImageBuffer(pixels, 21, 21, 21 * 4, ImagePixelFormat.Bgra8888Premultiplied)));
-        using var processor = Warp(enabled: true, degrees: 270);
+        using var processor = Warp(degrees: 270);
 
         var output = processor.Process(input, CancellationToken.None).Buffer;
 
@@ -292,7 +283,7 @@ public class WarpProcessorTests
     public void SinglePixelImage_IsLeftAlone()
     {
         // Radius would be 0; there is nothing to twist and no divide-by-zero allowed.
-        using var processor = Warp(enabled: true, degrees: 200);
+        using var processor = Warp(degrees: 200);
         var input = Ramp(1, 1);
 
         Assert.Same(input, processor.Process(input, CancellationToken.None));
@@ -301,7 +292,7 @@ public class WarpProcessorTests
     [Fact]
     public void KeepsSourceMetadata()
     {
-        using var processor = Warp(enabled: true);
+        using var processor = Warp();
 
         var output = processor.Process(Ramp(21, 21), CancellationToken.None);
 

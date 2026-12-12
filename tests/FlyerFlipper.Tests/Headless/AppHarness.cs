@@ -48,10 +48,10 @@ internal sealed class AppHarness : IDisposable
         ImageSource = new ImageSourceViewModel(Catalog, FolderPicker);
         Grid = new ThumbnailGridViewModel(Store, Layout, Viewport);
         Single = new SingleImageViewModel(Viewport, Store);
-        ProcessorTabs = new ProcessorTabHostViewModel(Steps, BuiltInProcessorControls.Create());
+        PipelineList = new PipelineListViewModel(Steps, BuiltInProcessorControls.Create(), Layout);
         Writer = new ProcessedImageWriter(Loader, Pipeline, new SkiaImageEncoder());
         SaveImage = new SaveImageViewModel(Viewport, Writer, SaveFilePicker, Choices, Export, Time);
-        MainViewModel = new MainWindowViewModel(Layout, Viewport, Mock.Of<IApplicationShutdown>(), ImageSource, Grid, Single, ProcessorTabs, SaveImage, ExportDialog);
+        MainViewModel = new MainWindowViewModel(Layout, Viewport, Mock.Of<IApplicationShutdown>(), ImageSource, Grid, Single, PipelineList, SaveImage, ExportDialog);
     }
 
     public PipelineSteps Steps { get; }
@@ -71,9 +71,12 @@ internal sealed class AppHarness : IDisposable
 
     public ProcessorSettings<WarpOptions> WarpSettings => SettingsOf<WarpOptions>(ProcessorTypeIds.Warp);
 
+    /// <summary>The first step of the type; looked up each time, as loading settings replaces the steps.</summary>
+    public PipelineStep StepOf(string typeId) => Steps.Steps.First(s => s.TypeId == typeId);
+
     public ImageProcessingPipeline Pipeline { get; }
 
-    public ProcessorTabHostViewModel ProcessorTabs { get; }
+    public PipelineListViewModel PipelineList { get; }
 
     public ImageCatalog Catalog { get; }
 
@@ -163,7 +166,7 @@ internal sealed class AppHarness : IDisposable
         Grid.Dispose();
         Store.Dispose();
         Viewport.Dispose();
-        ProcessorTabs.Dispose();
+        PipelineList.Dispose();
         Pipeline.Dispose();
         Steps.Dispose();
     }

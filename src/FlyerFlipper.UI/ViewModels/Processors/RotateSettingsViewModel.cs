@@ -10,16 +10,12 @@ public sealed partial class RotateSettingsViewModel : ObservableObject, IDisposa
     private readonly ProcessorSettings<RotateOptions> _settings;
 
     [ObservableProperty]
-    private bool _enabled;
-
-    [ObservableProperty]
     private RotationAngle _angle;
 
     public RotateSettingsViewModel(ProcessorSettings<RotateOptions> settings)
     {
         _settings = settings;
         var current = settings.Current;
-        _enabled = current.Enabled;
         _angle = current.Angle;
         _settings.Changed += OnSettingsChanged;
     }
@@ -41,24 +37,20 @@ public sealed partial class RotateSettingsViewModel : ObservableObject, IDisposa
     [RelayCommand]
     private void SetAngle(RotationAngle angle) => Angle = angle;
 
-    // Checkboxes and radio buttons apply immediately (decision 15b). RotateOptions validates its angle,
-    // so its properties are get-only and a new instance is built rather than `with`-ed.
-    partial void OnEnabledChanged(bool value)
-        => _settings.Update(new RotateOptions(value, _settings.Current.Angle));
-
+    // Radio buttons apply immediately (decision 15b). RotateOptions validates its angle, so its properties
+    // are get-only and a new instance is built rather than `with`-ed.
     partial void OnAngleChanged(RotationAngle value)
     {
-        _settings.Update(new RotateOptions(_settings.Current.Enabled, value));
+        _settings.Update(new RotateOptions(value));
         OnPropertyChanged(nameof(IsNone));
         OnPropertyChanged(nameof(Is90));
         OnPropertyChanged(nameof(Is180));
         OnPropertyChanged(nameof(Is270));
     }
 
-    /// <summary>Keeps the tab in sync when settings change elsewhere (e.g. restored from disk).</summary>
+    /// <summary>Keeps the view in sync when settings change elsewhere (e.g. restored from disk).</summary>
     private void OnSettingsChanged(object? sender, RotateOptions options)
     {
-        Enabled = options.Enabled;
         Angle = options.Angle;
     }
 

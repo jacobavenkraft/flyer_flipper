@@ -4,16 +4,14 @@ using SkiaSharp;
 
 namespace FlyerFlipper.Imaging.Processors;
 
-/// <summary>Mirrors images left-to-right and/or top-to-bottom, when enabled.</summary>
+/// <summary>Mirrors images left-to-right and/or top-to-bottom.</summary>
 public sealed class FlipProcessor : IConfigurableImageProcessor, IDisposable
 {
     private readonly ProcessorSettings<FlipOptions> _settings;
-    private FlipOptions _lastSeen;
 
     public FlipProcessor(ProcessorSettings<FlipOptions> settings)
     {
         _settings = settings;
-        _lastSeen = settings.Current;
         _settings.Changed += OnSettingsChanged;
     }
 
@@ -31,7 +29,7 @@ public sealed class FlipProcessor : IConfigurableImageProcessor, IDisposable
     public ProcessedImage Process(ProcessedImage input, CancellationToken cancellationToken)
     {
         var options = _settings.Current;
-        if (!HasEffect(options))
+        if (!options.HasEffect)
         {
             return input;
         }
@@ -61,19 +59,7 @@ public sealed class FlipProcessor : IConfigurableImageProcessor, IDisposable
         }
     }
 
-    private static bool HasEffect(FlipOptions options)
-        => options.Enabled && (options.MirrorHorizontally || options.MirrorVertically);
-
-    private void OnSettingsChanged(object? sender, FlipOptions e)
-    {
-        // Toggling an axis while flipping is off changes no output — don't reprocess the folder for it.
-        var affectsOutput = HasEffect(_lastSeen) || HasEffect(e);
-        _lastSeen = e;
-        if (affectsOutput)
-        {
-            SettingsChanged?.Invoke(this, EventArgs.Empty);
-        }
-    }
+    private void OnSettingsChanged(object? sender, FlipOptions e) => SettingsChanged?.Invoke(this, EventArgs.Empty);
 
     public void Dispose() => _settings.Changed -= OnSettingsChanged;
 }

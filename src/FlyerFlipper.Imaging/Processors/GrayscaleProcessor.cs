@@ -4,7 +4,7 @@ using SkiaSharp;
 
 namespace FlyerFlipper.Imaging.Processors;
 
-/// <summary>Converts images to grayscale using Rec. 709 luma weights, when enabled.</summary>
+/// <summary>Converts images to grayscale using Rec. 709 luma weights.</summary>
 public sealed class GrayscaleProcessor : IConfigurableImageProcessor, IDisposable
 {
     // Rec. 709 / sRGB luma. Skia applies color matrices to unpremultiplied colors; alpha is preserved.
@@ -40,11 +40,6 @@ public sealed class GrayscaleProcessor : IConfigurableImageProcessor, IDisposabl
 
     public ProcessedImage Process(ProcessedImage input, CancellationToken cancellationToken)
     {
-        if (!_settings.Current.Enabled)
-        {
-            return input;
-        }
-
         cancellationToken.ThrowIfCancellationRequested();
         var buffer = input.Buffer;
 

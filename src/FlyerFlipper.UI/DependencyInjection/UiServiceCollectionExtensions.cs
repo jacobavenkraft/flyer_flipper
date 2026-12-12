@@ -26,7 +26,7 @@ public static class UiServiceCollectionExtensions
         services.AddSingleton<ImageSourceViewModel>();
         services.AddSingleton<ThumbnailGridViewModel>();
         services.AddSingleton<SingleImageViewModel>();
-        services.AddSingleton<ProcessorTabHostViewModel>();
+        services.AddSingleton<PipelineListViewModel>();
         services.AddSingleton<SaveImageViewModel>();
 
         // Export All (decision 28g): a fresh view model per dialog.

@@ -4,11 +4,9 @@
              x:Class="FlyerFlipper.UI.Views.Processors.FlipSettingsView"
              x:DataType="vm:FlipSettingsViewModel">
 
-  <StackPanel Spacing="6" Margin="0,8,0,0">
-    <CheckBox Content="Flip image" IsChecked="{Binding Enabled}"/>
-
+  <StackPanel Spacing="6">
     <!-- Spelled out rather than "horizontal"/"vertical", which is read both ways. -->
-    <StackPanel Margin="20,0,0,0" Spacing="4" IsEnabled="{Binding Enabled}">
+    <StackPanel Spacing="4">
       <CheckBox Content="Mirror left ↔ right" IsChecked="{Binding MirrorHorizontally}"/>
       <CheckBox Content="Mirror top ↕ bottom" IsChecked="{Binding MirrorVertically}"/>
     </StackPanel>

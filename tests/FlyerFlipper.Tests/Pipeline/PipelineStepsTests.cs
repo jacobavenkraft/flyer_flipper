@@ -9,7 +9,7 @@ using FlyerFlipper.Tests.TestSupport;
 
 namespace FlyerFlipper.Tests.Pipeline;
 
-/// <summary>The pipeline as a list of steps (decision 32, Slice 18a).</summary>
+/// <summary>The pipeline as a list of steps (decision 32, Slices 18a and 18b).</summary>
 public class PipelineStepsTests
 {
     private static JsonElement Json(string json)
@@ -63,7 +63,7 @@ public class PipelineStepsTests
     }
 
     [Fact]
-    public void TheDefaultPipeline_IsOneStepPerTypeInDefaultOrder_WithDistinctIds()
+    public void TheDefaultPipeline_IsOneStepPerTypeInDefaultOrder_AllOff_WithDistinctIds()
     {
         using var steps = new PipelineSteps(BuiltInProcessorTypes.Create().Reverse());
 
@@ -72,7 +72,7 @@ public class PipelineStepsTests
              ProcessorTypeIds.Rotate, ProcessorTypeIds.Warp, ProcessorTypeIds.Resize],
             steps.Steps.Select(s => s.TypeId));
         Assert.Equal(7, steps.Steps.Select(s => s.Id).Distinct().Count());
-        Assert.All(steps.Steps, s => Assert.True(s.IsAvailable));
+        Assert.All(steps.Steps, s => Assert.True(s.IsAvailable && !s.IsEnabled));
     }
 
     [Fact]
@@ -82,79 +82,123 @@ public class PipelineStepsTests
         var old = steps.Steps;
         var raised = new List<string>();
         steps.StepsChanged += (_, _) => raised.Add("steps");
+        steps.OutputChanged += (_, _) => raised.Add("output");
         steps.Changed += (_, _) => raised.Add("changed");
         var first = Guid.NewGuid();
         var second = Guid.NewGuid();
 
         steps.Load(
         [
-            new(first, ProcessorTypeIds.Warp, Json("""{"enabled":true,"intensityDegrees":90}""")),
-            new(second, ProcessorTypeIds.Warp, Json("""{"enabled":true,"intensityDegrees":-90}""")),
+            new(first, ProcessorTypeIds.Warp, true, Json("""{"intensityDegrees":90}""")),
+            new(second, ProcessorTypeIds.Warp, false, Json("""{"intensityDegrees":-90}""")),
         ]);
 
         Assert.Equal([first, second], steps.Steps.Select(s => s.Id));
+        Assert.Equal([true, false], steps.Steps.Select(s => s.IsEnabled));
         Assert.Equal(90, SettingsOf<WarpOptions>(steps.Steps[0]).Current.IntensityDegrees);
         Assert.Equal(-90, SettingsOf<WarpOptions>(steps.Steps[1]).Current.IntensityDegrees);
-        Assert.Equal(["steps", "changed"], raised);
+        Assert.Equal(["steps", "output", "changed"], raised);
         Assert.DoesNotContain(old[0], steps.Steps);
     }
 
-    [Fact]
-    public void AStepsSettingsChange_RaisesChanged_ButNotStepsChanged()
+    [Theory]
+    [InlineData(null, """{"enabled":true}""", true)]   // written by Slice 18a: on/off still in the options
+    [InlineData(null, """{"enabled":"yes"}""", false)] // not a boolean: off
+    [InlineData(null, "{}", false)]
+    [InlineData(false, """{"enabled":true}""", false)] // the step's own on/off wins
+    [InlineData(true, "{}", true)]
+    public void ASavedStepsOnOff_IsItsOwn_OrElseReadFromItsOptions(bool? enabled, string options, bool expected)
     {
         using var steps = new PipelineSteps(BuiltInProcessorTypes.Create());
-        var stepsChanged = 0;
-        var changed = 0;
-        steps.StepsChanged += (_, _) => stepsChanged++;
-        steps.Changed += (_, _) => changed++;
 
-        SettingsOf<GrayscaleOptions>(steps.Steps.Single(s => s.TypeId == ProcessorTypeIds.Grayscale)).Update(new GrayscaleOptions(true));
+        steps.Load([new(Guid.NewGuid(), ProcessorTypeIds.Grayscale, enabled, Json(options))]);
 
-        Assert.Equal((0, 1), (stepsChanged, changed));
+        Assert.Equal(expected, Assert.Single(steps.Steps).IsEnabled);
     }
 
     [Fact]
-    public void StepsThatWereReplaced_NoLongerRaiseChanged()
+    public void TurningAStepOnOrOff_RaisesOutputChangedAndChanged_ButNotStepsChanged()
     {
         using var steps = new PipelineSteps(BuiltInProcessorTypes.Create());
-        var oldGrayscale = SettingsOf<GrayscaleOptions>(steps.Steps.Single(s => s.TypeId == ProcessorTypeIds.Grayscale));
+        var raised = new List<string>();
+        steps.StepsChanged += (_, _) => raised.Add("steps");
+        steps.OutputChanged += (_, _) => raised.Add("output");
+        steps.Changed += (_, _) => raised.Add("changed");
+        var grayscale = steps.Steps.Single(s => s.TypeId == ProcessorTypeIds.Grayscale);
+
+        grayscale.IsEnabled = true;
+        grayscale.IsEnabled = true; // no change
+        grayscale.IsEnabled = false;
+
+        Assert.Equal(["output", "changed", "output", "changed"], raised);
+    }
+
+    [Fact]
+    public void EditingAStepThatIsOff_IsSaved_ButDoesNotChangeTheOutput()
+    {
+        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create());
+        var output = 0;
+        var changed = 0;
+        steps.OutputChanged += (_, _) => output++;
+        steps.Changed += (_, _) => changed++;
+        var resize = steps.Steps.Single(s => s.TypeId == ProcessorTypeIds.Resize);
+
+        SettingsOf<ResizeOptions>(resize).Update(new ResizeOptions(300, 200));
+        Assert.Equal((0, 1), (output, changed));
+
+        resize.IsEnabled = true;
+        SettingsOf<ResizeOptions>(resize).Update(new ResizeOptions(320, 200));
+        Assert.Equal((2, 3), (output, changed));
+    }
+
+    [Fact]
+    public void StepsThatWereReplaced_NoLongerRaiseAnything()
+    {
+        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create());
+        var oldResize = steps.Steps.Single(s => s.TypeId == ProcessorTypeIds.Resize);
+        var oldSettings = SettingsOf<ResizeOptions>(oldResize);
         steps.LoadLegacy(null);
-        var changed = 0;
-        steps.Changed += (_, _) => changed++;
+        var raised = 0;
+        steps.OutputChanged += (_, _) => raised++;
+        steps.Changed += (_, _) => raised++;
 
-        oldGrayscale.Update(new GrayscaleOptions(true));
+        oldSettings.Update(new ResizeOptions(300, 200));
+        oldResize.IsEnabled = true;
 
-        Assert.Equal(0, changed);
+        Assert.Equal(0, raised);
     }
 
     [Fact]
-    public void Capture_WritesEachStepsIdTypeAndOptions()
+    public void Capture_WritesEachStepsIdTypeOnOffAndOptions()
     {
         using var steps = new PipelineSteps(BuiltInProcessorTypes.Create());
         var resize = steps.Steps.Single(s => s.TypeId == ProcessorTypeIds.Resize);
-        SettingsOf<ResizeOptions>(resize).Update(new ResizeOptions(true, 300, 200));
+        resize.IsEnabled = true;
+        SettingsOf<ResizeOptions>(resize).Update(new ResizeOptions(300, 200));
 
         var captured = steps.Capture();
 
-        Assert.Equal(steps.Steps.Select(s => (s.Id, s.TypeId)), captured.Select(c => (c.Id, c.Type)));
-        var options = captured.Single(c => c.Id == resize.Id).Options;
-        Assert.Equal(300, options.GetProperty("maxWidth").GetInt32());
-        Assert.True(options.GetProperty("enabled").GetBoolean());
+        Assert.Equal(steps.Steps.Select(s => (s.Id, s.TypeId, (bool?)s.IsEnabled)), captured.Select(c => (c.Id, c.Type, c.Enabled)));
+        var saved = captured.Single(c => c.Id == resize.Id);
+        Assert.True(saved.Enabled);
+        Assert.Equal(300, saved.Options.GetProperty("maxWidth").GetInt32());
+        Assert.False(saved.Options.TryGetProperty("enabled", out _)); // on/off is no longer the processor's
     }
 
     [Fact]
-    public void AStepOfAnUnknownType_IsKeptButUnavailable_AndItsOptionsSurvive()
+    public void AStepOfAnUnknownType_IsKeptButUnavailable_AndItsOnOffAndOptionsSurvive()
     {
         using var steps = new PipelineSteps(BuiltInProcessorTypes.Create());
         var id = Guid.NewGuid();
 
-        steps.Load([new PipelineStepSettings(id, "someplugin.sepia", Json("""{"strength":0.4}"""))]);
+        steps.Load([new PipelineStepSettings(id, "someplugin.sepia", true, Json("""{"strength":0.4}"""))]);
 
         var step = Assert.Single(steps.Steps);
         Assert.False(step.IsAvailable);
+        Assert.False(step.Runs);
         Assert.Equal("someplugin.sepia", step.DisplayName);
         var captured = Assert.Single(steps.Capture());
-        Assert.Equal((id, "someplugin.sepia"), (captured.Id, captured.Type));
+        Assert.Equal((id, "someplugin.sepia", (bool?)true), (captured.Id, captured.Type, captured.Enabled));
         Assert.Equal(0.4, captured.Options.GetProperty("strength").GetDouble());
     }
 
@@ -163,14 +207,15 @@ public class PipelineStepsTests
     {
         using var steps = new PipelineSteps(BuiltInProcessorTypes.Create());
 
-        steps.Load([new PipelineStepSettings(Guid.NewGuid(), "", default), new PipelineStepSettings(Guid.NewGuid(), ProcessorTypeIds.Flip, default)]);
+        steps.Load([new PipelineStepSettings(Guid.NewGuid(), "", true, default), new PipelineStepSettings(Guid.NewGuid(), ProcessorTypeIds.Flip, null, default)]);
 
         Assert.Equal([ProcessorTypeIds.Flip], steps.Steps.Select(s => s.TypeId));
         Assert.Equal(new FlipOptions(), SettingsOf<FlipOptions>(steps.Steps[0]).Current); // no options: defaults
+        Assert.False(steps.Steps[0].IsEnabled);
     }
 
     [Fact]
-    public void LoadingLegacySettings_KeepsEachTypesOptions_InDefaultOrder()
+    public void LoadingLegacySettings_KeepsEachTypesOptionsAndOnOff_InDefaultOrder()
     {
         using var steps = new PipelineSteps(BuiltInProcessorTypes.Create());
 
@@ -178,11 +223,14 @@ public class PipelineStepsTests
         {
             ["flyerflipper.resize"] = Json("""{"enabled":true,"maxWidth":320,"maxHeight":240}"""),
             ["flyerflipper.invert"] = Json("""{"enabled":"not a bool"}"""),
+            ["someplugin.sepia"] = Json("""{"enabled":true,"strength":0.4}"""),
         });
 
-        Assert.Equal(7, steps.Steps.Count);
-        Assert.Equal(new ResizeOptions(true, 320, 240), SettingsOf<ResizeOptions>(steps.Steps[^1]).Current);
-        Assert.Equal(new InvertOptions(), SettingsOf<InvertOptions>(steps.Steps[1]).Current); // invalid: defaults
+        Assert.Equal(8, steps.Steps.Count);
+        Assert.Equal(new ResizeOptions(320, 240), SettingsOf<ResizeOptions>(steps.Steps[6]).Current);
+        Assert.True(steps.Steps[6].IsEnabled);
+        Assert.False(steps.Steps[1].IsEnabled); // invert: not a boolean, so off
+        Assert.Equal(["flyerflipper.resize", "someplugin.sepia"], steps.Steps.Where(s => s.IsEnabled).Select(s => s.TypeId));
     }
 
     // ---- The pipeline built from the steps --------------------------------------------------------
@@ -194,14 +242,15 @@ public class PipelineStepsTests
     }
 
     [Fact]
-    public void ThePipeline_RunsTheAvailableStepsInListOrder_ThenTheFixedStages()
+    public void ThePipeline_RunsTheStepsThatAreOnInListOrder_ThenTheFixedStages()
     {
         using var steps = new PipelineSteps(BuiltInProcessorTypes.Create());
         steps.Load(
         [
-            new(Guid.NewGuid(), ProcessorTypeIds.Resize, default),
-            new(Guid.NewGuid(), "someplugin.sepia", default),
-            new(Guid.NewGuid(), ProcessorTypeIds.Grayscale, default),
+            new(Guid.NewGuid(), ProcessorTypeIds.Resize, true, default),
+            new(Guid.NewGuid(), "someplugin.sepia", true, default),
+            new(Guid.NewGuid(), ProcessorTypeIds.Invert, false, default),
+            new(Guid.NewGuid(), ProcessorTypeIds.Grayscale, true, default),
         ]);
         var tail = new RecordingProcessor(order: -1, "tail");
         using var pipeline = new ImageProcessingPipeline(steps, [tail]);
@@ -212,7 +261,7 @@ public class PipelineStepsTests
     }
 
     [Fact]
-    public void ThePipeline_FollowsTheSteps_AndReportsListAndSettingsChanges()
+    public void ThePipeline_FollowsTheSteps_AndReportsListAndOnOffChanges()
     {
         using var steps = new PipelineSteps(BuiltInProcessorTypes.Create());
         using var pipeline = new ImageProcessingPipeline(steps, []);
@@ -221,15 +270,29 @@ public class PipelineStepsTests
 
         steps.Load(
         [
-            new(Guid.NewGuid(), ProcessorTypeIds.Invert, Json("""{"enabled":true}""")),
-            new(Guid.NewGuid(), ProcessorTypeIds.Invert, Json("""{"enabled":true}""")),
+            new(Guid.NewGuid(), ProcessorTypeIds.Invert, true, Json("{}")),
+            new(Guid.NewGuid(), ProcessorTypeIds.Invert, true, Json("{}")),
         ]);
         Assert.Equal(1, changes);
         var twice = pipeline.Process(Image(10, 20, 30)).Buffer.Pixels.ToArray();
         Assert.Equal(new byte[] { 10, 20, 30, 255 }, twice); // inverting twice gives the original back
 
-        SettingsOf<InvertOptions>(steps.Steps[1]).Update(new InvertOptions(false));
+        steps.Steps[1].IsEnabled = false;
         Assert.Equal(2, changes);
         Assert.Equal(new byte[] { 245, 235, 225, 255 }, pipeline.Process(Image(10, 20, 30)).Buffer.Pixels.ToArray());
+    }
+
+    [Fact]
+    public void ThePipeline_IgnoresEditsToAStepThatIsOff()
+    {
+        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create());
+        using var pipeline = new ImageProcessingPipeline(steps, []);
+        var changes = 0;
+        pipeline.SettingsChanged += (_, _) => changes++;
+
+        SettingsOf<WarpOptions>(steps.Steps.Single(s => s.TypeId == ProcessorTypeIds.Warp)).Update(new WarpOptions(intensityDegrees: 45));
+
+        Assert.Equal(0, changes);
+        Assert.Empty(pipeline.Processors);
     }
 }

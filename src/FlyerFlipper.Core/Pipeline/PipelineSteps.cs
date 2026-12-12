@@ -6,11 +6,13 @@ namespace FlyerFlipper.Core.Pipeline;
 
 /// <summary>
 /// The user's pipeline: an ordered list of steps (decision 32a). It starts as the default pipeline, one
-/// step per registered type in <see cref="IProcessorType.DefaultOrder"/>, and is replaced from settings at
-/// startup. Lives on the UI thread; the pipeline takes a snapshot of it to process with.
+/// step per registered type in <see cref="IProcessorType.DefaultOrder"/>, all off, and is replaced from
+/// settings at startup. Lives on the UI thread; the pipeline takes a snapshot of it to process with.
 /// </summary>
 public sealed class PipelineSteps : IDisposable
 {
+    private const string LegacyEnabledProperty = "enabled";
+
     private readonly Dictionary<string, IProcessorType> _types;
     private PipelineStep[] _steps;
 
@@ -29,7 +31,7 @@ public sealed class PipelineSteps : IDisposable
             }
         }
 
-        _steps = [.. Types.Select(static t => new PipelineStep(Guid.NewGuid(), t, t.CreateInstance()))];
+        _steps = [.. Types.Select(static t => new PipelineStep(Guid.NewGuid(), t, t.CreateInstance(), isEnabled: false))];
         Subscribe(_steps);
     }
 
@@ -43,8 +45,14 @@ public sealed class PipelineSteps : IDisposable
     public event EventHandler? StepsChanged;
 
     /// <summary>
-    /// Raised when anything changes what the pipeline produces or what would be saved: the list of steps,
-    /// or a step's settings.
+    /// Raised when what the pipeline produces may have changed: the list of steps, a step turned on or off,
+    /// or the settings of a step that is on. Editing a step that is off changes nothing it produces.
+    /// </summary>
+    public event EventHandler? OutputChanged;
+
+    /// <summary>
+    /// Raised when anything changes what would be saved: everything <see cref="OutputChanged"/> covers, and the
+    /// settings of a step that is off.
     /// </summary>
     public event EventHandler? Changed;
 
@@ -65,7 +73,10 @@ public sealed class PipelineSteps : IDisposable
 
             // A hand-edited file could repeat an id or leave it out; every step needs its own.
             var id = entry.Id != Guid.Empty && ids.Add(entry.Id) ? entry.Id : NewId(ids);
-            steps.Add(CreateStep(id, entry.Type, entry.Options));
+
+            // Written before Slice 18b, on/off was part of the options.
+            var enabled = entry.Enabled ?? LegacyEnabled(entry.Options);
+            steps.Add(CreateStep(id, entry.Type, enabled, entry.Options));
         }
 
         Replace([.. steps]);
@@ -73,8 +84,8 @@ public sealed class PipelineSteps : IDisposable
 
     /// <summary>
     /// Replaces the steps from a settings file written before version 2, where each processor had one set
-    /// of settings keyed by its type id: one step per registered type in default order, then entries for
-    /// types no longer registered, kept as unavailable steps.
+    /// of settings keyed by its type id, with on/off inside them: one step per registered type in default
+    /// order, then entries for types no longer registered, kept as unavailable steps.
     /// </summary>
     public void LoadLegacy(IReadOnlyDictionary<string, JsonElement>? processors)
     {
@@ -83,12 +94,13 @@ public sealed class PipelineSteps : IDisposable
         var steps = new List<PipelineStep>();
         foreach (var type in Types)
         {
-            steps.Add(CreateStep(NewId(ids), type.TypeId, processors.TryGetValue(type.TypeId, out var options) ? options : default));
+            var options = processors.TryGetValue(type.TypeId, out var saved) ? saved : default;
+            steps.Add(CreateStep(NewId(ids), type.TypeId, LegacyEnabled(options), options));
         }
 
         foreach (var (typeId, options) in processors.Where(p => !_types.ContainsKey(p.Key)).OrderBy(static p => p.Key, StringComparer.Ordinal))
         {
-            steps.Add(new PipelineStep(NewId(ids), typeId, options));
+            steps.Add(new PipelineStep(NewId(ids), typeId, LegacyEnabled(options), options));
         }
 
         Replace([.. steps]);
@@ -96,14 +108,23 @@ public sealed class PipelineSteps : IDisposable
 
     /// <summary>The steps as they would be saved.</summary>
     public IReadOnlyList<PipelineStepSettings> Capture()
-        => [.. _steps.Select(static s => new PipelineStepSettings(s.Id, s.TypeId, s.CaptureOptions()))];
+        => [.. _steps.Select(static s => new PipelineStepSettings(s.Id, s.TypeId, s.IsEnabled, s.CaptureOptions()))];
 
-    private PipelineStep CreateStep(Guid id, string typeId, JsonElement options)
+    /// <summary>
+    /// On/off as saved before Slice 18b: the options' own <c>enabled</c>. Missing, or not a boolean, is off.
+    /// The processors ignore the property once it is there, and stop writing it.
+    /// </summary>
+    private static bool LegacyEnabled(JsonElement options)
+        => options.ValueKind == JsonValueKind.Object
+            && options.TryGetProperty(LegacyEnabledProperty, out var enabled)
+            && enabled.ValueKind == JsonValueKind.True;
+
+    private PipelineStep CreateStep(Guid id, string typeId, bool enabled, JsonElement options)
     {
         if (!_types.TryGetValue(typeId, out var type))
         {
             Trace.WriteLine($"Keeping saved step '{typeId}', whose processor type is not available.");
-            return new PipelineStep(id, typeId, options);
+            return new PipelineStep(id, typeId, enabled, options);
         }
 
         var instance = type.CreateInstance();
@@ -112,7 +133,7 @@ public sealed class PipelineSteps : IDisposable
             Trace.WriteLine($"Ignoring invalid saved settings for '{typeId}'.");
         }
 
-        return new PipelineStep(id, type, instance);
+        return new PipelineStep(id, type, instance, enabled);
     }
 
     private static Guid NewId(HashSet<Guid> taken)
@@ -134,6 +155,7 @@ public sealed class PipelineSteps : IDisposable
         _steps = steps;
         Subscribe(steps);
         StepsChanged?.Invoke(this, EventArgs.Empty);
+        OutputChanged?.Invoke(this, EventArgs.Empty);
         Changed?.Invoke(this, EventArgs.Empty);
         foreach (var step in old)
         {
@@ -145,6 +167,7 @@ public sealed class PipelineSteps : IDisposable
     {
         foreach (var step in steps)
         {
+            step.EnabledChanged += OnStepEnabledChanged;
             if (step.Instance is { } instance)
             {
                 instance.Processor.SettingsChanged += OnStepSettingsChanged;
@@ -156,6 +179,7 @@ public sealed class PipelineSteps : IDisposable
     {
         foreach (var step in steps)
         {
+            step.EnabledChanged -= OnStepEnabledChanged;
             if (step.Instance is { } instance)
             {
                 instance.Processor.SettingsChanged -= OnStepSettingsChanged;
@@ -163,7 +187,21 @@ public sealed class PipelineSteps : IDisposable
         }
     }
 
-    private void OnStepSettingsChanged(object? sender, EventArgs e) => Changed?.Invoke(this, EventArgs.Empty);
+    private void OnStepEnabledChanged(object? sender, EventArgs e)
+    {
+        OutputChanged?.Invoke(this, EventArgs.Empty);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnStepSettingsChanged(object? sender, EventArgs e)
+    {
+        if (Array.Find(_steps, s => ReferenceEquals(s.Instance?.Processor, sender)) is { IsEnabled: true })
+        {
+            OutputChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
 
     public void Dispose()
     {
