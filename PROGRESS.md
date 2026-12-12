@@ -38,7 +38,8 @@ A splitter between the controls and the images (decision 31). Suite at **670/670
 publish clean.
 **Slices 18a–18f (fully customizable pipeline): designed 2026-12-06 (PLAN.md decision 32).**
 **Slice 18a (step model under the hood): DONE — committed (`1d32ee2`) and approved by the user 2026-12-11.** Suite at **692/692**.
-**Slice 18b (the list replaces the tabs): IMPLEMENTED 2026-12-11 — awaiting the user's manual verification; not committed.** Suite at **693/693** on Windows and Linux (WSL); win-x64 AOT publish clean (before the panel headings, which changed only XAML).
+**Slice 18b (the list replaces the tabs): DONE — committed (`e5d68ba`) and approved by the user 2026-12-12.** Suite at **693/693**. Next: 18c — awaiting the user's go-ahead.
+**Build machine note (2026-12-12):** a Visual Studio update replaced its own SDK 10.0.401 with 11.0.101, which broke the build against `global.json` (10.0.100, `latestFeature`). The user reinstalled SDK 10 standalone (now 10.0.405), which VS updates leave alone. The pin was kept deliberately (`LangVersion latest` would otherwise differ between Windows and WSL).
 
 Old Slice 7 status line, kept for the record:
 **Slice 7 (polish + Linux verification): WAS IN PROGRESS** (started 2026-09-18; resumed 2026-09-20). Linux environment: **WSL2** (user's choice), Ubuntu 26.04.1. Automated verification is **green on both platforms** — 275/275 tests on Windows and Linux, clean AOT publish for `win-x64` and `linux-x64`. The user's first Linux smoke test found two real defects (theme, window placement); both are **fixed and verified**, and it is back with the user for re-verification and MVP acceptance.
@@ -2117,7 +2118,7 @@ only the settings file format changes.
 
 ---
 
-## Slice 18b — the list replaces the tabs (implemented 2026-12-11; awaiting verification)
+## Slice 18b — the list replaces the tabs (DONE — approved 2026-12-12, commit `e5d68ba`)
 
 Second customizable-pipeline slice (PLAN.md decision 32c, 32d). Also folds in the two 18a cleanups.
 
@@ -2167,7 +2168,5 @@ Second customizable-pipeline slice (PLAN.md decision 32c, 32d). Also folds in th
 
 ### Still to do
 
-- [ ] User's manual verification (PLAN.md, Slice 18b): every processor works from its new place; on/off from
-  the list (checkbox and Space); both orientations (list beside the settings in vertical, above them in
-  horizontal); the selected step and each step's on/off come back after a restart. Worth a look: the
-  controls panel is taller in the vertical layout now that seven rows sit beside the settings.
+- [x] User's manual verification (PLAN.md, Slice 18b) — approved 2026-12-12 (including the panel headings and
+  compact rows).
