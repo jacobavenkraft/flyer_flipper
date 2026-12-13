@@ -41,7 +41,7 @@ publish clean.
 **Slice 18b (the list replaces the tabs): DONE — committed (`e5d68ba`) and approved by the user 2026-12-12.** Suite at **693/693**.
 **Slice 18c (reorder): DONE — committed (`c71586c`) and approved by the user 2026-12-12.** Suite at **703/703**.
 **Slice 18d (add, remove, duplicate, rename): DONE — committed (`f6ac699`) and approved by the user 2026-12-13.** Suite at **733/733** on Windows and Linux (WSL); win-x64 AOT publish clean. Rename typing bug (found in the user's check) fixed, see the 18d section.
-**Slice 18e (named presets): IMPLEMENTED 2026-12-13 — awaiting the user's manual verification; not committed.** Suite at **802/802** on Windows and Linux (WSL); win-x64 AOT publish clean. Fixed after the user's checks: the Presets button opened nothing, then the menu did not show presets saved while the app ran (see the 18e section).
+**Slice 18e (named presets): DONE — committed (`95bbb4f`) and approved by the user 2026-12-13.** Suite at **802/802** on Windows and Linux (WSL); win-x64 AOT publish clean. Fixed after the user's checks: the Presets button opened nothing, then the menu did not show presets saved while the app ran (see the 18e section).
 **To investigate once the Slice 18 series is finished (user, 2026-12-12)** — not yet looked into; see PLAN.md "After Slice 18":
 1. **Thumbnails processed far beyond what is visible.** At startup, and again every time the processors change, 1800+ thumbnails seem to be processed, though the grid is virtualized. Expected: only the visible page, plus perhaps a page or two above and below.
 2. **Export does not look parallel.** In the debugger, image after image is processed on the same thread; expected several images processing on several threads at once.
@@ -2279,7 +2279,7 @@ is inline in the list.
   back; rename (F2 and double-click; Enter, Escape, clicking away); everything survives a restart; both
   orientations; remove every step and add one back.
 
-## Slice 18e — named presets (implemented 2026-12-13; awaiting verification)
+## Slice 18e — named presets (DONE, approved 2026-12-13, commit `95bbb4f`)
 
 Design choices (the user's, 2026-12-13): a **Presets** button on the PROCESSING STEPS heading line (not a row
 above the list, which would cost height, nor a menu-bar menu); Save as… asks for the name in a **small dialog**;
@@ -2351,7 +2351,7 @@ preset is reported when loaded** (status bubble), not marked in the menu.
 
 ### Still to do
 
-- [ ] User's manual verification (PLAN.md, Slice 18e): save a preset, change the steps (the button gains a `*`),
+- [x] User's manual verification (PLAN.md, Slice 18e), approved 2026-12-13 after the two menu fixes: save a preset, change the steps (the button gains a `*`),
   load it back (at once); Save "name" after an edit; Save as with an existing name (replace and cancel); delete
   (asks); presets and the current one survive a restart; a damaged preset file (edit one in the `presets` folder
   beside `settings.json` to break it) is reported when loaded, not fatal; the heading line looks right in both
