@@ -42,7 +42,7 @@ publish clean.
 **Slice 18c (reorder): DONE — committed (`c71586c`) and approved by the user 2026-12-12.** Suite at **703/703**.
 **Slice 18d (add, remove, duplicate, rename): DONE — committed (`f6ac699`) and approved by the user 2026-12-13.** Suite at **733/733** on Windows and Linux (WSL); win-x64 AOT publish clean. Rename typing bug (found in the user's check) fixed, see the 18d section.
 **Slice 18e (named presets): DONE — committed (`95bbb4f`) and approved by the user 2026-12-13.** Suite at **802/802** on Windows and Linux (WSL); win-x64 AOT publish clean. Fixed after the user's checks: the Presets button opened nothing, then the menu did not show presets saved while the app ran (see the 18e section).
-**Slice 18f (drag-and-drop reorder): IMPLEMENTED 2026-12-13 — awaiting the user's manual verification; not committed.** Suite at **815/815** on Windows and Linux (WSL); win-x64 AOT publish clean.
+**Slice 18f (drag-and-drop reorder): DONE — committed (`33060d9`) and approved by the user 2026-12-13. The Slice 18 series is complete.** Suite at **815/815** on Windows and Linux (WSL); win-x64 AOT publish clean.
 **To investigate once the Slice 18 series is finished (user, 2026-12-12)** — not yet looked into; see PLAN.md "After Slice 18":
 1. **Thumbnails processed far beyond what is visible.** At startup, and again every time the processors change, 1800+ thumbnails seem to be processed, though the grid is virtualized. Expected: only the visible page, plus perhaps a page or two above and below.
 2. **Export does not look parallel.** In the debugger, image after image is processed on the same thread; expected several images processing on several threads at once.
@@ -2358,7 +2358,7 @@ preset is reported when loaded** (status bubble), not marked in the menu.
   beside `settings.json` to break it) is reported when loaded, not fatal; the heading line looks right in both
   orientations and the grid keeps its full thumbnail row.
 
-## Slice 18f — drag-and-drop reorder (implemented 2026-12-13; awaiting verification)
+## Slice 18f — drag-and-drop reorder (DONE, approved 2026-12-13, commit `33060d9`)
 
 Design choices (the user's, 2026-12-13): grab **anywhere on the row**; an **insertion line** shows where the row
 will land (rows stay put, the dragged one dimmed, the list changes only on the drop); **Escape or letting go
@@ -2392,6 +2392,6 @@ outside the list** cancels.
 
 ### Still to do
 
-- [ ] User's manual verification (PLAN.md, Slice 18f): drag a row down and up, including to the very top and
+- [x] User's manual verification (PLAN.md, Slice 18f), approved 2026-12-13: drag a row down and up, including to the very top and
   bottom; the line shows where it lands and the images update once on the drop; a click still selects, a
   double-click still renames, the checkbox still toggles; Escape and letting go outside cancel; both orientations.
