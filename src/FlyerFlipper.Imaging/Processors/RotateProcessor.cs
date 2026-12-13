@@ -15,8 +15,6 @@ public sealed class RotateProcessor : IConfigurableImageProcessor, IDisposable
         _settings.Changed += OnSettingsChanged;
     }
 
-    public int Order => ProcessorOrder.Rotate;
-
     public string SettingsId => ProcessorTypeIds.Rotate;
 
     public event EventHandler? SettingsChanged;

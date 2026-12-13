@@ -45,7 +45,7 @@ public class PipelineListUiTests
 
         var list = StepList(window);
 
-        // The shipped default order (ProcessorOrder); reordering comes in Slice 18c.
+        // The shipped default order (ProcessorOrder), before any move.
         Assert.Equal(["Channels", "Invert", "Grayscale", "Flip", "Rotate", "Warp", "Resize"], app.PipelineList.Items.Select(i => i.Name));
         Assert.Equal(7, list.ItemCount);
         Assert.All(list.GetVisualDescendants().OfType<CheckBox>(), c => Assert.False(c.IsChecked));
@@ -120,6 +120,77 @@ public class PipelineListUiTests
 
         Press(window, PhysicalKey.Space);
         Assert.False(app.StepOf(ProcessorTypeIds.Warp).IsEnabled);
+    }
+
+    private static string[] RowNames(Window window)
+        => [.. StepList(window).GetVisualDescendants().OfType<ListBoxItem>()
+            .Select(i => i.GetVisualDescendants().OfType<TextBlock>().Single().Text!)];
+
+    private static Button NamedButton(Window window, string name)
+        => window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name);
+
+    [AvaloniaFact]
+    public void CtrlUpAndDown_MoveTheSelectedRow_AndKeepTheFocusOnIt()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        Assert.True(app.PipelineList.SelectByName("Warp"));
+        Dispatcher.UIThread.RunJobs();
+        StepList(window).GetVisualDescendants().OfType<ListBoxItem>().ElementAt(5).Focus();
+        Dispatcher.UIThread.RunJobs();
+
+        Press(window, PhysicalKey.ArrowUp, RawInputModifiers.Control);
+        Press(window, PhysicalKey.ArrowUp, RawInputModifiers.Control); // still focused, so it moves again
+
+        Assert.Equal(["Channels", "Invert", "Grayscale", "Warp", "Flip", "Rotate", "Resize"], RowNames(window));
+        Assert.Equal("Warp", app.PipelineList.SelectedName);
+        Assert.Equal(3, StepList(window).SelectedIndex);
+        var focused = Assert.IsType<ListBoxItem>(window.FocusManager!.GetFocusedElement());
+        Assert.Equal("Warp", ((FlyerFlipper.UI.ViewModels.PipelineStepItem)focused.DataContext!).Name);
+
+        Press(window, PhysicalKey.ArrowDown, RawInputModifiers.Control);
+
+        Assert.Equal(["Channels", "Invert", "Grayscale", "Flip", "Warp", "Rotate", "Resize"], RowNames(window));
+        Assert.Equal(ProcessorTypeIds.Warp, app.Steps.Steps[4].TypeId);
+    }
+
+    [AvaloniaFact]
+    public void TheButtons_MoveTheSelectedRow_AndAreOffAtTheEnds()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        var (up, down) = (NamedButton(window, "MoveUpButton"), NamedButton(window, "MoveDownButton"));
+        Assert.True(app.PipelineList.SelectByName("Resize")); // the last row
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(up.IsEffectivelyEnabled);
+        Assert.False(down.IsEffectivelyEnabled);
+
+        up.Command!.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(["Channels", "Invert", "Grayscale", "Flip", "Rotate", "Resize", "Warp"], RowNames(window));
+        Assert.True(down.IsEffectivelyEnabled);
+
+        StepList(window).SelectedIndex = 0;
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(up.IsEffectivelyEnabled);
+        Assert.True(down.IsEffectivelyEnabled);
+    }
+
+    [AvaloniaFact]
+    public void MovingAStep_KeepsItsSettingsOnShow()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        Assert.True(app.PipelineList.SelectByName("Rotate"));
+        Dispatcher.UIThread.RunJobs();
+        var shown = StepSettings(window).Content;
+
+        app.PipelineList.MoveDownCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("Rotate", app.PipelineList.SelectedName);
+        Assert.Same(shown, StepSettings(window).Content); // the same control, not a new one
     }
 
     [AvaloniaFact]

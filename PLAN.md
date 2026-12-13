@@ -383,7 +383,7 @@ Per decision 31. A small UI change requested by the user before the next planned
 
 ---
 
-### Slices 18a–18f — Fully customizable pipeline (designed 2026-12-06; 18a done and approved 2026-12-11; 18b done and approved 2026-12-12)
+### Slices 18a–18f — Fully customizable pipeline (designed 2026-12-06; 18a done and approved 2026-12-11; 18b done and approved 2026-12-12; 18c implemented, awaiting verification)
 
 Per decision 32. Small steps so each is easy to test, review and approve; each ends with the usual STOP gate.
 
@@ -407,6 +407,12 @@ Per decision 32. Small steps so each is easy to test, review and approve; each e
   *Manual check:* every processor still works from its new place; on/off from the list; both orientations;
   the selected step comes back after a restart.
 - **18c — Reorder.** Up/down buttons and Ctrl+Up/Down; the image updates.
+  *As built (2026-12-12):* the up/down buttons sit in a column beside the list (width, not height, in the
+  vertical layout) and are off at the ends. A move keeps every step as it is (its settings control too), skips
+  over steps that have no row, and reprocesses only when the order of the steps that are on changes. Ctrl+Up/Down
+  keep the focus on the moved row so they can be repeated. `IImageProcessor.Order` is gone: steps run in list
+  order and fixed stages (the diagnostic logger) in registration order, after them; `ProcessorOrder` is only the
+  default list order.
   *Manual check:* e.g. Rotate before and after Resize gives different results; the order survives a restart.
 - **18d — Add, remove, duplicate, rename.** Add menu of processor types; remove; duplicate; numbered labels
   ("Warp 2"); rename.

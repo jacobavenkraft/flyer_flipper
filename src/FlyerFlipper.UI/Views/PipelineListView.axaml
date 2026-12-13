@@ -7,39 +7,66 @@
   <!--
     The steps, with the selected step's settings beside them (vertical layout) or below them (horizontal
     layout): decision 32d. Each row's checkbox turns its step on or off; Space does the same for the
-    selected row.
+    selected row. The buttons beside the list, and Ctrl+Up/Down, move the selected step (decision 32e);
+    they sit beside it rather than under it so they cost width, not height, in the vertical layout.
   -->
   <DockPanel IsVisible="{Binding HasItems}">
-    <ListBox x:Name="StepList"
-             DockPanel.Dock="{Binding ListDock}"
-             Margin="{Binding ListMargin}"
-             MinWidth="160"
-             VerticalAlignment="Top"
-             ItemsSource="{Binding Items}"
-             SelectedIndex="{Binding SelectedIndex}"
-             SelectionMode="Single,AlwaysSelected">
-      <ListBox.KeyBindings>
-        <KeyBinding Gesture="Space" Command="{Binding ToggleSelectedCommand}"/>
-      </ListBox.KeyBindings>
-      <ListBox.Styles>
-        <Style Selector="ListBoxItem">
-          <Setter Property="Padding" Value="8,4"/>
-        </Style>
-      </ListBox.Styles>
-      <ListBox.ItemTemplate>
-        <DataTemplate x:DataType="vm:PipelineStepItem">
-          <!-- Fluent draws the 20 px box centred in a fixed 32 px; the negative margin trims that empty space. -->
-          <DockPanel>
-            <CheckBox DockPanel.Dock="Left"
-                      IsChecked="{Binding IsEnabled}"
-                      MinWidth="0" MinHeight="0" Padding="0" Margin="0,-6,8,-6"
-                      Focusable="False"
-                      ToolTip.Tip="On or off"/>
-            <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontSize="14"/>
-          </DockPanel>
-        </DataTemplate>
-      </ListBox.ItemTemplate>
-    </ListBox>
+    <Grid DockPanel.Dock="{Binding ListDock}"
+          Margin="{Binding ListMargin}"
+          ColumnDefinitions="*,Auto"
+          VerticalAlignment="Top">
+      <ListBox x:Name="StepList"
+               MinWidth="160"
+               ItemsSource="{Binding Items}"
+               SelectedIndex="{Binding SelectedIndex}"
+               SelectionMode="Single,AlwaysSelected">
+        <ListBox.KeyBindings>
+          <KeyBinding Gesture="Space" Command="{Binding ToggleSelectedCommand}"/>
+          <KeyBinding Gesture="Ctrl+Up" Command="{Binding MoveUpCommand}"/>
+          <KeyBinding Gesture="Ctrl+Down" Command="{Binding MoveDownCommand}"/>
+        </ListBox.KeyBindings>
+        <ListBox.Styles>
+          <Style Selector="ListBoxItem">
+            <Setter Property="Padding" Value="8,4"/>
+          </Style>
+        </ListBox.Styles>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:PipelineStepItem">
+            <!-- Fluent draws the 20 px box centred in a fixed 32 px; the negative margin trims that empty space. -->
+            <DockPanel>
+              <CheckBox DockPanel.Dock="Left"
+                        IsChecked="{Binding IsEnabled}"
+                        MinWidth="0" MinHeight="0" Padding="0" Margin="0,-6,8,-6"
+                        Focusable="False"
+                        ToolTip.Tip="On or off"/>
+              <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontSize="14"/>
+            </DockPanel>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+
+      <StackPanel Grid.Column="1" Margin="4,0,0,0" Spacing="4">
+        <StackPanel.Styles>
+          <Style Selector="Button">
+            <Setter Property="Padding" Value="6"/>
+          </Style>
+          <Style Selector="PathIcon">
+            <Setter Property="Width" Value="12"/>
+            <Setter Property="Height" Value="12"/>
+          </Style>
+        </StackPanel.Styles>
+        <Button x:Name="MoveUpButton"
+                Command="{Binding MoveUpCommand}"
+                ToolTip.Tip="Move up (Ctrl+Up)">
+          <PathIcon Data="M 0 9 L 6 3 L 12 9 L 10.6 10.4 L 6 5.8 L 1.4 10.4 Z"/>
+        </Button>
+        <Button x:Name="MoveDownButton"
+                Command="{Binding MoveDownCommand}"
+                ToolTip.Tip="Move down (Ctrl+Down)">
+          <PathIcon Data="M 0 3 L 6 9 L 12 3 L 10.6 1.6 L 6 6.2 L 1.4 1.6 Z"/>
+        </Button>
+      </StackPanel>
+    </Grid>
 
     <ContentControl x:Name="StepSettings" Content="{Binding SelectedItem.Settings}"/>
   </DockPanel>

@@ -28,8 +28,6 @@ public sealed class InvertProcessor : IConfigurableImageProcessor, IDisposable
         _settings.Changed += OnSettingsChanged;
     }
 
-    public int Order => ProcessorOrder.Invert;
-
     public string SettingsId => ProcessorTypeIds.Invert;
 
     public event EventHandler? SettingsChanged;

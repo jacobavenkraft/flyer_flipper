@@ -37,10 +37,4 @@ public class DiagnosticLoggingProcessorTests
         Assert.StartsWith("Pipeline run #1: gig.jpg (12x8)", logger.Entries[0].Message);
         Assert.StartsWith("Pipeline run #2: gig.jpg (12x8)", logger.Entries[1].Message);
     }
-
-    [Fact]
-    public void RunsLast()
-    {
-        Assert.Equal(int.MaxValue, new DiagnosticLoggingProcessor(new ListLogger<DiagnosticLoggingProcessor>()).Order);
-    }
 }

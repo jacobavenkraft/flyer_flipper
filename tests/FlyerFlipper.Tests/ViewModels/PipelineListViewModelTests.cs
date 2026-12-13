@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using FlyerFlipper.Core.Layout;
 using FlyerFlipper.Core.Pipeline;
 using FlyerFlipper.Core.Processors;
+using FlyerFlipper.Core.Settings;
 using FlyerFlipper.Imaging.Processors;
 using FlyerFlipper.UI.Processors;
 using FlyerFlipper.UI.ViewModels;
@@ -141,5 +142,93 @@ public class PipelineListViewModelTests
         steps.LoadLegacy(null);
 
         Assert.Equal(0, notified);
+    }
+
+    // ---- Moving (Slice 18c) ----------------------------------------------------------------------
+
+    private static string[] Names(PipelineListViewModel list) => [.. list.Items.Select(i => i.Name)];
+
+    [Fact]
+    public void MoveUpAndDown_MoveTheSelectedStep_AndItStaysSelected()
+    {
+        using var steps = Steps();
+        using var list = new PipelineListViewModel(steps, TypeOnlyProviders(), new LayoutModeService());
+        Assert.Equal(["Channels", "Invert", "Grayscale", "Flip", "Rotate", "Warp", "Resize"], Names(list));
+        Assert.True(list.SelectByName("Resize"));
+        var resize = list.SelectedItem;
+
+        list.MoveUpCommand.Execute(null);
+        list.MoveUpCommand.Execute(null);
+
+        Assert.Equal(["Channels", "Invert", "Grayscale", "Flip", "Resize", "Rotate", "Warp"], Names(list));
+        Assert.Equal("Resize", list.SelectedName);
+        Assert.Equal(4, list.SelectedIndex);
+        Assert.Same(resize, list.SelectedItem); // the same row, so its settings control is kept
+        Assert.Equal(list.Items.Select(i => i.StepId), steps.Steps.Select(s => s.Id));
+
+        list.MoveDownCommand.Execute(null);
+
+        Assert.Equal(["Channels", "Invert", "Grayscale", "Flip", "Rotate", "Resize", "Warp"], Names(list));
+        Assert.Equal(5, list.SelectedIndex);
+    }
+
+    [Fact]
+    public void TheFirstRowCannotMoveUp_AndTheLastCannotMoveDown()
+    {
+        using var steps = Steps();
+        using var list = new PipelineListViewModel(steps, TypeOnlyProviders(), new LayoutModeService());
+        var canChanged = 0;
+        list.MoveUpCommand.CanExecuteChanged += (_, _) => canChanged++;
+
+        list.SelectedIndex = 0;
+        Assert.False(list.MoveUpCommand.CanExecute(null));
+        Assert.True(list.MoveDownCommand.CanExecute(null));
+
+        list.SelectedIndex = list.Items.Count - 1;
+        Assert.True(list.MoveUpCommand.CanExecute(null));
+        Assert.False(list.MoveDownCommand.CanExecute(null));
+        Assert.True(canChanged > 0);
+
+        // Moving the second row up makes it the first: it can go no higher.
+        list.SelectedIndex = 1;
+        list.MoveUpCommand.Execute(null);
+        Assert.Equal(0, list.SelectedIndex);
+        Assert.False(list.MoveUpCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void AStepWithoutARow_IsSkippedOver_SoOnePressPassesOneRow()
+    {
+        using var steps = Steps();
+        var sepia = new PipelineStepSettings(Guid.NewGuid(), "someplugin.sepia", true, default);
+        steps.Load([steps.Capture()[0], sepia, .. steps.Capture().Skip(1)]); // Channels, (sepia), Invert, ...
+        using var list = new PipelineListViewModel(steps, TypeOnlyProviders(), new LayoutModeService());
+        Assert.True(list.SelectByName("Invert"));
+
+        list.MoveUpCommand.Execute(null);
+
+        Assert.Equal(["Invert", "Channels"], Names(list)[..2]);
+        Assert.Equal(
+            [ProcessorTypeIds.Invert, ProcessorTypeIds.ChannelMap, "someplugin.sepia"],
+            steps.Steps.Take(3).Select(s => s.TypeId));
+
+        list.MoveDownCommand.Execute(null);
+
+        Assert.Equal(["Channels", "Invert"], Names(list)[..2]);
+        Assert.Equal(
+            [ProcessorTypeIds.ChannelMap, ProcessorTypeIds.Invert, "someplugin.sepia"],
+            steps.Steps.Take(3).Select(s => s.TypeId));
+    }
+
+    [Fact]
+    public void ReloadingTheSteps_StillMakesNewRows()
+    {
+        using var steps = Steps();
+        using var list = new PipelineListViewModel(steps, TypeOnlyProviders(), new LayoutModeService());
+        var before = list.Items.ToArray();
+
+        steps.LoadLegacy(null); // new steps
+
+        Assert.All(list.Items, i => Assert.DoesNotContain(i, before));
     }
 }

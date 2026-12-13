@@ -1,14 +1,12 @@
 namespace FlyerFlipper.Core.Processors;
 
 /// <summary>
-/// The <em>default</em> <see cref="Pipeline.IImageProcessor.Order"/> values for the built-in processors,
-/// also the default order of the steps. Spaced out so further processors can slot in between.
+/// The default order of the built-in processors' steps (<see cref="Pipeline.IProcessorType.DefaultOrder"/>):
+/// the order a fresh install's pipeline starts in. Spaced out so further types can slot in between.
 /// </summary>
 /// <remarks>
-/// These are starting values, not a fixed property of the pipeline: the architecture resolves processors
-/// as <c>IEnumerable&lt;IImageProcessor&gt;</c> and sorts by <c>Order</c>, and letting the user reorder
-/// them is a planned enhancement. Any order is legitimate, and reordering produces genuinely different
-/// (and sometimes desirable) results — so nothing should present this sequence to the user as permanent.
+/// Only a starting point: the user can move the steps (decision 32e), and any order is legitimate.
+/// Reordering produces genuinely different (and sometimes desirable) results.
 /// <para>
 /// Why this particular default: geometry before <see cref="Resize"/>, so that the resize box applies to
 /// the final orientation rather than being undone by a later quarter turn swapping width and height.

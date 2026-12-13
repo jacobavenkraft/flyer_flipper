@@ -52,7 +52,7 @@ public class ProcessorSettingsTests
     public void Pipeline_ForwardsSettingsChanged_FromConfigurableProcessorsOnly()
     {
         var configurable = new FakeConfigurableProcessor();
-        var pipeline = new ImageProcessingPipeline([new RecordingProcessor(1, "plain"), configurable]);
+        var pipeline = new ImageProcessingPipeline([new RecordingProcessor("plain"), configurable]);
         var raised = 0;
         pipeline.SettingsChanged += (_, _) => raised++;
 
@@ -90,8 +90,6 @@ public class ProcessorSettingsTests
 
     private sealed class FakeConfigurableProcessor : IConfigurableImageProcessor
     {
-        public int Order => 2;
-
         public string SettingsId => "test.fake";
 
         public event EventHandler? SettingsChanged;

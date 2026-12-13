@@ -25,8 +25,6 @@ public sealed class ChannelMapProcessor : IConfigurableImageProcessor, IDisposab
         _settings.Changed += OnSettingsChanged;
     }
 
-    public int Order => ProcessorOrder.ChannelMap;
-
     public string SettingsId => ProcessorTypeIds.ChannelMap;
 
     public event EventHandler? SettingsChanged;

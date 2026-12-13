@@ -27,8 +27,6 @@ public sealed class GrayscaleProcessor : IConfigurableImageProcessor, IDisposabl
         _settings.Changed += OnSettingsChanged;
     }
 
-    public int Order => ProcessorOrder.Grayscale;
-
     public string SettingsId => ProcessorTypeIds.Grayscale;
 
     public event EventHandler? SettingsChanged;

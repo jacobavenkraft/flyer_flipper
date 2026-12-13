@@ -305,7 +305,7 @@ public class ImageStoreTests
     [Fact]
     public void Pipeline_RunsExactlyOncePerDecode_ForThumbnailsAndFullSizeLoads() => SingleThreadedContext.Run(async () =>
     {
-        var probe = new Pipeline.RecordingProcessor(0, "probe");
+        var probe = new Pipeline.RecordingProcessor("probe");
         using var f = new Fixture(maxConcurrentThumbnails: 2, probe);
         await f.LoadFolderAsync(5);
         await f.AllThumbnailsSettledAsync();
@@ -322,7 +322,7 @@ public class ImageStoreTests
     [Fact]
     public void Pipeline_RunsOnce_WhenFullSizeLoadAlsoProducesTheThumbnail() => SingleThreadedContext.Run(async () =>
     {
-        var probe = new Pipeline.RecordingProcessor(0, "probe");
+        var probe = new Pipeline.RecordingProcessor("probe");
         using var f = new Fixture(maxConcurrentThumbnails: 1, probe);
         var images = Fixture.References(6);
         f.Loader.Close(images[0]);
@@ -341,7 +341,7 @@ public class ImageStoreTests
     public void PipelineOutput_IsWhatBothThumbnailsAndFullSizeImagesShow() => SingleThreadedContext.Run(async () =>
     {
         // Stands in for a real processor: turns every 400x300 decode into 120x60.
-        var reshape = new Pipeline.RecordingProcessor(0, "reshape", image => image with { Buffer = Pipeline.TestImages.Buffer(120, 60) });
+        var reshape = new Pipeline.RecordingProcessor("reshape", image => image with { Buffer = Pipeline.TestImages.Buffer(120, 60) });
         using var f = new Fixture(maxConcurrentThumbnails: 2, reshape);
         await f.LoadFolderAsync(3);
         await f.AllThumbnailsSettledAsync();
@@ -357,7 +357,7 @@ public class ImageStoreTests
     [Fact]
     public void ProcessorFailure_MarksSlotsFailed() => SingleThreadedContext.Run(async () =>
     {
-        var failing = new Pipeline.RecordingProcessor(0, "boom", image =>
+        var failing = new Pipeline.RecordingProcessor("boom", image =>
             image.Metadata[ImageMetadataKeys.SourceFileName] == "image01.png" ? throw new InvalidOperationException("boom") : image);
         using var f = new Fixture(maxConcurrentThumbnails: 2, failing);
         await f.LoadFolderAsync(3);
@@ -396,8 +396,6 @@ public class ImageStoreTests
     private sealed class VersionedProcessor : IConfigurableImageProcessor
     {
         private volatile int _version;
-
-        public int Order => 0;
 
         public string SettingsId => "test.versioned";
 
@@ -535,8 +533,6 @@ public class ImageStoreTests
 
     private sealed class SlowProcessor(ManualResetEventSlim entered, Action<bool> finished) : IImageProcessor
     {
-        public int Order => 0;
-
         public ProcessedImage Process(ProcessedImage input, CancellationToken cancellationToken)
         {
             if (input.Metadata[ImageMetadataKeys.SourcePath].StartsWith(TestPaths.Folder("first"), StringComparison.Ordinal))

@@ -6,9 +6,6 @@ namespace FlyerFlipper.Core.Pipeline;
 /// </summary>
 public interface IImageProcessor
 {
-    /// <summary>Position in the pipeline; lower runs first. Ties keep registration order.</summary>
-    int Order { get; }
-
     /// <summary>
     /// Transforms <paramref name="input"/>. Must not mutate the input's buffer; return it unchanged to pass through.
     /// Called concurrently from background threads (thumbnail generation and full-size loads), so

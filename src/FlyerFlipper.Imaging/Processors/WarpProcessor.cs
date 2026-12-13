@@ -34,8 +34,6 @@ public sealed class WarpProcessor : IConfigurableImageProcessor, IDisposable
         _settings.Changed += OnSettingsChanged;
     }
 
-    public int Order => ProcessorOrder.Warp;
-
     public string SettingsId => ProcessorTypeIds.Warp;
 
     public event EventHandler? SettingsChanged;

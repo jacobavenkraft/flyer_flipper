@@ -23,6 +23,9 @@ public sealed class PipelineStepItem : ObservableObject, IDisposable
         _step.EnabledChanged += OnStepEnabledChanged;
     }
 
+    /// <summary>The step this row shows.</summary>
+    public PipelineStep Step => _step;
+
     public Guid StepId => _step.Id;
 
     public string Name => _step.DisplayName;
@@ -46,7 +49,7 @@ public sealed class PipelineStepItem : ObservableObject, IDisposable
 /// The pipeline list (decision 32d): one row per step in pipeline order, each with an on/off checkbox, and the
 /// selected step's settings beside the list in the vertical layout or below it in the horizontal one. Steps
 /// whose type is unavailable, or has no control provider, get no row. Rebuilt when the list of steps changes,
-/// keeping the selected step.
+/// keeping the selected step and the rows of steps still there. Up/down move the selected step (decision 32e).
 /// </summary>
 public sealed partial class PipelineListViewModel : ObservableObject, IDisposable
 {
@@ -59,6 +62,8 @@ public sealed partial class PipelineListViewModel : ObservableObject, IDisposabl
     [NotifyPropertyChangedFor(nameof(SelectedItem))]
     [NotifyPropertyChangedFor(nameof(SelectedName))]
     [NotifyPropertyChangedFor(nameof(SelectedStepId))]
+    [NotifyCanExecuteChangedFor(nameof(MoveUpCommand))]
+    [NotifyCanExecuteChangedFor(nameof(MoveDownCommand))]
     private int _selectedIndex;
 
     public PipelineListViewModel(PipelineSteps steps, IEnumerable<IProcessorControlProvider> providers, ILayoutModeService layout)
@@ -66,7 +71,7 @@ public sealed partial class PipelineListViewModel : ObservableObject, IDisposabl
         _steps = steps;
         _layout = layout;
         _providers = providers.ToDictionary(static p => p.TypeId, StringComparer.Ordinal);
-        _items = CreateItems();
+        _items = CreateItems([]);
         _steps.StepsChanged += OnStepsChanged;
         _layout.OrientationChanged += OnOrientationChanged;
     }
@@ -112,6 +117,43 @@ public sealed partial class PipelineListViewModel : ObservableObject, IDisposabl
         }
     }
 
+    /// <summary>Moves the selected step above the row before it (Ctrl+Up): decision 32e.</summary>
+    [RelayCommand(CanExecute = nameof(CanMoveUp))]
+    private void MoveUp() => MoveSelectedBeside(SelectedIndex - 1);
+
+    /// <summary>Moves the selected step below the row after it (Ctrl+Down): decision 32e.</summary>
+    [RelayCommand(CanExecute = nameof(CanMoveDown))]
+    private void MoveDown() => MoveSelectedBeside(SelectedIndex + 1);
+
+    private bool CanMoveUp() => SelectedItem is not null && SelectedIndex > 0;
+
+    private bool CanMoveDown() => SelectedItem is not null && SelectedIndex < _items.Length - 1;
+
+    /// <summary>
+    /// Moves the selected step to where the row at <paramref name="neighbour"/> is, which puts it on that row's
+    /// far side. Steps without a row (unavailable types) are skipped over, so one press always passes one row.
+    /// </summary>
+    private void MoveSelectedBeside(int neighbour)
+    {
+        if (SelectedItem is not { } item || (uint)neighbour >= (uint)_items.Length)
+        {
+            return;
+        }
+
+        var steps = _steps.Steps;
+        var target = -1;
+        for (var i = 0; i < steps.Count; i++)
+        {
+            if (ReferenceEquals(steps[i], _items[neighbour].Step))
+            {
+                target = i;
+                break;
+            }
+        }
+
+        _steps.Move(item.StepId, target); // StepsChanged rebuilds the rows and keeps this one selected
+    }
+
     private bool Select(Func<PipelineStepItem, bool> match)
     {
         var index = Array.FindIndex(_items, i => match(i));
@@ -124,16 +166,21 @@ public sealed partial class PipelineListViewModel : ObservableObject, IDisposabl
         return true;
     }
 
-    private PipelineStepItem[] CreateItems()
+    /// <summary>
+    /// One row per step that has a row, in list order, reusing the rows in <paramref name="reuse"/> for steps
+    /// they already show, so a step keeps its settings control (and anything typed in it) when it moves.
+    /// </summary>
+    private PipelineStepItem[] CreateItems(IReadOnlyCollection<PipelineStepItem> reuse)
         => [.. _steps.Steps
             .Where(s => s.IsAvailable && _providers.ContainsKey(s.TypeId))
-            .Select(s => new PipelineStepItem(s, () => _providers[s.TypeId].CreateControl(s.Instance!.Settings)))];
+            .Select(s => reuse.FirstOrDefault(i => ReferenceEquals(i.Step, s))
+                ?? new PipelineStepItem(s, () => _providers[s.TypeId].CreateControl(s.Instance!.Settings)))];
 
     private void OnStepsChanged(object? sender, EventArgs e)
     {
         var selected = SelectedStepId;
         var old = _items;
-        _items = CreateItems();
+        _items = CreateItems(old);
         OnPropertyChanged(nameof(Items));
         OnPropertyChanged(nameof(HasItems));
         if (selected is not { } id || !SelectStep(id))
@@ -145,7 +192,9 @@ public sealed partial class PipelineListViewModel : ObservableObject, IDisposabl
         OnPropertyChanged(new PropertyChangedEventArgs(nameof(SelectedItem)));
         OnPropertyChanged(nameof(SelectedName));
         OnPropertyChanged(nameof(SelectedStepId));
-        DisposeAll(old);
+        MoveUpCommand.NotifyCanExecuteChanged();
+        MoveDownCommand.NotifyCanExecuteChanged();
+        DisposeAll(old.Except(_items));
     }
 
     private void OnOrientationChanged(object? sender, LayoutOrientation e)

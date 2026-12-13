@@ -252,7 +252,7 @@ public class PipelineStepsTests
             new(Guid.NewGuid(), ProcessorTypeIds.Invert, false, default),
             new(Guid.NewGuid(), ProcessorTypeIds.Grayscale, true, default),
         ]);
-        var tail = new RecordingProcessor(order: -1, "tail");
+        var tail = new RecordingProcessor("tail");
         using var pipeline = new ImageProcessingPipeline(steps, [tail]);
 
         Assert.Equal(
@@ -294,5 +294,109 @@ public class PipelineStepsTests
 
         Assert.Equal(0, changes);
         Assert.Empty(pipeline.Processors);
+    }
+
+    // ---- Moving steps (Slice 18c) ----------------------------------------------------------------
+
+    private static string[] TypesOf(PipelineSteps steps) => [.. steps.Steps.Select(s => s.TypeId)];
+
+    [Fact]
+    public void Move_PutsTheStepAtTheIndex_KeepingEveryStepAsItIs()
+    {
+        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create());
+        var before = steps.Steps.ToArray();
+        var resize = before[^1];
+        var settings = SettingsOf<ResizeOptions>(resize);
+        settings.Update(new ResizeOptions(320, 240));
+
+        Assert.True(steps.Move(resize.Id, 0));
+
+        Assert.Equal([resize, .. before[..^1]], steps.Steps);
+        Assert.Same(settings, resize.Instance!.Settings); // the same step, not a copy
+        Assert.Equal(new ResizeOptions(320, 240), settings.Current);
+        Assert.Equal(resize.Id, steps.Capture()[0].Id); // saved in the new order
+
+        Assert.True(steps.Move(resize.Id, 3));
+        Assert.Equal(resize, steps.Steps[3]);
+        Assert.Equal(before.Length, steps.Steps.Count);
+    }
+
+    [Fact]
+    public void Move_OfAnUnknownStep_OrToWhereItIs_ChangesAndRaisesNothing()
+    {
+        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create());
+        var order = TypesOf(steps);
+        var raised = 0;
+        steps.StepsChanged += (_, _) => raised++;
+        steps.Changed += (_, _) => raised++;
+
+        Assert.False(steps.Move(Guid.NewGuid(), 0));
+        Assert.False(steps.Move(steps.Steps[2].Id, 2));
+
+        Assert.Equal(order, TypesOf(steps));
+        Assert.Equal(0, raised);
+    }
+
+    [Fact]
+    public void Move_OutOfRange_Throws()
+    {
+        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create());
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => steps.Move(steps.Steps[0].Id, steps.Steps.Count));
+        Assert.Throws<ArgumentOutOfRangeException>(() => steps.Move(steps.Steps[0].Id, -1));
+    }
+
+    [Fact]
+    public void Move_ReprocessesOnlyWhenTheStepsThatRunChangeOrder()
+    {
+        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create());
+        var (flip, rotate, resize) = (steps.Steps[3], steps.Steps[4], steps.Steps[6]);
+        Assert.Equal((ProcessorTypeIds.Flip, ProcessorTypeIds.Rotate, ProcessorTypeIds.Resize), (flip.TypeId, rotate.TypeId, resize.TypeId));
+        rotate.IsEnabled = true;
+        resize.IsEnabled = true;
+        var (listChanges, outputChanges, saves) = (0, 0, 0);
+        steps.StepsChanged += (_, _) => listChanges++;
+        steps.OutputChanged += (_, _) => outputChanges++;
+        steps.Changed += (_, _) => saves++;
+
+        steps.Move(flip.Id, 6);    // an off step: the same images
+        steps.Move(resize.Id, 4);  // past Warp, which is off: still Rotate then Resize
+        Assert.Equal((2, 0, 2), (listChanges, outputChanges, saves));
+
+        steps.Move(resize.Id, 0);  // now before Rotate
+        Assert.Equal((3, 1, 3), (listChanges, outputChanges, saves));
+    }
+
+    private static ProcessedImage Image(int width, int height)
+    {
+        var buffer = new ImageBuffer(new byte[width * height * 4], width, height, width * 4, ImagePixelFormat.Bgra8888Premultiplied);
+        return ProcessedImage.FromSource(new SourceImage(new ImageReference(TestPaths.File("flyers", "gig.png")), buffer));
+    }
+
+    [Fact]
+    public void ThePipeline_FollowsAMove_AndTheOrderChangesTheResult()
+    {
+        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create());
+        var rotate = steps.Steps.Single(s => s.TypeId == ProcessorTypeIds.Rotate);
+        var resize = steps.Steps.Single(s => s.TypeId == ProcessorTypeIds.Resize);
+        SettingsOf<RotateOptions>(rotate).Update(new RotateOptions(RotationAngle.Clockwise90));
+        SettingsOf<ResizeOptions>(resize).Update(new ResizeOptions(maxWidth: 100, maxHeight: 1000));
+        rotate.IsEnabled = true;
+        resize.IsEnabled = true;
+        using var pipeline = new ImageProcessingPipeline(steps, []);
+        var changes = 0;
+        pipeline.SettingsChanged += (_, _) => changes++;
+
+        // Rotate, then fit 100 wide: 400x200 turns to 200x400, then shrinks to 100x200.
+        var rotateFirst = pipeline.Process(Image(400, 200)).Buffer;
+        Assert.Equal((100, 200), (rotateFirst.Width, rotateFirst.Height));
+
+        steps.Move(resize.Id, 0);
+
+        // Fit 100 wide first: 400x200 shrinks to 100x50, then turns to 50x100.
+        Assert.Equal(1, changes);
+        Assert.Equal([resize.Instance!.Processor, rotate.Instance!.Processor], pipeline.Processors);
+        var resizeFirst = pipeline.Process(Image(400, 200)).Buffer;
+        Assert.Equal((50, 100), (resizeFirst.Width, resizeFirst.Height));
     }
 }

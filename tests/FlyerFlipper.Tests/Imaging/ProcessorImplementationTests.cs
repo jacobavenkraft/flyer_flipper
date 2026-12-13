@@ -76,12 +76,11 @@ public class ProcessorImplementationTests
     }
 
     [Fact]
-    public void Grayscale_HasNoOptions_AndItsDefaultOrder()
+    public void Grayscale_HasNoOptions()
     {
         using var processor = new GrayscaleProcessor(new ProcessorSettings<GrayscaleOptions>(new GrayscaleOptions()));
 
         Assert.Equal("{}", processor.GetSettingsJson());
-        Assert.Equal(ProcessorOrder.Grayscale, processor.Order);
     }
 
     // ---- Resize --------------------------------------------------------------------------------
@@ -121,19 +120,22 @@ public class ProcessorImplementationTests
         settings.Update(new ResizeOptions(400, 500)); // equal: not a change
 
         Assert.Equal(2, raised);
-        Assert.Equal(ProcessorOrder.Resize, processor.Order);
     }
 
     [Fact]
-    public void PipelineOrder_IsGrayscaleThenResize()
+    public void TheDefaultPipeline_RunsGrayscaleBeforeResize()
     {
-        using var grayscale = new GrayscaleProcessor(new ProcessorSettings<GrayscaleOptions>(new GrayscaleOptions()));
-        using var resize = new ResizeProcessor(new ProcessorSettings<ResizeOptions>(new ResizeOptions(10, 10)));
-        var pipeline = new ImageProcessingPipeline([resize, grayscale]);
+        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create());
+        var grayscale = steps.Steps.Single(s => s.TypeId == ProcessorTypeIds.Grayscale);
+        var resize = steps.Steps.Single(s => s.TypeId == ProcessorTypeIds.Resize);
+        ((ProcessorSettings<ResizeOptions>)resize.Instance!.Settings).Update(new ResizeOptions(10, 10));
+        grayscale.IsEnabled = true;
+        resize.IsEnabled = true;
+        using var pipeline = new ImageProcessingPipeline(steps, []);
 
         var output = pipeline.Process(Solid(40, 20, 0, 0, 255, 255));
 
-        Assert.Equal([grayscale, resize], pipeline.Processors);
+        Assert.Equal([grayscale.Instance!.Processor, resize.Instance.Processor], pipeline.Processors);
         Assert.Equal((10, 5), (output.Buffer.Width, output.Buffer.Height));
         var pixel = PixelAt(output.Buffer, 5, 2);
         Assert.InRange(pixel[2], 53, 55);

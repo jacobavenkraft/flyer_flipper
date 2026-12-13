@@ -17,9 +17,6 @@ public sealed partial class DiagnosticLoggingProcessor : IImageProcessor
         _logger = logger;
     }
 
-    /// <summary>Runs last, so it reports the final output of the pipeline.</summary>
-    public int Order => int.MaxValue;
-
     public ProcessedImage Process(ProcessedImage input, CancellationToken cancellationToken)
     {
         var run = Interlocked.Increment(ref _runs);

@@ -38,7 +38,8 @@ A splitter between the controls and the images (decision 31). Suite at **670/670
 publish clean.
 **Slices 18a–18f (fully customizable pipeline): designed 2026-12-06 (PLAN.md decision 32).**
 **Slice 18a (step model under the hood): DONE — committed (`1d32ee2`) and approved by the user 2026-12-11.** Suite at **692/692**.
-**Slice 18b (the list replaces the tabs): DONE — committed (`e5d68ba`) and approved by the user 2026-12-12.** Suite at **693/693**. Next: 18c — awaiting the user's go-ahead.
+**Slice 18b (the list replaces the tabs): DONE — committed (`e5d68ba`) and approved by the user 2026-12-12.** Suite at **693/693**.
+**Slice 18c (reorder): IMPLEMENTED 2026-12-12 — awaiting the user's manual verification; not committed.** Suite at **703/703** on Windows and Linux (WSL); win-x64 AOT publish clean.
 **Build machine note (2026-12-12):** a Visual Studio update replaced its own SDK 10.0.401 with 11.0.101, which broke the build against `global.json` (10.0.100, `latestFeature`). The user reinstalled SDK 10 standalone (now 10.0.405), which VS updates leave alone. The pin was kept deliberately (`LangVersion latest` would otherwise differ between Windows and WSL).
 
 Old Slice 7 status line, kept for the record:
@@ -2170,3 +2171,43 @@ Second customizable-pipeline slice (PLAN.md decision 32c, 32d). Also folds in th
 
 - [x] User's manual verification (PLAN.md, Slice 18b) — approved 2026-12-12 (including the panel headings and
   compact rows).
+
+## Slice 18c — reorder (implemented 2026-12-12; awaiting verification)
+
+Third customizable-pipeline slice (PLAN.md decision 32e). Also retires `IImageProcessor.Order` (left over from 18a).
+
+### What shipped
+
+- **Model:** `PipelineSteps.Move(stepId, index)` moves a step to its new position, keeping every step object
+  (and its processor and settings) as it is. Unknown step or same place: returns false, raises nothing. Raises
+  `StepsChanged` and `Changed` always, `OutputChanged` only when the order of the steps that run changes, so
+  moving a step that is off (or past only steps that are off) does not reprocess the folder.
+- **View model:** `MoveUpCommand` / `MoveDownCommand` on `PipelineListViewModel`, off at the ends. A move puts
+  the selected step where the neighbouring row's step is, so steps without a row (unavailable types) are
+  skipped over and one press always passes one row. Rows are now reused across rebuilds for steps still
+  there, so a moved step keeps its row and its settings control; only rows for steps that are gone are disposed.
+- **View:** a column of up/down chevron buttons beside the list (tooltips "Move up (Ctrl+Up)" / "Move down
+  (Ctrl+Down)"), in both layouts, so it adds width, not height, in the vertical layout. Ctrl+Up/Down key bindings
+  on the list. Rebuilding the rows took keyboard focus away with the moved row, so `PipelineListView` puts focus
+  back on the selected row when the list loses focus to nothing (not when the user goes elsewhere).
+- **`IImageProcessor.Order` removed** from the interface, all seven processors, the diagnostic logger and the
+  test doubles. Steps run in list order; fixed stages run after them in DI registration order. `ProcessorOrder`
+  is documented as the default list order only.
+
+### Automated verification (all green)
+
+- New: `Move` (position, same objects, saved order, no-op cases, out of range), output events only when the
+  running order changes, the pipeline follows a move and Rotate/Resize order changes the result (400x200 with
+  a 100-wide box: 100x200 one way, 50x100 the other); view model up/down, ends, skipping rowless steps, reload
+  still makes new rows; headless Ctrl+Up/Down (repeatable, focus stays on the row), buttons off at the ends, a
+  moved step's settings control kept; the relaunch test now moves Resize to the top and checks the order and
+  selection come back. Order-based tests rewritten for list/registration order.
+- Suite **703/703** on Windows and Linux (WSL). win-x64 AOT publish clean.
+- AOT build started on a **copy** of the user's settings (`--settings-path`), wrote it back unchanged in shape,
+  and closed cleanly. The real settings file was not touched (checksum unchanged).
+
+### Still to do
+
+- [ ] User's manual verification (PLAN.md, Slice 18c): move steps with the buttons and with Ctrl+Up/Down (held
+  down or pressed repeatedly); the image updates; e.g. Rotate 90° before and after Resize (with a non-square
+  box) gives different results; the order survives a restart; both orientations.

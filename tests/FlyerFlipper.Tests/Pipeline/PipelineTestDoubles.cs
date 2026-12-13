@@ -5,13 +5,11 @@ using FlyerFlipper.Core.Pipeline;
 namespace FlyerFlipper.Tests.Pipeline;
 
 /// <summary>Records each call (source file name, input size) and optionally transforms the image.</summary>
-internal sealed class RecordingProcessor(int order, string name, Func<ProcessedImage, ProcessedImage>? transform = null) : IImageProcessor
+internal sealed class RecordingProcessor(string name, Func<ProcessedImage, ProcessedImage>? transform = null) : IImageProcessor
 {
     public ConcurrentQueue<(string FileName, int Width, int Height)> Calls { get; } = new();
 
     public string Name { get; } = name;
-
-    public int Order { get; } = order;
 
     /// <summary>Shared log across processors, to assert relative execution order.</summary>
     public ConcurrentQueue<string>? SharedLog { get; init; }

@@ -5,21 +5,20 @@ public sealed class ImageProcessingPipeline : IImageProcessingPipeline, IDisposa
     private readonly PipelineSteps? _steps;
 
     /// <summary>
-    /// Stages that are not the user's steps and always run, after them, in <see cref="IImageProcessor.Order"/>
-    /// sequence (such as the debug-only diagnostic logger). A pipeline made without steps is only these.
+    /// Stages that are not the user's steps and always run, after them, in DI registration order
+    /// (such as the debug-only diagnostic logger). A pipeline made without steps is only these.
     /// </summary>
     private readonly IImageProcessor[] _fixedStages;
 
     /// <summary>What runs now: the steps that are on, then the fixed stages. Swapped whole, never changed.</summary>
     private IImageProcessor[] _processors;
 
-    /// <summary>A pipeline of fixed stages only, run in <see cref="IImageProcessor.Order"/> sequence.</summary>
+    /// <summary>A pipeline of fixed stages only, run in the order given.</summary>
     public ImageProcessingPipeline(IEnumerable<IImageProcessor> fixedStages)
     {
         ArgumentNullException.ThrowIfNull(fixedStages);
 
-        // OrderBy is stable, so equal Order values keep DI registration order.
-        _fixedStages = fixedStages.OrderBy(static p => p.Order).ToArray();
+        _fixedStages = [.. fixedStages];
         _processors = _fixedStages;
 
         foreach (var configurable in _fixedStages.OfType<IConfigurableImageProcessor>())

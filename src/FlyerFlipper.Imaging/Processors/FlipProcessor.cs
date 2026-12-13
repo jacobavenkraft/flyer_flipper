@@ -15,8 +15,6 @@ public sealed class FlipProcessor : IConfigurableImageProcessor, IDisposable
         _settings.Changed += OnSettingsChanged;
     }
 
-    public int Order => ProcessorOrder.Flip;
-
     public string SettingsId => ProcessorTypeIds.Flip;
 
     public event EventHandler? SettingsChanged;

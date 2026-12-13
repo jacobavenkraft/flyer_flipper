@@ -22,14 +22,14 @@ public class ImageProcessingPipelineTests
     }
 
     [Fact]
-    public void Processors_RunInOrderValue_NotRegistrationOrder()
+    public void FixedStages_RunInTheOrderGiven()
     {
         var log = new ConcurrentQueue<string>();
         var pipeline = new ImageProcessingPipeline(
         [
-            new RecordingProcessor(30, "third") { SharedLog = log },
-            new RecordingProcessor(10, "first") { SharedLog = log },
-            new RecordingProcessor(20, "second") { SharedLog = log },
+            new RecordingProcessor("first") { SharedLog = log },
+            new RecordingProcessor("second") { SharedLog = log },
+            new RecordingProcessor("third") { SharedLog = log },
         ]);
 
         pipeline.Process(Input());
@@ -39,28 +39,11 @@ public class ImageProcessingPipelineTests
     }
 
     [Fact]
-    public void EqualOrderValues_KeepRegistrationOrder()
-    {
-        var log = new ConcurrentQueue<string>();
-        var pipeline = new ImageProcessingPipeline(
-        [
-            new RecordingProcessor(5, "a") { SharedLog = log },
-            new RecordingProcessor(5, "b") { SharedLog = log },
-            new RecordingProcessor(1, "before") { SharedLog = log },
-            new RecordingProcessor(5, "c") { SharedLog = log },
-        ]);
-
-        pipeline.Process(Input());
-
-        Assert.Equal(["before", "a", "b", "c"], log);
-    }
-
-    [Fact]
     public void EachProcessor_ReceivesPreviousOutput()
     {
-        var halve = new RecordingProcessor(1, "halve", TestImages.Halve);
-        var observe = new RecordingProcessor(2, "observe");
-        var pipeline = new ImageProcessingPipeline([observe, halve]);
+        var halve = new RecordingProcessor("halve", TestImages.Halve);
+        var observe = new RecordingProcessor("observe");
+        var pipeline = new ImageProcessingPipeline([halve, observe]);
 
         var output = pipeline.Process(Input(40, 20));
 
@@ -73,7 +56,7 @@ public class ImageProcessingPipelineTests
     [Fact]
     public void AlreadyCancelled_Throws_WithoutRunningProcessors()
     {
-        var processor = new RecordingProcessor(1, "p");
+        var processor = new RecordingProcessor("p");
         var pipeline = new ImageProcessingPipeline([processor]);
         using var cts = new CancellationTokenSource();
         cts.Cancel();
@@ -86,12 +69,12 @@ public class ImageProcessingPipelineTests
     public void CancelledDuringAProcessor_StopsBeforeTheNext()
     {
         using var cts = new CancellationTokenSource();
-        var cancelling = new RecordingProcessor(1, "cancels", image =>
+        var cancelling = new RecordingProcessor("cancels", image =>
         {
             cts.Cancel();
             return image;
         });
-        var later = new RecordingProcessor(2, "later");
+        var later = new RecordingProcessor("later");
         var pipeline = new ImageProcessingPipeline([cancelling, later]);
 
         Assert.Throws<OperationCanceledException>(() => pipeline.Process(Input(), cts.Token));
@@ -103,7 +86,7 @@ public class ImageProcessingPipelineTests
     public void CancelledDuringLastProcessor_StillThrows()
     {
         using var cts = new CancellationTokenSource();
-        var pipeline = new ImageProcessingPipeline([new RecordingProcessor(1, "cancels", image =>
+        var pipeline = new ImageProcessingPipeline([new RecordingProcessor("cancels", image =>
         {
             cts.Cancel();
             return image;
@@ -138,10 +121,10 @@ public class ImageProcessingPipelineTests
     [Fact]
     public void ProcessorsEnumerable_IsSnapshotAtConstruction()
     {
-        var processors = new List<IImageProcessor> { new RecordingProcessor(1, "only") };
+        var processors = new List<IImageProcessor> { new RecordingProcessor("only") };
         var pipeline = new ImageProcessingPipeline(processors);
 
-        processors.Add(new RecordingProcessor(2, "added later"));
+        processors.Add(new RecordingProcessor("added later"));
 
         Assert.Single(pipeline.Processors);
     }

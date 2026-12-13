@@ -106,6 +106,42 @@ public sealed class PipelineSteps : IDisposable
         Replace([.. steps]);
     }
 
+    /// <summary>
+    /// Moves a step to <paramref name="index"/> (its position once moved), keeping every step as it is
+    /// (decision 32e). Returns false, changing nothing, when there is no such step or it is already there.
+    /// Raises <see cref="OutputChanged"/> only when the order of the steps that run changes: moving a step
+    /// that is off, or past only steps that are off, gives the same images.
+    /// </summary>
+    public bool Move(Guid stepId, int index)
+    {
+        var from = Array.FindIndex(_steps, s => s.Id == stepId);
+        if (from < 0 || from == index)
+        {
+            return false;
+        }
+
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, _steps.Length);
+
+        var running = Running(_steps);
+        var steps = _steps.ToList();
+        var step = steps[from];
+        steps.RemoveAt(from);
+        steps.Insert(index, step);
+        _steps = [.. steps];
+
+        StepsChanged?.Invoke(this, EventArgs.Empty);
+        if (!running.SequenceEqual(Running(_steps)))
+        {
+            OutputChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        Changed?.Invoke(this, EventArgs.Empty);
+        return true;
+
+        static PipelineStep[] Running(PipelineStep[] steps) => Array.FindAll(steps, static s => s.Runs);
+    }
+
     /// <summary>The steps as they would be saved.</summary>
     public IReadOnlyList<PipelineStepSettings> Capture()
         => [.. _steps.Select(static s => new PipelineStepSettings(s.Id, s.TypeId, s.IsEnabled, s.CaptureOptions()))];

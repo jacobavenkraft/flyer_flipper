@@ -19,8 +19,6 @@ public sealed class ResizeProcessor : IConfigurableImageProcessor, IDisposable
         _settings.Changed += OnSettingsChanged;
     }
 
-    public int Order => ProcessorOrder.Resize;
-
     public string SettingsId => ProcessorTypeIds.Resize;
 
     public event EventHandler? SettingsChanged;

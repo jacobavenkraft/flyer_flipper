@@ -231,6 +231,11 @@ public class SettingsPersistenceUiTests
             first.App.StepOf(ProcessorTypeIds.Resize).IsEnabled = true;
             first.App.ResizeSettings.Update(new ResizeOptions(500, 400));
             Assert.True(first.App.PipelineList.SelectByName("Resize"));
+            while (first.App.PipelineList.MoveUpCommand.CanExecute(null))
+            {
+                first.App.PipelineList.MoveUpCommand.Execute(null); // to the top (Slice 18c)
+            }
+
             first.App.Viewport.ShowSingle(4);
             first.Window!.Position = new PixelPoint(70, 60);
             first.Window.Width = 1111;
@@ -245,7 +250,9 @@ public class SettingsPersistenceUiTests
 
         Assert.Equal(LayoutOrientation.Horizontal, second.App.Layout.Orientation);
         Assert.Equal(ViewportScaleMode.FitWithoutEnlarging, second.App.Viewport.ScaleMode);
-        Assert.Equal([ProcessorTypeIds.Grayscale, ProcessorTypeIds.Resize], second.App.Steps.Steps.Where(s => s.IsEnabled).Select(s => s.TypeId));
+        Assert.Equal([ProcessorTypeIds.Resize, ProcessorTypeIds.Grayscale], second.App.Steps.Steps.Where(s => s.IsEnabled).Select(s => s.TypeId));
+        Assert.Equal(ProcessorTypeIds.Resize, second.App.Steps.Steps[0].TypeId);
+        Assert.Equal(0, second.App.PipelineList.SelectedIndex);
         Assert.Equal(new ResizeOptions(500, 400), second.App.ResizeSettings.Current);
         Assert.Equal("Resize", second.App.PipelineList.SelectedName);
         Assert.Equal(AppHarness.Folder, second.App.ImageSource.FolderPath);
