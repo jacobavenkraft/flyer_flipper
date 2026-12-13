@@ -174,12 +174,12 @@ public class SettingsPersistenceUiTests
     {
         public Session(string settingsPath, int imageCount)
         {
-            App = new AppHarness();
+            App = new AppHarness(new JsonPresetStore(JsonPresetStore.FolderBeside(settingsPath)));
             App.SetImages(imageCount);
             Store = new JsonSettingsStore(settingsPath);
             Tracker = new WindowPlacementTracker();
             Coordinator = new SettingsCoordinator(
-                Store, App.Catalog, App.Layout, App.Viewport, App.Steps, App.ImageSource, App.PipelineList, Tracker, App.Export, TimeProvider.System);
+                Store, App.Catalog, App.Layout, App.Viewport, App.Steps, App.Presets, App.ImageSource, App.PipelineList, Tracker, App.Export, TimeProvider.System);
         }
 
         public AppHarness App { get; }
@@ -357,5 +357,46 @@ public class SettingsPersistenceUiTests
         Assert.Equal(
             ["Invert 2"],
             second.App.Steps.Steps.Where(s => s.IsEnabled).Select(s => s.DisplayName));
+    }
+
+    [AvaloniaFact]
+    public async Task Relaunch_KeepsThePresets_AndTheCurrentPreset_WithItsEditedMark()
+    {
+        using var temp = new TempDirectory();
+        var settingsPath = Path.Combine(temp.Path, "settings.json");
+
+        using (var first = new Session(settingsPath, imageCount: 2))
+        {
+            await first.StartAsync();
+            first.App.StepOf(ProcessorTypeIds.Warp).IsEnabled = true;
+            first.App.PresetNameDialog.Answers.Enqueue("Wavy");
+            await first.App.PresetsViewModel.SaveAsCommand.ExecuteAsync(null);
+            first.App.StepOf(ProcessorTypeIds.Flip).IsEnabled = true; // edited since
+            Dispatcher.UIThread.RunJobs();
+            first.Exit();
+        }
+
+        Assert.True(File.Exists(Path.Combine(temp.Path, "presets", "Wavy.json")));
+        Assert.Contains("\"preset\": \"Wavy\"", File.ReadAllText(settingsPath));
+
+        using (var second = new Session(settingsPath, imageCount: 2))
+        {
+            await second.StartAsync();
+            Assert.Equal("Wavy*", second.App.PresetsViewModel.ButtonText);
+            Assert.True(second.App.StepOf(ProcessorTypeIds.Flip).IsEnabled); // the steps as left, not the preset's
+
+            second.App.PresetsViewModel.LoadCommand.Execute("Wavy");
+            Assert.Equal("Wavy", second.App.PresetsViewModel.ButtonText);
+            Assert.False(second.App.StepOf(ProcessorTypeIds.Flip).IsEnabled);
+            Dispatcher.UIThread.RunJobs();
+            second.Exit();
+        }
+
+        // Deleted outside the app: no preset is current any more, and the steps stay as they were.
+        File.Delete(Path.Combine(temp.Path, "presets", "Wavy.json"));
+        using var third = new Session(settingsPath, imageCount: 2);
+        await third.StartAsync();
+        Assert.Equal("Presets", third.App.PresetsViewModel.ButtonText);
+        Assert.True(third.App.StepOf(ProcessorTypeIds.Warp).IsEnabled);
     }
 }

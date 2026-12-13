@@ -383,7 +383,7 @@ Per decision 31. A small UI change requested by the user before the next planned
 
 ---
 
-### Slices 18a–18f — Fully customizable pipeline (designed 2026-12-06; 18a done and approved 2026-12-11; 18b done and approved 2026-12-12; 18c done and approved 2026-12-12; 18d done and approved 2026-12-13)
+### Slices 18a–18f — Fully customizable pipeline (designed 2026-12-06; 18a done and approved 2026-12-11; 18b done and approved 2026-12-12; 18c done and approved 2026-12-12; 18d done and approved 2026-12-13; 18e implemented, awaiting verification)
 
 Per decision 32. Small steps so each is easy to test, review and approve; each ends with the usual STOP gate.
 
@@ -426,6 +426,23 @@ Per decision 32. Small steps so each is easy to test, review and approve; each e
   *Manual check:* two or three Warps stacked in one image; removing and re-adding; everything survives a
   restart.
 - **18e — Named presets.** Save as, load, delete; one file per preset in a `presets` folder.
+  *As built (2026-12-13), with the user's choices:* a **Presets** button at the right end of the PROCESSING STEPS
+  heading line (it takes that line's height, so the controls panel is no taller). Its menu: **Save "name"** (only
+  when the current preset has been edited; saves over it without asking), **Save as…** (a small name dialog,
+  starting from the current preset's name; Save stays off, saying why, while the name can't be a file name; a name
+  already used, in any case, asks "Replace it?", and Cancel goes back to the name dialog), the saved presets
+  (click to load: replaces the steps at once, no question), and a **Delete** submenu (asks first). The button
+  shows the current preset (the last loaded or saved) with a `*` once the steps differ from it (type, on/off, name
+  and options of each step, in order; ids don't count, and undoing an edit clears the mark). The current preset
+  is remembered (`preset` in `settings.json`) and compared with its file at startup; if the file is gone or
+  damaged, no preset is current. A damaged preset is still listed; loading it reports the error in the status
+  bubble and leaves the steps as they were. Files: `presets/<name>.json` beside `settings.json` (so beside a
+  `--settings-path` copy too), `{"version": 1, "steps": [...]}` with steps as in the settings file. Names: those
+  of a Windows file name everywhere (no `\ / : * ? " < > |`, no trailing period, no reserved device names, at
+  most 100 characters), trimmed, matched ignoring case. The menu is kept filled at all times: on a real window an
+  empty menu flyout does not open (the first build filled it only on opening, so the button did nothing). It is one
+  collection refilled in place: the open menu keeps the list it was first given, so a new list each time left it
+  showing the presets as they were at the first opening.
   *Manual check:* save, change, load back; presets survive a restart; a damaged preset file is reported, not
   fatal.
 - **18f — Drag-and-drop reorder (optional).** Drag steps within the list.

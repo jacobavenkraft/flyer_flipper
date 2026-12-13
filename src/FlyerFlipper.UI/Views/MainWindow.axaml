@@ -114,9 +114,19 @@
             <views:ImageSourceView DockPanel.Dock="Top" DataContext="{Binding ImageSource}"/>
 
             <StackPanel x:Name="PipelineHeader" DockPanel.Dock="Top">
-              <Border x:Name="SectionDivider" Height="1" Margin="0,12,0,12"
+              <!--
+                The Presets button shares the heading's line and adds no height (decision 32i). 4 px of the gap
+                above the heading and 5 px of the gap below move inside the line, as the heading's margin; the
+                button, laid over the heading on the right, stretches to the line's height, so it is centred on
+                the text (to half a pixel). Gaps as before: 12 px from the divider, 6 px to the list.
+              -->
+              <Border x:Name="SectionDivider" Height="1" Margin="0,12,0,8"
                       Background="{DynamicResource SystemChromeDisabledLowColor}"/>
-              <TextBlock x:Name="PipelineHeading" Classes="sectionHeading" Text="PROCESSING STEPS"/>
+              <Panel x:Name="PipelineHeadingLine" Margin="0,0,0,1">
+                <TextBlock x:Name="PipelineHeading" Classes="sectionHeading" Text="PROCESSING STEPS"
+                           Margin="0,4,0,5" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+                <views:PresetsButton HorizontalAlignment="Right" DataContext="{Binding Presets}"/>
+              </Panel>
             </StackPanel>
             <views:PipelineListView DataContext="{Binding PipelineList}"/>
           </DockPanel>

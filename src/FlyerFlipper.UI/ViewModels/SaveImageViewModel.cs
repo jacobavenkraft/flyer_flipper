@@ -12,7 +12,7 @@ namespace FlyerFlipper.UI.ViewModels;
 /// File → Save Image As… (decision 28f): writes the current image (the one shown in single view, or the selected thumbnail in the grid), fully processed, to a
 /// file the user picks. Also owns the short-lived status message shown over the viewport.
 /// </summary>
-public sealed partial class SaveImageViewModel : ObservableObject, IDisposable
+public sealed partial class SaveImageViewModel : ObservableObject, IStatusMessages, IDisposable
 {
     /// <summary>How long a "Saved" message stays up. Errors stay until the next save.</summary>
     public static readonly TimeSpan SuccessMessageDuration = TimeSpan.FromSeconds(4);
@@ -167,7 +167,7 @@ public sealed partial class SaveImageViewModel : ObservableObject, IDisposable
         IsError = false;
     }
 
-    private void ShowError(string message) => ShowMessage(message, isError: true, autoHide: false);
+    public void ShowError(string message) => ShowMessage(message, isError: true, autoHide: false);
 
     private void ShowMessage(string message, bool isError, bool autoHide)
     {

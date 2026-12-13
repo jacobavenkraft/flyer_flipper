@@ -3,6 +3,7 @@ using System.Diagnostics;
 using FlyerFlipper.Core.Export;
 using FlyerFlipper.Core.Layout;
 using FlyerFlipper.Core.Pipeline;
+using FlyerFlipper.Core.Presets;
 using FlyerFlipper.Core.Settings;
 using FlyerFlipper.Core.Source;
 using FlyerFlipper.Core.Viewport;
@@ -25,6 +26,7 @@ public sealed class SettingsCoordinator : IDisposable
     private readonly ILayoutModeService _layout;
     private readonly IViewportModeService _viewport;
     private readonly PipelineSteps _steps;
+    private readonly PipelinePresets _presets;
     private readonly ImageSourceViewModel _imageSource;
     private readonly PipelineListViewModel _pipelineList;
     private readonly IWindowPlacementSource _windowPlacement;
@@ -43,6 +45,7 @@ public sealed class SettingsCoordinator : IDisposable
         ILayoutModeService layout,
         IViewportModeService viewport,
         PipelineSteps steps,
+        PipelinePresets presets,
         ImageSourceViewModel imageSource,
         PipelineListViewModel pipelineList,
         IWindowPlacementSource windowPlacement,
@@ -54,6 +57,7 @@ public sealed class SettingsCoordinator : IDisposable
         _layout = layout;
         _viewport = viewport;
         _steps = steps;
+        _presets = presets;
         _imageSource = imageSource;
         _pipelineList = pipelineList;
         _windowPlacement = windowPlacement;
@@ -96,6 +100,9 @@ public sealed class SettingsCoordinator : IDisposable
         {
             _steps.LoadLegacy(_loaded.Processors);
         }
+
+        // After the steps, so the edited mark compares the restored steps with the preset's file.
+        _presets.Restore(_loaded.Preset);
 
         _export.Current = _loaded.Export ?? new ExportSettings();
         _imageSource.ApplySettings(_loaded.Source ?? new SourceSettings());
@@ -180,6 +187,7 @@ public sealed class SettingsCoordinator : IDisposable
             Export = _export.Current,
             Source = _imageSource.Settings,
             Pipeline = _steps.Capture(),
+            Preset = _presets.CurrentName,
         };
     }
 
@@ -224,6 +232,7 @@ public sealed class SettingsCoordinator : IDisposable
         _imageSource.SettingsChanged += OnChanged;
         _pipelineList.PropertyChanged += OnPipelineListPropertyChanged;
         _steps.Changed += OnChanged;
+        _presets.CurrentChanged += OnChanged;
     }
 
     private void OnChanged(object? sender, EventArgs e) => ScheduleSave();
@@ -312,5 +321,6 @@ public sealed class SettingsCoordinator : IDisposable
         _imageSource.SettingsChanged -= OnChanged;
         _pipelineList.PropertyChanged -= OnPipelineListPropertyChanged;
         _steps.Changed -= OnChanged;
+        _presets.CurrentChanged -= OnChanged;
     }
 }

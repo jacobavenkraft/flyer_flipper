@@ -56,11 +56,36 @@ public sealed class PipelineSteps : IDisposable
     /// </summary>
     public event EventHandler? Changed;
 
-    /// <summary>Replaces the steps with saved ones (settings version 2).</summary>
+    /// <summary>Replaces the steps with saved ones (settings version 2, or a preset).</summary>
     public void Load(IEnumerable<PipelineStepSettings> saved)
     {
         ArgumentNullException.ThrowIfNull(saved);
+        Replace(Build(saved));
+    }
 
+    /// <summary>
+    /// The saved steps as <see cref="Capture"/> would give them back once loaded: each step's options go through its
+    /// processor, which fills in what the file left out and drops what it does not know. Changes nothing.
+    /// </summary>
+    public IReadOnlyList<PipelineStepSettings> Normalize(IEnumerable<PipelineStepSettings> saved)
+    {
+        ArgumentNullException.ThrowIfNull(saved);
+        var steps = Build(saved);
+        try
+        {
+            return Capture(steps);
+        }
+        finally
+        {
+            foreach (var step in steps)
+            {
+                step.Dispose();
+            }
+        }
+    }
+
+    private PipelineStep[] Build(IEnumerable<PipelineStepSettings> saved)
+    {
         var ids = new HashSet<Guid>();
         var steps = new List<PipelineStep>();
         foreach (var entry in saved)
@@ -79,7 +104,7 @@ public sealed class PipelineSteps : IDisposable
             steps.Add(CreateStep(id, entry.Type, enabled, entry.Options, entry.Label));
         }
 
-        Replace([.. steps]);
+        return [.. steps];
     }
 
     /// <summary>
@@ -242,8 +267,10 @@ public sealed class PipelineSteps : IDisposable
     }
 
     /// <summary>The steps as they would be saved.</summary>
-    public IReadOnlyList<PipelineStepSettings> Capture()
-        => [.. _steps.Select(static s => new PipelineStepSettings(s.Id, s.TypeId, s.IsEnabled, s.CaptureOptions(), s.Label))];
+    public IReadOnlyList<PipelineStepSettings> Capture() => Capture(_steps);
+
+    private static PipelineStepSettings[] Capture(PipelineStep[] steps)
+        => [.. steps.Select(static s => new PipelineStepSettings(s.Id, s.TypeId, s.IsEnabled, s.CaptureOptions(), s.Label))];
 
     /// <summary>
     /// On/off as saved before Slice 18b: the options' own <c>enabled</c>. Missing, or not a boolean, is off.

@@ -3,6 +3,7 @@ using FlyerFlipper.Core.Application;
 using FlyerFlipper.Core.Export;
 using FlyerFlipper.Core.Layout;
 using FlyerFlipper.Core.Pipeline;
+using FlyerFlipper.Core.Presets;
 using FlyerFlipper.Core.Processors;
 using FlyerFlipper.Core.Source;
 using FlyerFlipper.Core.Viewport;
@@ -48,6 +49,7 @@ internal static class Program
         }
 
         builder.Services.AddSingleton<PipelineSteps>();
+        builder.Services.AddSingleton<PipelinePresets>();
         builder.Services.AddSingleton<IImageProcessingPipeline>(static sp => new ImageProcessingPipeline(
             sp.GetRequiredService<PipelineSteps>(), sp.GetServices<IImageProcessor>()));
 

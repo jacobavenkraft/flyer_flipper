@@ -49,6 +49,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         SingleImageViewModel singleImage,
         PipelineListViewModel pipelineList,
         SaveImageViewModel saveImage,
+        PresetsViewModel presets,
         IExportDialog exportDialog)
     {
         _layoutMode = layoutMode;
@@ -60,6 +61,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         SingleImage = singleImage;
         PipelineList = pipelineList;
         SaveImage = saveImage;
+        Presets = presets;
         ApplyOrientation(layoutMode.Orientation);
         _layoutMode.OrientationChanged += OnOrientationChanged;
         _viewport.ModeChanged += OnViewportModeChanged;
@@ -76,6 +78,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public PipelineListViewModel PipelineList { get; }
 
     public SaveImageViewModel SaveImage { get; }
+
+    /// <summary>The Presets button on the steps' heading (decision 32i).</summary>
+    public PresetsViewModel Presets { get; }
 
     public bool IsGridMode => _viewport.Mode == ViewportMode.Grid;
 

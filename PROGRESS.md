@@ -41,6 +41,7 @@ publish clean.
 **Slice 18b (the list replaces the tabs): DONE — committed (`e5d68ba`) and approved by the user 2026-12-12.** Suite at **693/693**.
 **Slice 18c (reorder): DONE — committed (`c71586c`) and approved by the user 2026-12-12.** Suite at **703/703**.
 **Slice 18d (add, remove, duplicate, rename): DONE — committed (`f6ac699`) and approved by the user 2026-12-13.** Suite at **733/733** on Windows and Linux (WSL); win-x64 AOT publish clean. Rename typing bug (found in the user's check) fixed, see the 18d section.
+**Slice 18e (named presets): IMPLEMENTED 2026-12-13 — awaiting the user's manual verification; not committed.** Suite at **802/802** on Windows and Linux (WSL); win-x64 AOT publish clean. Fixed after the user's checks: the Presets button opened nothing, then the menu did not show presets saved while the app ran (see the 18e section).
 **To investigate once the Slice 18 series is finished (user, 2026-12-12)** — not yet looked into; see PLAN.md "After Slice 18":
 1. **Thumbnails processed far beyond what is visible.** At startup, and again every time the processors change, 1800+ thumbnails seem to be processed, though the grid is virtualized. Expected: only the visible page, plus perhaps a page or two above and below.
 2. **Export does not look parallel.** In the debugger, image after image is processed on the same thread; expected several images processing on several threads at once.
@@ -2277,3 +2278,81 @@ is inline in the list.
   menu (lands after the selected step, on); duplicate (button and Ctrl+D); remove (button and Delete) and add
   back; rename (F2 and double-click; Enter, Escape, clicking away); everything survives a restart; both
   orientations; remove every step and add one back.
+
+## Slice 18e — named presets (implemented 2026-12-13; awaiting verification)
+
+Design choices (the user's, 2026-12-13): a **Presets** button on the PROCESSING STEPS heading line (not a row
+above the list, which would cost height, nor a menu-bar menu); Save as… asks for the name in a **small dialog**;
+a name already used **asks to replace** (Cancel goes back to the name dialog); **loading happens at once**;
+**deleting asks first**; the button shows the **current preset's name with a `*`** once the steps differ from it,
+remembered across restarts; a menu item **Save "name"** updates the current preset in one click; a **damaged
+preset is reported when loaded** (status bubble), not marked in the menu.
+
+### What changed
+
+- **Core:** `Presets/IPresetStore` (list, load, save, delete; names matched ignoring case) and
+  `PresetLoadException`; `PresetNames` (Windows file-name rules everywhere, trimmed, at most 100 characters);
+  `PresetFile` (`version`, `steps`); `PipelinePresets` (save, load, delete, `Find`, `Restore` at startup, and the
+  current preset with `IsModified`, kept up to date from `PipelineSteps.Changed`; steps compared by type, on/off,
+  label and options, ids ignored). `PipelineSteps.Normalize` gives saved steps as they would be captured once
+  loaded (options through their processors), so a preset file that leaves options out is not an "edit".
+  `AppSettings.Preset` (left out when null).
+- **Infrastructure:** `JsonPresetStore`: `presets/<name>.json` beside the settings file (beside a
+  `--settings-path` copy too), written atomically; replacing "Mono" with "mono" leaves one file on a
+  case-sensitive file system; damaged, empty or unreadable files give a `PresetLoadException` naming the file.
+  `PresetFile` added to the source-generated JSON context (AOT).
+- **UI:** `PresetsViewModel` (button text, quick save, save as with the replace loop, load, delete with
+  confirmation, errors to the status bubble through the new `IStatusMessages`, which `SaveImageViewModel`
+  implements); `PresetNameDialogWindow` (built in code like the choice dialog; Save off while the name can't be
+  used, saying why); `PresetsButton` (menu built each time it opens, from the folder as it is then; names shown as
+  plain text so an underscore is not an access key). The heading line is now a `Panel`: 4 px of the gap above
+  the heading and 5 px below moved inside it as the heading's margin, and the button stretches to that height, so
+  the controls panel is exactly as tall as before, whatever the font. `SettingsCoordinator` restores the current
+  preset after the steps and saves when it changes.
+
+### Automated verification (all green)
+
+- Model: save (trimmed, current, unedited), refused names, every kind of edit marks it edited and undoing clears
+  it, duplicate-then-remove is not an edit, load (any case, at once), damaged preset leaves steps and current
+  preset alone, delete (current or not), `Find`, `Restore` (same, edited, sparse file, gone, damaged),
+  `Normalize`.
+- Store (real files): folder beside the settings, file name and JSON shape, round trip, sorted list ignoring other
+  files, case-only rename leaves one file, delete, damaged files (four kinds) listed but not loadable, bad names.
+  Name rules (allowed and refused, with reasons).
+- View model: button text and `*`, save as (starting name, replace question, Cancel back to the name, Replace),
+  cancelled dialog, quick save, load at once, damaged preset to the status bubble, delete asks, failures
+  reported, refresh.
+- Headless: the button sits on the heading line, the gaps from the divider to the list are unchanged, it fills the
+  line centred on the heading, and a real click near its top edge opens the menu; menu with no presets; menu with
+  presets (quick save when edited, underscore shown as is, Delete submenu, click loads); damaged preset in the
+  status bubble; the name dialog (focus and selection, Enter trims, Save off with the reason, Escape cancels).
+  Relaunch: preset file and `preset` written, `name*` after a restart with the steps as left, load, and a preset
+  deleted outside the app is no longer current. Coordinator: restore, save on change, cleared on delete.
+- **Fix after the user's first check: the Presets button did nothing.** The menu was only filled as it opened, and
+  on a real window a menu flyout with no items does not open at all (the headless platform opens it anyway, so the
+  tests passed). The menu is now kept filled from the view model at all times (rebuilt when the names, or the
+  quick save, change), and the folder is still re-read on opening. `PresetsViewModel.Refresh` only replaces the
+  names when they differ. Reproduced and confirmed fixed in the real app through Windows UI Automation (on a
+  settings copy): before, pressing the button opened nothing; after, the menu shows Save as…, "No saved presets"
+  and Delete. The button also gets an accessible name ("Presets"). New headless tests: the menu has items before
+  it is ever opened; a preset added outside the app is listed when the menu opens. Suite **801/801** on Windows
+  and WSL; AOT publish clean.
+- **Fix after the user's second check: presets saved while the app ran did not show in the menu** (only after a
+  restart). Each rebuild handed the flyout a new list, but the open menu keeps showing the list it was first given.
+  Now the button owns one `ObservableCollection` as the menu's items and refills it in place. The headless tests
+  had checked the flyout's own items, not what the open menu shows; they now read the open menu's presenter (new
+  test: save, reopen, save again, reopen, as the user did). Menu items showing a name also get it as their
+  accessible name. Confirmed in the real app through UI Automation on a settings copy: presets added while it
+  ran appeared at the next opening each time, with Delete enabled. Suite **802/802** on Windows and WSL; AOT
+  publish clean.
+- Suite **799/799** on Windows and Linux (WSL). win-x64 AOT publish clean. The AOT build started on a **copy** of
+  the user's settings, seeded with a preset file and `"preset"` naming it: it read the preset at startup and wrote
+  the settings back still naming it. The real settings file was not touched, and no real presets folder was made.
+
+### Still to do
+
+- [ ] User's manual verification (PLAN.md, Slice 18e): save a preset, change the steps (the button gains a `*`),
+  load it back (at once); Save "name" after an edit; Save as with an existing name (replace and cancel); delete
+  (asks); presets and the current one survive a restart; a damaged preset file (edit one in the `presets` folder
+  beside `settings.json` to break it) is reported when loaded, not fatal; the heading line looks right in both
+  orientations and the grid keeps its full thumbnail row.

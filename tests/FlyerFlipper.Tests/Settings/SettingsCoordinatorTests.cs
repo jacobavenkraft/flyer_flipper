@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using FlyerFlipper.Core.Export;
 using FlyerFlipper.Core.Layout;
 using FlyerFlipper.Core.Pipeline;
+using FlyerFlipper.Core.Presets;
 using FlyerFlipper.Core.Processors;
 using FlyerFlipper.Core.Settings;
 using FlyerFlipper.Core.Source;
@@ -76,8 +77,9 @@ public class SettingsCoordinatorTests
             ImageSource = new ImageSourceViewModel(Catalog, new StubFolderPicker());
             Steps = new PipelineSteps(BuiltInProcessorTypes.Create().Where(t => t.TypeId is ProcessorTypeIds.Grayscale or ProcessorTypeIds.Resize));
             PipelineList = new PipelineListViewModel(Steps, [new TypeOnlyProvider(ProcessorTypeIds.Grayscale), new TypeOnlyProvider(ProcessorTypeIds.Resize)], Layout);
+            Presets = new PipelinePresets(Steps, PresetStore);
             Coordinator = new SettingsCoordinator(
-                Store, Catalog, Layout, Viewport, Steps, ImageSource, PipelineList, Window, Export, Time);
+                Store, Catalog, Layout, Viewport, Steps, Presets, ImageSource, PipelineList, Window, Export, Time);
         }
 
         /// <summary>The query of the most recent load.</summary>
@@ -94,6 +96,10 @@ public class SettingsCoordinatorTests
         public ViewportModeService Viewport { get; }
 
         public PipelineSteps Steps { get; }
+
+        public InMemoryPresetStore PresetStore { get; } = new();
+
+        public PipelinePresets Presets { get; }
 
         /// <summary>The settings of the first step of each type; looked up each time, as loading replaces the steps.</summary>
         public ProcessorSettings<GrayscaleOptions> GrayscaleSettings => SettingsOf<GrayscaleOptions>(ProcessorTypeIds.Grayscale);
@@ -137,6 +143,7 @@ public class SettingsCoordinatorTests
         public void Dispose()
         {
             Coordinator.Dispose();
+            Presets.Dispose();
             PipelineList.Dispose();
             Steps.Dispose();
             Viewport.Dispose();
@@ -150,6 +157,29 @@ public class SettingsCoordinatorTests
     }
 
     private static PipelineStepSettings Step(AppSettings saved, string type) => saved.Pipeline!.Single(s => s.Type == type);
+
+    // ---- Presets (decision 32i, Slice 18e) --------------------------------------------------------
+
+    [Fact]
+    public void TheCurrentPreset_IsRestoredAgainstItsFile_AndSavedWhenItChanges() => SingleThreadedContext.Run(async () =>
+    {
+        using var f = new Fixture(new AppSettings { Preset = "Base" });
+        f.PresetStore.Presets["Base"] = [new PipelineStepSettings(Guid.NewGuid(), ProcessorTypeIds.Resize, true, default)];
+        await f.StartAsync();
+
+        Assert.Equal("Base", f.Presets.CurrentName);
+        Assert.True(f.Presets.IsModified); // the restored steps are the defaults, not the preset's
+        Assert.Equal("Base", f.Coordinator.Capture().Preset);
+
+        f.Presets.Load("Base");
+        await f.ElapseSaveDelayAsync();
+        Assert.Equal("Base", f.Store.Stored.Preset);
+        Assert.Equal([ProcessorTypeIds.Resize], f.Store.Stored.Pipeline!.Select(s => s.Type));
+
+        f.Presets.Delete("Base");
+        await f.ElapseSaveDelayAsync();
+        Assert.Null(f.Store.Stored.Preset);
+    });
 
     // ---- Pipeline steps (decision 32, Slice 18a) --------------------------------------------------
 

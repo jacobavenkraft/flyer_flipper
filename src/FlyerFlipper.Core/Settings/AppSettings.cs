@@ -56,6 +56,10 @@ public sealed record AppSettings
     /// <summary>The pipeline's steps in order (decision 32). Null in files written before version 2.</summary>
     public IReadOnlyList<PipelineStepSettings>? Pipeline { get; init; }
 
+    /// <summary>The preset last loaded or saved (decision 32i), shown with an edited mark once the steps differ.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Preset { get; init; }
+
     /// <summary>
     /// Each processor's settings JSON keyed by its type id, as written before version 2; read only to build the
     /// pipeline when <see cref="Pipeline"/> is missing. No longer written.

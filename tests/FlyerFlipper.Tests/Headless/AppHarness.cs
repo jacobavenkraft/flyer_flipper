@@ -7,6 +7,7 @@ using FlyerFlipper.Core.Layout;
 using FlyerFlipper.Core.Source;
 using Avalonia.Media.Imaging;
 using FlyerFlipper.Core.Pipeline;
+using FlyerFlipper.Core.Presets;
 using FlyerFlipper.Core.Processors;
 using FlyerFlipper.Core.Store;
 using FlyerFlipper.Core.Viewport;
@@ -33,7 +34,8 @@ internal sealed class AppHarness : IDisposable
     private readonly Mock<IImageSource> _source = new();
     private IReadOnlyList<ImageReference> _images = [];
 
-    public AppHarness()
+    /// <param name="presetStore">Where presets are kept; in memory unless a test needs real files.</param>
+    public AppHarness(IPresetStore? presetStore = null)
     {
         _source.Setup(s => s.Enumerate(It.IsAny<ImageSourceQuery>(), It.IsAny<CancellationToken>()))
             // Like the real source: a blank format wildcard (no formats checked) selects nothing.
@@ -51,10 +53,21 @@ internal sealed class AppHarness : IDisposable
         PipelineList = new PipelineListViewModel(Steps, BuiltInProcessorControls.Create(), Layout);
         Writer = new ProcessedImageWriter(Loader, Pipeline, new SkiaImageEncoder());
         SaveImage = new SaveImageViewModel(Viewport, Writer, SaveFilePicker, Choices, Export, Time);
-        MainViewModel = new MainWindowViewModel(Layout, Viewport, Mock.Of<IApplicationShutdown>(), ImageSource, Grid, Single, PipelineList, SaveImage, ExportDialog);
+        PresetStore = presetStore ?? new InMemoryPresetStore();
+        Presets = new PipelinePresets(Steps, PresetStore);
+        PresetsViewModel = new PresetsViewModel(Presets, PresetNameDialog, Choices, SaveImage);
+        MainViewModel = new MainWindowViewModel(Layout, Viewport, Mock.Of<IApplicationShutdown>(), ImageSource, Grid, Single, PipelineList, SaveImage, PresetsViewModel, ExportDialog);
     }
 
     public PipelineSteps Steps { get; }
+
+    public IPresetStore PresetStore { get; }
+
+    public PipelinePresets Presets { get; }
+
+    public PresetsViewModel PresetsViewModel { get; }
+
+    public StubPresetNameDialog PresetNameDialog { get; } = new();
 
     // The settings of the first step of each type. Looked up each time: loading settings replaces the steps.
     public ProcessorSettings<GrayscaleOptions> GrayscaleSettings => SettingsOf<GrayscaleOptions>(ProcessorTypeIds.Grayscale);
@@ -161,6 +174,8 @@ internal sealed class AppHarness : IDisposable
     {
         Window?.Close();
         MainViewModel.Dispose();
+        PresetsViewModel.Dispose();
+        Presets.Dispose();
         SaveImage.Dispose();
         Single.Dispose();
         Grid.Dispose();

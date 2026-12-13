@@ -28,6 +28,11 @@ public static class UiServiceCollectionExtensions
         services.AddSingleton<SingleImageViewModel>();
         services.AddSingleton<PipelineListViewModel>();
         services.AddSingleton<SaveImageViewModel>();
+        services.AddSingleton<IStatusMessages>(static sp => sp.GetRequiredService<SaveImageViewModel>());
+
+        // Named presets (decision 32i).
+        services.AddSingleton<IPresetNameDialog, WindowPresetNameDialog>();
+        services.AddSingleton<PresetsViewModel>();
 
         // Export All (decision 28g): a fresh view model per dialog.
         services.AddTransient<ExportViewModel>();
