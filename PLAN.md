@@ -383,7 +383,7 @@ Per decision 31. A small UI change requested by the user before the next planned
 
 ---
 
-### Slices 18a–18f — Fully customizable pipeline (designed 2026-12-06; 18a done and approved 2026-12-11; 18b done and approved 2026-12-12; 18c implemented, awaiting verification)
+### Slices 18a–18f — Fully customizable pipeline (designed 2026-12-06; 18a done and approved 2026-12-11; 18b done and approved 2026-12-12; 18c done and approved 2026-12-12)
 
 Per decision 32. Small steps so each is easy to test, review and approve; each ends with the usual STOP gate.
 
@@ -422,6 +422,17 @@ Per decision 32. Small steps so each is easy to test, review and approve; each e
   *Manual check:* save, change, load back; presets survive a restart; a damaged preset file is reported, not
   fatal.
 - **18f — Drag-and-drop reorder (optional).** Drag steps within the list.
+
+**After Slice 18 — issues to investigate (raised by the user 2026-12-12).** Look into these once 18a–18f are done,
+before anything new:
+
+1. **Thumbnail processing ignores virtualization.** At startup, and on every processor change, 1800+ thumbnails
+   appear to be processed, though only the rows on screen have controls. Expected: the visible page, plus perhaps
+   one or two pages above and below. Check what the store queues (all thumbnails, decision 14?) against what the
+   grid's visible range asks for, and whether a settings change re-queues everything.
+2. **Export appears single-threaded.** In the debugger, image after image is processed on the same thread.
+   Expected several images processing at once on several threads. Check how Export All schedules its work and
+   whether something serializes it.
 
 ---
 

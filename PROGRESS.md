@@ -39,7 +39,11 @@ publish clean.
 **Slices 18a–18f (fully customizable pipeline): designed 2026-12-06 (PLAN.md decision 32).**
 **Slice 18a (step model under the hood): DONE — committed (`1d32ee2`) and approved by the user 2026-12-11.** Suite at **692/692**.
 **Slice 18b (the list replaces the tabs): DONE — committed (`e5d68ba`) and approved by the user 2026-12-12.** Suite at **693/693**.
-**Slice 18c (reorder): IMPLEMENTED 2026-12-12 — awaiting the user's manual verification; not committed.** Suite at **703/703** on Windows and Linux (WSL); win-x64 AOT publish clean.
+**Slice 18c (reorder): DONE — committed (`c71586c`) and approved by the user 2026-12-12.** Suite at **703/703**. Next: 18d (add, remove, duplicate, rename) — awaiting the user's go-ahead.
+**To investigate once the Slice 18 series is finished (user, 2026-12-12)** — not yet looked into; see PLAN.md "After Slice 18":
+1. **Thumbnails processed far beyond what is visible.** At startup, and again every time the processors change, 1800+ thumbnails seem to be processed, though the grid is virtualized. Expected: only the visible page, plus perhaps a page or two above and below.
+2. **Export does not look parallel.** In the debugger, image after image is processed on the same thread; expected several images processing on several threads at once.
+
 **Build machine note (2026-12-12):** a Visual Studio update replaced its own SDK 10.0.401 with 11.0.101, which broke the build against `global.json` (10.0.100, `latestFeature`). The user reinstalled SDK 10 standalone (now 10.0.405), which VS updates leave alone. The pin was kept deliberately (`LangVersion latest` would otherwise differ between Windows and WSL).
 
 Old Slice 7 status line, kept for the record:
@@ -2172,7 +2176,7 @@ Second customizable-pipeline slice (PLAN.md decision 32c, 32d). Also folds in th
 - [x] User's manual verification (PLAN.md, Slice 18b) — approved 2026-12-12 (including the panel headings and
   compact rows).
 
-## Slice 18c — reorder (implemented 2026-12-12; awaiting verification)
+## Slice 18c — reorder (DONE — approved 2026-12-12, commit `c71586c`)
 
 Third customizable-pipeline slice (PLAN.md decision 32e). Also retires `IImageProcessor.Order` (left over from 18a).
 
@@ -2208,6 +2212,4 @@ Third customizable-pipeline slice (PLAN.md decision 32e). Also retires `IImagePr
 
 ### Still to do
 
-- [ ] User's manual verification (PLAN.md, Slice 18c): move steps with the buttons and with Ctrl+Up/Down (held
-  down or pressed repeatedly); the image updates; e.g. Rotate 90° before and after Resize (with a non-square
-  box) gives different results; the order survives a restart; both orientations.
+- [x] User's manual verification (PLAN.md, Slice 18c) — approved 2026-12-12.
