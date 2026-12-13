@@ -399,4 +399,192 @@ public class PipelineStepsTests
         var resizeFirst = pipeline.Process(Image(400, 200)).Buffer;
         Assert.Equal((50, 100), (resizeFirst.Width, resizeFirst.Height));
     }
+
+    // ---- Adding, duplicating, removing, renaming (Slice 18d) -------------------------------------
+
+    private static string[] NamesOf(PipelineSteps steps) => [.. steps.Steps.Select(s => s.DisplayName)];
+
+    private static PipelineStep StepOf(PipelineSteps steps, string typeId) => steps.Steps.First(s => s.TypeId == typeId);
+
+    [Fact]
+    public void Add_PutsANewStepOfTheTypeAtTheIndex_TurnedOn_WithDefaultOptions()
+    {
+        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create());
+        steps.Load([]);
+        var (listChanges, outputChanges, saves) = (0, 0, 0);
+        steps.StepsChanged += (_, _) => listChanges++;
+        steps.OutputChanged += (_, _) => outputChanges++;
+        steps.Changed += (_, _) => saves++;
+
+        var warp = steps.Add(ProcessorTypeIds.Warp, 0);
+        var invert = steps.Add(ProcessorTypeIds.Invert, 0);
+
+        Assert.Equal([invert, warp], steps.Steps);
+        Assert.True(warp.IsEnabled);
+        Assert.Equal(new WarpOptions(), SettingsOf<WarpOptions>(warp).Current);
+        Assert.Equal("Warp", warp.DisplayName);
+        Assert.Null(warp.Label);
+        Assert.NotEqual(warp.Id, invert.Id);
+        Assert.Equal((2, 2, 2), (listChanges, outputChanges, saves));
+    }
+
+    [Fact]
+    public void Add_OfAnUnknownType_OrOutOfRange_Throws()
+    {
+        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create());
+
+        Assert.Throws<ArgumentException>(() => steps.Add("someplugin.sepia", 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => steps.Add(ProcessorTypeIds.Warp, steps.Steps.Count + 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => steps.Add(ProcessorTypeIds.Warp, -1));
+    }
+
+    [Fact]
+    public void NewStepsOfATypeAlreadyThere_AreNumbered_WithTheLowestFreeNumber()
+    {
+        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create()); // has one Warp
+
+        var warp2 = steps.Add(ProcessorTypeIds.Warp, 0);
+        var warp3 = steps.Add(ProcessorTypeIds.Warp, 0);
+        Assert.Equal(("Warp 2", "Warp 3"), (warp2.DisplayName, warp3.DisplayName));
+
+        steps.Remove(warp2.Id);
+        Assert.Equal("Warp 2", steps.Add(ProcessorTypeIds.Warp, 0).DisplayName);
+
+        // A renamed step frees its name: a new Warp is plain "Warp" again once nothing shows that name.
+        steps.Steps.Single(s => s.DisplayName == "Warp").Label = "Ripple";
+        Assert.Equal("Warp", steps.Add(ProcessorTypeIds.Warp, 0).DisplayName);
+    }
+
+    [Fact]
+    public void Duplicate_CopiesTheStepJustAfterIt_AsAStepOfItsOwn()
+    {
+        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create());
+        var warp = StepOf(steps, ProcessorTypeIds.Warp);
+        SettingsOf<WarpOptions>(warp).Update(new WarpOptions(intensityDegrees: 45));
+        warp.IsEnabled = true;
+        var index = steps.Steps.ToList().IndexOf(warp);
+        var outputChanges = 0;
+        steps.OutputChanged += (_, _) => outputChanges++;
+
+        var copy = steps.Duplicate(warp.Id)!;
+
+        Assert.Same(copy, steps.Steps[index + 1]);
+        Assert.NotEqual(warp.Id, copy.Id);
+        Assert.True(copy.IsEnabled);
+        Assert.Equal("Warp 2", copy.DisplayName);
+        Assert.Equal(new WarpOptions(intensityDegrees: 45), SettingsOf<WarpOptions>(copy).Current);
+        Assert.Equal(1, outputChanges); // a second Warp now runs
+
+        // Its own settings: changing the copy leaves the original alone.
+        SettingsOf<WarpOptions>(copy).Update(new WarpOptions(intensityDegrees: 90));
+        Assert.Equal(new WarpOptions(intensityDegrees: 45), SettingsOf<WarpOptions>(warp).Current);
+    }
+
+    [Fact]
+    public void Duplicate_OfAStepThatIsOff_DoesNotReprocess_AndOfAnUnknownOrUnavailableStep_DoesNothing()
+    {
+        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create());
+        var outputChanges = 0;
+        steps.OutputChanged += (_, _) => outputChanges++;
+
+        Assert.False(steps.Duplicate(StepOf(steps, ProcessorTypeIds.Flip).Id)!.IsEnabled);
+        Assert.Equal(0, outputChanges);
+
+        steps.Load([new(Guid.NewGuid(), "someplugin.sepia", true, default)]);
+        Assert.Null(steps.Duplicate(steps.Steps[0].Id));
+        Assert.Null(steps.Duplicate(Guid.NewGuid()));
+        Assert.Single(steps.Steps);
+    }
+
+    [Fact]
+    public void Remove_TakesTheStepOut_AndStopsListeningToIt()
+    {
+        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create());
+        var rotate = StepOf(steps, ProcessorTypeIds.Rotate);
+        var count = steps.Steps.Count;
+        var (outputChanges, saves) = (0, 0);
+        steps.OutputChanged += (_, _) => outputChanges++;
+        steps.Changed += (_, _) => saves++;
+
+        Assert.True(steps.Remove(rotate.Id));
+        Assert.Equal(count - 1, steps.Steps.Count);
+        Assert.DoesNotContain(rotate, steps.Steps);
+        Assert.Equal((0, 1), (outputChanges, saves)); // it was off: the same images
+
+        rotate.IsEnabled = true;
+        rotate.Label = "Gone";
+        Assert.Equal((0, 1), (outputChanges, saves));
+
+        Assert.False(steps.Remove(rotate.Id));
+    }
+
+    [Fact]
+    public void Remove_OfAStepThatRuns_Reprocesses_AndThePipelineDropsIt()
+    {
+        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create());
+        var invert = StepOf(steps, ProcessorTypeIds.Invert);
+        invert.IsEnabled = true;
+        using var pipeline = new ImageProcessingPipeline(steps, []);
+        Assert.Single(pipeline.Processors);
+        var changes = 0;
+        pipeline.SettingsChanged += (_, _) => changes++;
+
+        steps.Remove(invert.Id);
+
+        Assert.Equal(1, changes);
+        Assert.Empty(pipeline.Processors);
+    }
+
+    [Theory]
+    [InlineData("Big warp", "Big warp", "Big warp")]
+    [InlineData("  Big warp  ", "Big warp", "Big warp")]
+    [InlineData("", null, "Warp")]
+    [InlineData("   ", null, "Warp")]
+    [InlineData("Warp", null, "Warp")] // the type's own name is no label
+    public void Label_IsTrimmed_AndBlankOrTheTypesNameMeansNone(string typed, string? label, string shown)
+    {
+        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create());
+        var warp = StepOf(steps, ProcessorTypeIds.Warp);
+        warp.Label = "Something";
+
+        warp.Label = typed;
+
+        Assert.Equal(label, warp.Label);
+        Assert.Equal(shown, warp.DisplayName);
+    }
+
+    [Fact]
+    public void Renaming_IsSaved_ButDoesNotReprocess()
+    {
+        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create());
+        var warp = StepOf(steps, ProcessorTypeIds.Warp);
+        warp.IsEnabled = true;
+        var (outputChanges, saves, labelChanges) = (0, 0, 0);
+        steps.OutputChanged += (_, _) => outputChanges++;
+        steps.Changed += (_, _) => saves++;
+        warp.LabelChanged += (_, _) => labelChanges++;
+
+        warp.Label = "Ripple";
+        warp.Label = "Ripple "; // the same once trimmed
+
+        Assert.Equal((0, 1, 1), (outputChanges, saves, labelChanges));
+    }
+
+    [Fact]
+    public void Labels_AreSavedAndLoaded_AndAStepWithoutOneSavesNone()
+    {
+        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create());
+        var copy = steps.Duplicate(StepOf(steps, ProcessorTypeIds.Warp).Id)!;
+        StepOf(steps, ProcessorTypeIds.Resize).Label = "Shrink";
+
+        var saved = steps.Capture();
+        Assert.Equal("Warp 2", saved.Single(s => s.Id == copy.Id).Label);
+        Assert.Null(saved.Single(s => s.Type == ProcessorTypeIds.Invert).Label);
+
+        using var restored = new PipelineSteps(BuiltInProcessorTypes.Create());
+        restored.Load(saved);
+
+        Assert.Equal(NamesOf(steps), NamesOf(restored));
+        Assert.Contains("Shrink", NamesOf(restored));
+    }
 }

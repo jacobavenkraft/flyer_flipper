@@ -9,18 +9,33 @@ using FlyerFlipper.UI.Processors;
 
 namespace FlyerFlipper.UI.ViewModels;
 
-/// <summary>One row of the pipeline list: a step's name, its on/off, and (made when first shown) its settings.</summary>
-public sealed class PipelineStepItem : ObservableObject, IDisposable
+/// <summary>
+/// One row of the pipeline list: a step's name, its on/off, and (made when first shown) its settings. The name
+/// can be edited in place (decision 32f): <see cref="BeginRename"/> shows an edit box holding
+/// <see cref="EditName"/>, which <see cref="CommitRename"/> gives the step and <see cref="CancelRename"/> drops.
+/// </summary>
+public sealed partial class PipelineStepItem : ObservableObject, IDisposable
 {
     private readonly PipelineStep _step;
     private readonly Func<Control> _createSettings;
+    private readonly Action? _editingChanged;
     private Control? _settings;
 
-    public PipelineStepItem(PipelineStep step, Func<Control> createSettings)
+    /// <summary>True while the row's name is an edit box.</summary>
+    [ObservableProperty]
+    private bool _isEditing;
+
+    /// <summary>The name being typed while <see cref="IsEditing"/>.</summary>
+    [ObservableProperty]
+    private string _editName = string.Empty;
+
+    public PipelineStepItem(PipelineStep step, Func<Control> createSettings, Action? editingChanged = null)
     {
         _step = step;
         _createSettings = createSettings;
+        _editingChanged = editingChanged;
         _step.EnabledChanged += OnStepEnabledChanged;
+        _step.LabelChanged += OnStepLabelChanged;
     }
 
     /// <summary>The step this row shows.</summary>
@@ -40,16 +55,50 @@ public sealed class PipelineStepItem : ObservableObject, IDisposable
     /// <summary>The step's settings control. Made on first access, on the UI thread, since providers build Avalonia controls.</summary>
     public Control Settings => _settings ??= _createSettings();
 
+    /// <summary>Shows the edit box, starting from the current name.</summary>
+    public void BeginRename()
+    {
+        EditName = Name;
+        IsEditing = true;
+    }
+
+    /// <summary>Gives the step the typed name; blank, or the type's own name, goes back to the type's name.</summary>
+    public void CommitRename()
+    {
+        if (!IsEditing)
+        {
+            return;
+        }
+
+        IsEditing = false;
+        _step.Label = EditName;
+    }
+
+    /// <summary>Hides the edit box, keeping the name as it was.</summary>
+    public void CancelRename() => IsEditing = false;
+
+    partial void OnIsEditingChanged(bool value) => _editingChanged?.Invoke();
+
     private void OnStepEnabledChanged(object? sender, EventArgs e) => OnPropertyChanged(nameof(IsEnabled));
 
-    public void Dispose() => _step.EnabledChanged -= OnStepEnabledChanged;
+    private void OnStepLabelChanged(object? sender, EventArgs e) => OnPropertyChanged(nameof(Name));
+
+    public void Dispose()
+    {
+        _step.EnabledChanged -= OnStepEnabledChanged;
+        _step.LabelChanged -= OnStepLabelChanged;
+    }
 }
+
+/// <summary>A processor type in the Add menu: its name, and the command that adds a step of it.</summary>
+public sealed record AddStepOption(string Name, IRelayCommand Command);
 
 /// <summary>
 /// The pipeline list (decision 32d): one row per step in pipeline order, each with an on/off checkbox, and the
 /// selected step's settings beside the list in the vertical layout or below it in the horizontal one. Steps
 /// whose type is unavailable, or has no control provider, get no row. Rebuilt when the list of steps changes,
-/// keeping the selected step and the rows of steps still there. Up/down move the selected step (decision 32e).
+/// keeping the selected step and the rows of steps still there. Up/down move the selected step (decision 32e);
+/// steps can be added, duplicated, removed and renamed (decision 32f).
 /// </summary>
 public sealed partial class PipelineListViewModel : ObservableObject, IDisposable
 {
@@ -64,7 +113,16 @@ public sealed partial class PipelineListViewModel : ObservableObject, IDisposabl
     [NotifyPropertyChangedFor(nameof(SelectedStepId))]
     [NotifyCanExecuteChangedFor(nameof(MoveUpCommand))]
     [NotifyCanExecuteChangedFor(nameof(MoveDownCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DuplicateSelectedCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RemoveSelectedCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RenameSelectedCommand))]
     private int _selectedIndex;
+
+    /// <summary>Set while adding: the rebuild selects the new row.</summary>
+    private bool _selectAdded;
+
+    /// <summary>Set while removing: if the selected step is gone, the rebuild selects the row now at this index.</summary>
+    private int? _selectIndexIfGone;
 
     public PipelineListViewModel(PipelineSteps steps, IEnumerable<IProcessorControlProvider> providers, ILayoutModeService layout)
     {
@@ -72,6 +130,9 @@ public sealed partial class PipelineListViewModel : ObservableObject, IDisposabl
         _layout = layout;
         _providers = providers.ToDictionary(static p => p.TypeId, StringComparer.Ordinal);
         _items = CreateItems([]);
+        AddOptions = [.. _steps.Types
+            .Where(t => _providers.ContainsKey(t.TypeId))
+            .Select(t => new AddStepOption(t.DisplayName, new RelayCommand(() => AddStep(t.TypeId))))];
         _steps.StepsChanged += OnStepsChanged;
         _layout.OrientationChanged += OnOrientationChanged;
     }
@@ -79,6 +140,9 @@ public sealed partial class PipelineListViewModel : ObservableObject, IDisposabl
     public IReadOnlyList<PipelineStepItem> Items => _items;
 
     public bool HasItems => _items.Length > 0;
+
+    /// <summary>The Add menu: every type with a settings view, in default order (decision 32f).</summary>
+    public IReadOnlyList<AddStepOption> AddOptions { get; }
 
     /// <summary>The selected row, or null when there is none.</summary>
     public PipelineStepItem? SelectedItem => (uint)SelectedIndex < (uint)_items.Length ? _items[SelectedIndex] : null;
@@ -107,8 +171,15 @@ public sealed partial class PipelineListViewModel : ObservableObject, IDisposabl
     /// </summary>
     public bool SelectByName(string name) => Select(i => string.Equals(i.Name, name, StringComparison.Ordinal));
 
+    /// <summary>
+    /// True while a row's name is being edited. The list's commands are off meanwhile, so its keys (Space,
+    /// Delete, Ctrl+D, Ctrl+Up/Down, which Avalonia's key bindings act on even when the edit box has handled
+    /// them) edit the name instead of toggling, removing, duplicating or moving the step.
+    /// </summary>
+    public bool IsRenaming => Array.Exists(_items, static i => i.IsEditing);
+
     /// <summary>Turns the selected step on or off: the list's Space key.</summary>
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanToggle))]
     private void ToggleSelected()
     {
         if (SelectedItem is { } item)
@@ -116,6 +187,72 @@ public sealed partial class PipelineListViewModel : ObservableObject, IDisposabl
             item.IsEnabled = !item.IsEnabled;
         }
     }
+
+    /// <summary>
+    /// Adds a step of <paramref name="typeId"/> just after the selected one (at the end when nothing is selected),
+    /// turned on, and selects it (decision 32f).
+    /// </summary>
+    public void AddStep(string typeId)
+    {
+        var index = SelectedItem is { } item ? IndexInSteps(item.Step) + 1 : _steps.Steps.Count;
+        _selectAdded = true;
+        try
+        {
+            _steps.Add(typeId, index);
+        }
+        finally
+        {
+            _selectAdded = false;
+        }
+    }
+
+    /// <summary>Copies the selected step just below it and selects the copy (Ctrl+D): decision 32f.</summary>
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private void DuplicateSelected()
+    {
+        if (SelectedItem is not { } item)
+        {
+            return;
+        }
+
+        _selectAdded = true;
+        try
+        {
+            _steps.Duplicate(item.StepId);
+        }
+        finally
+        {
+            _selectAdded = false;
+        }
+    }
+
+    /// <summary>Removes the selected step at once and selects the row that takes its place (Delete): decision 32f.</summary>
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private void RemoveSelected()
+    {
+        if (SelectedItem is not { } item)
+        {
+            return;
+        }
+
+        _selectIndexIfGone = SelectedIndex;
+        try
+        {
+            _steps.Remove(item.StepId);
+        }
+        finally
+        {
+            _selectIndexIfGone = null;
+        }
+    }
+
+    /// <summary>Starts renaming the selected step in place (F2, or a double-click): decision 32f.</summary>
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private void RenameSelected() => SelectedItem?.BeginRename();
+
+    private bool HasSelection() => SelectedItem is not null && !IsRenaming;
+
+    private bool CanToggle() => !IsRenaming;
 
     /// <summary>Moves the selected step above the row before it (Ctrl+Up): decision 32e.</summary>
     [RelayCommand(CanExecute = nameof(CanMoveUp))]
@@ -125,9 +262,9 @@ public sealed partial class PipelineListViewModel : ObservableObject, IDisposabl
     [RelayCommand(CanExecute = nameof(CanMoveDown))]
     private void MoveDown() => MoveSelectedBeside(SelectedIndex + 1);
 
-    private bool CanMoveUp() => SelectedItem is not null && SelectedIndex > 0;
+    private bool CanMoveUp() => HasSelection() && SelectedIndex > 0;
 
-    private bool CanMoveDown() => SelectedItem is not null && SelectedIndex < _items.Length - 1;
+    private bool CanMoveDown() => HasSelection() && SelectedIndex < _items.Length - 1;
 
     /// <summary>
     /// Moves the selected step to where the row at <paramref name="neighbour"/> is, which puts it on that row's
@@ -140,18 +277,22 @@ public sealed partial class PipelineListViewModel : ObservableObject, IDisposabl
             return;
         }
 
+        _steps.Move(item.StepId, IndexInSteps(_items[neighbour].Step)); // StepsChanged rebuilds the rows and keeps this one selected
+    }
+
+    /// <summary>Where <paramref name="step"/> is in the whole list of steps, rowless ones included.</summary>
+    private int IndexInSteps(PipelineStep step)
+    {
         var steps = _steps.Steps;
-        var target = -1;
         for (var i = 0; i < steps.Count; i++)
         {
-            if (ReferenceEquals(steps[i], _items[neighbour].Step))
+            if (ReferenceEquals(steps[i], step))
             {
-                target = i;
-                break;
+                return i;
             }
         }
 
-        _steps.Move(item.StepId, target); // StepsChanged rebuilds the rows and keeps this one selected
+        return -1;
     }
 
     private bool Select(Func<PipelineStepItem, bool> match)
@@ -174,7 +315,7 @@ public sealed partial class PipelineListViewModel : ObservableObject, IDisposabl
         => [.. _steps.Steps
             .Where(s => s.IsAvailable && _providers.ContainsKey(s.TypeId))
             .Select(s => reuse.FirstOrDefault(i => ReferenceEquals(i.Step, s))
-                ?? new PipelineStepItem(s, () => _providers[s.TypeId].CreateControl(s.Instance!.Settings)))];
+                ?? new PipelineStepItem(s, () => _providers[s.TypeId].CreateControl(s.Instance!.Settings), NotifyCommands))];
 
     private void OnStepsChanged(object? sender, EventArgs e)
     {
@@ -183,18 +324,33 @@ public sealed partial class PipelineListViewModel : ObservableObject, IDisposabl
         _items = CreateItems(old);
         OnPropertyChanged(nameof(Items));
         OnPropertyChanged(nameof(HasItems));
-        if (selected is not { } id || !SelectStep(id))
+        var added = _selectAdded ? Array.Find(_items, i => !old.Contains(i)) : null;
+        if (added is not null)
         {
-            SelectedIndex = 0;
+            SelectedIndex = Array.IndexOf(_items, added);
+        }
+        else if (selected is not { } id || !SelectStep(id))
+        {
+            SelectedIndex = _selectIndexIfGone is { } index ? Math.Clamp(index, 0, Math.Max(0, _items.Length - 1)) : 0;
         }
 
         // Same index, different row: the bindings to the selection still need to hear about it.
         OnPropertyChanged(new PropertyChangedEventArgs(nameof(SelectedItem)));
         OnPropertyChanged(nameof(SelectedName));
         OnPropertyChanged(nameof(SelectedStepId));
+        NotifyCommands();
+        DisposeAll(old.Except(_items));
+    }
+
+    private void NotifyCommands()
+    {
+        OnPropertyChanged(nameof(IsRenaming));
+        ToggleSelectedCommand.NotifyCanExecuteChanged();
         MoveUpCommand.NotifyCanExecuteChanged();
         MoveDownCommand.NotifyCanExecuteChanged();
-        DisposeAll(old.Except(_items));
+        DuplicateSelectedCommand.NotifyCanExecuteChanged();
+        RemoveSelectedCommand.NotifyCanExecuteChanged();
+        RenameSelectedCommand.NotifyCanExecuteChanged();
     }
 
     private void OnOrientationChanged(object? sender, LayoutOrientation e)

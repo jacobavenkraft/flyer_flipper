@@ -38,7 +38,7 @@ public sealed class PipelineSteps : IDisposable
     /// <summary>The registered processor types, in default order.</summary>
     public IReadOnlyList<IProcessorType> Types { get; }
 
-    /// <summary>The steps, in processing order. Replaced as a whole, never changed in place.</summary>
+    /// <summary>The steps, in processing order. Replaced as a whole (a new array), never changed in place.</summary>
     public IReadOnlyList<PipelineStep> Steps => _steps;
 
     /// <summary>Raised when the list of steps changes.</summary>
@@ -76,7 +76,7 @@ public sealed class PipelineSteps : IDisposable
 
             // Written before Slice 18b, on/off was part of the options.
             var enabled = entry.Enabled ?? LegacyEnabled(entry.Options);
-            steps.Add(CreateStep(id, entry.Type, enabled, entry.Options));
+            steps.Add(CreateStep(id, entry.Type, enabled, entry.Options, entry.Label));
         }
 
         Replace([.. steps]);
@@ -114,7 +114,7 @@ public sealed class PipelineSteps : IDisposable
     /// </summary>
     public bool Move(Guid stepId, int index)
     {
-        var from = Array.FindIndex(_steps, s => s.Id == stepId);
+        var from = IndexOf(stepId);
         if (from < 0 || from == index)
         {
             return false;
@@ -123,28 +123,127 @@ public sealed class PipelineSteps : IDisposable
         ArgumentOutOfRangeException.ThrowIfNegative(index);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, _steps.Length);
 
-        var running = Running(_steps);
         var steps = _steps.ToList();
         var step = steps[from];
         steps.RemoveAt(from);
         steps.Insert(index, step);
-        _steps = [.. steps];
+        Commit([.. steps], added: null, removed: null);
+        return true;
+    }
+
+    /// <summary>
+    /// Adds a step of the registered type <paramref name="typeId"/> at <paramref name="index"/>, with that type's
+    /// default options, turned on (decision 32f). Named after its type, numbered if the name is taken ("Warp 2").
+    /// </summary>
+    public PipelineStep Add(string typeId, int index)
+    {
+        ArgumentNullException.ThrowIfNull(typeId);
+        if (!_types.TryGetValue(typeId, out var type))
+        {
+            throw new ArgumentException($"Processor type '{typeId}' is not registered.", nameof(typeId));
+        }
+
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(index, _steps.Length);
+
+        var step = new PipelineStep(NewStepId(), type, type.CreateInstance(), isEnabled: true, NewLabel(type.DisplayName));
+        Insert(step, index);
+        return step;
+    }
+
+    /// <summary>
+    /// Adds a copy of a step just after it: the same type, options and on/off, named like a new step of its type
+    /// (decision 32f). Returns null, changing nothing, when there is no such step or its type is unavailable.
+    /// </summary>
+    public PipelineStep? Duplicate(Guid stepId)
+    {
+        var index = IndexOf(stepId);
+        if (index < 0 || _steps[index] is not { Type: { } type } original)
+        {
+            return null;
+        }
+
+        var copy = CreateStep(NewStepId(), type.TypeId, original.IsEnabled, original.CaptureOptions(), NewLabel(type.DisplayName));
+        Insert(copy, index + 1);
+        return copy;
+    }
+
+    /// <summary>Removes a step and disposes it. Returns false, changing nothing, when there is no such step.</summary>
+    public bool Remove(Guid stepId)
+    {
+        var index = IndexOf(stepId);
+        if (index < 0)
+        {
+            return false;
+        }
+
+        var step = _steps[index];
+        Commit([.. _steps[..index], .. _steps[(index + 1)..]], added: null, removed: step);
+        return true;
+    }
+
+    private void Insert(PipelineStep step, int index)
+        => Commit([.. _steps[..index], step, .. _steps[index..]], added: step, removed: null);
+
+    private int IndexOf(Guid stepId) => Array.FindIndex(_steps, s => s.Id == stepId);
+
+    private Guid NewStepId() => NewId([.. _steps.Select(static s => s.Id)]);
+
+    /// <summary>
+    /// A name for a new step of a type called <paramref name="typeName"/>: null (the type's name) when no step
+    /// shows that name yet, else the type's name with the lowest free number from 2 ("Warp 2").
+    /// </summary>
+    private string? NewLabel(string typeName)
+    {
+        var taken = _steps.Select(static s => s.DisplayName).ToHashSet(StringComparer.Ordinal);
+        if (!taken.Contains(typeName))
+        {
+            return null;
+        }
+
+        var number = 2;
+        while (taken.Contains($"{typeName} {number}"))
+        {
+            number++;
+        }
+
+        return $"{typeName} {number}";
+    }
+
+    /// <summary>
+    /// Puts in a changed list that keeps the existing steps (a move, an addition or a removal), then raises
+    /// <see cref="StepsChanged"/>, <see cref="OutputChanged"/> when the steps that run (or their order) changed,
+    /// and <see cref="Changed"/>. A removed step is disposed last, once nothing refers to it.
+    /// </summary>
+    private void Commit(PipelineStep[] steps, PipelineStep? added, PipelineStep? removed)
+    {
+        var running = Running(_steps);
+        if (removed is not null)
+        {
+            Unsubscribe([removed]);
+        }
+
+        _steps = steps;
+        if (added is not null)
+        {
+            Subscribe([added]);
+        }
 
         StepsChanged?.Invoke(this, EventArgs.Empty);
-        if (!running.SequenceEqual(Running(_steps)))
+        if (!running.SequenceEqual(Running(steps)))
         {
             OutputChanged?.Invoke(this, EventArgs.Empty);
         }
 
         Changed?.Invoke(this, EventArgs.Empty);
-        return true;
+        removed?.Dispose();
 
         static PipelineStep[] Running(PipelineStep[] steps) => Array.FindAll(steps, static s => s.Runs);
     }
 
     /// <summary>The steps as they would be saved.</summary>
     public IReadOnlyList<PipelineStepSettings> Capture()
-        => [.. _steps.Select(static s => new PipelineStepSettings(s.Id, s.TypeId, s.IsEnabled, s.CaptureOptions()))];
+        => [.. _steps.Select(static s => new PipelineStepSettings(s.Id, s.TypeId, s.IsEnabled, s.CaptureOptions(), s.Label))];
 
     /// <summary>
     /// On/off as saved before Slice 18b: the options' own <c>enabled</c>. Missing, or not a boolean, is off.
@@ -155,12 +254,12 @@ public sealed class PipelineSteps : IDisposable
             && options.TryGetProperty(LegacyEnabledProperty, out var enabled)
             && enabled.ValueKind == JsonValueKind.True;
 
-    private PipelineStep CreateStep(Guid id, string typeId, bool enabled, JsonElement options)
+    private PipelineStep CreateStep(Guid id, string typeId, bool enabled, JsonElement options, string? label = null)
     {
         if (!_types.TryGetValue(typeId, out var type))
         {
             Trace.WriteLine($"Keeping saved step '{typeId}', whose processor type is not available.");
-            return new PipelineStep(id, typeId, enabled, options);
+            return new PipelineStep(id, typeId, enabled, options, label);
         }
 
         var instance = type.CreateInstance();
@@ -169,7 +268,7 @@ public sealed class PipelineSteps : IDisposable
             Trace.WriteLine($"Ignoring invalid saved settings for '{typeId}'.");
         }
 
-        return new PipelineStep(id, type, instance, enabled);
+        return new PipelineStep(id, type, instance, enabled, label);
     }
 
     private static Guid NewId(HashSet<Guid> taken)
@@ -204,6 +303,7 @@ public sealed class PipelineSteps : IDisposable
         foreach (var step in steps)
         {
             step.EnabledChanged += OnStepEnabledChanged;
+            step.LabelChanged += OnStepLabelChanged;
             if (step.Instance is { } instance)
             {
                 instance.Processor.SettingsChanged += OnStepSettingsChanged;
@@ -216,6 +316,7 @@ public sealed class PipelineSteps : IDisposable
         foreach (var step in steps)
         {
             step.EnabledChanged -= OnStepEnabledChanged;
+            step.LabelChanged -= OnStepLabelChanged;
             if (step.Instance is { } instance)
             {
                 instance.Processor.SettingsChanged -= OnStepSettingsChanged;
@@ -228,6 +329,8 @@ public sealed class PipelineSteps : IDisposable
         OutputChanged?.Invoke(this, EventArgs.Empty);
         Changed?.Invoke(this, EventArgs.Empty);
     }
+
+    private void OnStepLabelChanged(object? sender, EventArgs e) => Changed?.Invoke(this, EventArgs.Empty);
 
     private void OnStepSettingsChanged(object? sender, EventArgs e)
     {

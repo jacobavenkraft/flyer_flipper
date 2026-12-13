@@ -4,6 +4,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FlyerFlipper.Core.Layout;
+using FlyerFlipper.Core.Pipeline;
 using FlyerFlipper.Core.Processors;
 using FlyerFlipper.Core.Settings;
 using FlyerFlipper.Core.Viewport;
@@ -316,5 +317,45 @@ public class SettingsPersistenceUiTests
         Assert.Equal(new WarpOptions(10, -20, 80, 270), second.App.WarpSettings.Current);
         Assert.True(second.App.StepOf(ProcessorTypeIds.Grayscale).IsEnabled);
         second.Exit();
+    }
+
+    [AvaloniaFact]
+    public async Task Relaunch_RestoresAddedDuplicatedRenamedAndRemovedSteps()
+    {
+        using var temp = new TempDirectory();
+        var settingsPath = Path.Combine(temp.Path, "settings.json");
+        string[] names;
+
+        using (var first = new Session(settingsPath, imageCount: 2))
+        {
+            await first.StartAsync();
+            var list = first.App.PipelineList;
+            Assert.True(list.SelectByName("Grayscale"));
+            list.RemoveSelectedCommand.Execute(null);
+            Assert.True(list.SelectByName("Warp"));
+            first.App.WarpSettings.Update(new WarpOptions(intensityDegrees: 30));
+            list.DuplicateSelectedCommand.Execute(null);          // "Warp 2", a copy of the 30° Warp
+            list.SelectedItem!.BeginRename();
+            list.SelectedItem.EditName = "Second ripple";
+            list.SelectedItem.CommitRename();
+            list.AddStep(ProcessorTypeIds.Invert);                // "Invert 2", after it, on
+            names = [.. list.Items.Select(i => i.Name)];
+            Dispatcher.UIThread.RunJobs();
+            first.Exit();
+        }
+
+        Assert.Equal(["Channels", "Invert", "Flip", "Rotate", "Warp", "Second ripple", "Invert 2", "Resize"], names);
+        Assert.DoesNotContain("\"label\": null", File.ReadAllText(settingsPath)); // no label is no property
+
+        using var second = new Session(settingsPath, imageCount: 2);
+        await second.StartAsync();
+
+        Assert.Equal(names, second.App.PipelineList.Items.Select(i => i.Name));
+        Assert.Equal("Invert 2", second.App.PipelineList.SelectedName);
+        var ripple = second.App.Steps.Steps.Single(s => s.DisplayName == "Second ripple");
+        Assert.Equal(new WarpOptions(intensityDegrees: 30), ((ProcessorSettings<WarpOptions>)ripple.Instance!.Settings).Current);
+        Assert.Equal(
+            ["Invert 2"],
+            second.App.Steps.Steps.Where(s => s.IsEnabled).Select(s => s.DisplayName));
     }
 }

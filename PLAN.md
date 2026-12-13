@@ -383,7 +383,7 @@ Per decision 31. A small UI change requested by the user before the next planned
 
 ---
 
-### Slices 18a–18f — Fully customizable pipeline (designed 2026-12-06; 18a done and approved 2026-12-11; 18b done and approved 2026-12-12; 18c done and approved 2026-12-12)
+### Slices 18a–18f — Fully customizable pipeline (designed 2026-12-06; 18a done and approved 2026-12-11; 18b done and approved 2026-12-12; 18c done and approved 2026-12-12; 18d implemented, awaiting verification)
 
 Per decision 32. Small steps so each is easy to test, review and approve; each ends with the usual STOP gate.
 
@@ -416,6 +416,13 @@ Per decision 32. Small steps so each is easy to test, review and approve; each e
   *Manual check:* e.g. Rotate before and after Resize gives different results; the order survives a restart.
 - **18d — Add, remove, duplicate, rename.** Add menu of processor types; remove; duplicate; numbered labels
   ("Warp 2"); rename.
+  *As built (2026-12-12), with the user's choices:* Add (a "+" button with a menu of every type) puts the new step
+  just after the selected one, turned on, with default options, and selects it. Duplicate (Ctrl+D) is an exact copy
+  (options and on/off) just below the original. Remove (Delete) acts at once, no confirmation, and selects the row
+  that takes its place. Rename is inline: F2 or a double-click on the name; Enter or clicking away keeps it, Escape
+  drops it; blank or the type's own name goes back to the type's name. New steps of a type already shown are
+  numbered with the lowest free number ("Warp 2"). Labels are saved per step (`label`, left out when there is
+  none). The steps section stays visible with an empty list, showing "No steps. Use + to add one."
   *Manual check:* two or three Warps stacked in one image; removing and re-adding; everything survives a
   restart.
 - **18e — Named presets.** Save as, load, delete; one file per preset in a `presets` folder.

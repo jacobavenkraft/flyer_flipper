@@ -231,4 +231,147 @@ public class PipelineListViewModelTests
 
         Assert.All(list.Items, i => Assert.DoesNotContain(i, before));
     }
+
+    // ---- Add, duplicate, remove, rename (Slice 18d) ----------------------------------------------
+
+    [Fact]
+    public void TheAddMenu_ListsEveryTypeWithASettingsView_InDefaultOrder()
+    {
+        using var steps = Steps();
+        using var list = new PipelineListViewModel(steps, [new TypeOnlyProvider(ProcessorTypeIds.Warp), new TypeOnlyProvider(ProcessorTypeIds.Flip)], new LayoutModeService());
+
+        Assert.Equal(["Flip", "Warp"], list.AddOptions.Select(o => o.Name));
+    }
+
+    [Fact]
+    public void Adding_PutsTheStepAfterTheSelectedOne_AndSelectsIt()
+    {
+        using var steps = Steps();
+        using var list = new PipelineListViewModel(steps, TypeOnlyProviders(), new LayoutModeService());
+        Assert.True(list.SelectByName("Flip"));
+
+        list.AddOptions.Single(o => o.Name == "Warp").Command.Execute(null);
+
+        Assert.Equal(["Channels", "Invert", "Grayscale", "Flip", "Warp 2", "Rotate", "Warp", "Resize"], Names(list));
+        Assert.Equal("Warp 2", list.SelectedName);
+        Assert.True(list.SelectedItem!.IsEnabled);
+    }
+
+    [Fact]
+    public void Adding_ToAnEmptyList_GivesItsFirstRow()
+    {
+        using var steps = Steps();
+        steps.Load([]);
+        using var list = new PipelineListViewModel(steps, TypeOnlyProviders(), new LayoutModeService());
+        Assert.False(list.HasItems);
+        Assert.False(list.RemoveSelectedCommand.CanExecute(null));
+
+        list.AddStep(ProcessorTypeIds.Grayscale);
+
+        Assert.True(list.HasItems);
+        Assert.Equal(["Grayscale"], Names(list));
+        Assert.Equal(0, list.SelectedIndex);
+        Assert.True(list.RemoveSelectedCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void Duplicating_PutsTheCopyBelow_AndSelectsIt()
+    {
+        using var steps = Steps();
+        using var list = new PipelineListViewModel(steps, TypeOnlyProviders(), new LayoutModeService());
+        Assert.True(list.SelectByName("Rotate"));
+
+        list.DuplicateSelectedCommand.Execute(null);
+
+        Assert.Equal(["Rotate", "Rotate 2", "Warp"], Names(list)[4..7]);
+        Assert.Equal(5, list.SelectedIndex);
+        Assert.Equal("Rotate 2", list.SelectedName);
+    }
+
+    [Fact]
+    public void Removing_SelectsTheRowThatTakesItsPlace_OrTheNewLastRow()
+    {
+        using var steps = Steps();
+        using var list = new PipelineListViewModel(steps, TypeOnlyProviders(), new LayoutModeService());
+        Assert.True(list.SelectByName("Flip"));
+        var flip = list.SelectedItem!;
+
+        list.RemoveSelectedCommand.Execute(null);
+
+        Assert.DoesNotContain("Flip", Names(list));
+        Assert.Equal("Rotate", list.SelectedName); // the next row
+        Assert.Equal(3, list.SelectedIndex);
+
+        list.SelectedIndex = list.Items.Count - 1;
+        list.RemoveSelectedCommand.Execute(null);
+        Assert.Equal("Warp", list.SelectedName); // nothing below: the row above
+
+        // A removed row lets go of its step.
+        var notified = 0;
+        flip.PropertyChanged += (_, _) => notified++;
+        flip.Step.IsEnabled = true;
+        Assert.Equal(0, notified);
+    }
+
+    [Fact]
+    public void RemovingEveryStep_LeavesAnEmptyList_WithNothingToActOn()
+    {
+        using var steps = Steps();
+        using var list = new PipelineListViewModel(steps, TypeOnlyProviders(), new LayoutModeService());
+
+        while (list.HasItems)
+        {
+            list.RemoveSelectedCommand.Execute(null);
+        }
+
+        Assert.Empty(steps.Steps);
+        Assert.Null(list.SelectedItem);
+        Assert.False(list.RemoveSelectedCommand.CanExecute(null));
+        Assert.False(list.DuplicateSelectedCommand.CanExecute(null));
+        Assert.False(list.RenameSelectedCommand.CanExecute(null));
+        Assert.False(list.MoveUpCommand.CanExecute(null));
+        Assert.False(list.MoveDownCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public void Renaming_ShowsTheEditBoxWithTheName_AndCommitGivesTheStepTheTypedName()
+    {
+        using var steps = Steps();
+        using var list = new PipelineListViewModel(steps, TypeOnlyProviders(), new LayoutModeService());
+        Assert.True(list.SelectByName("Warp"));
+        var row = list.SelectedItem!;
+        var names = 0;
+        row.PropertyChanged += (_, e) => names += e.PropertyName == nameof(PipelineStepItem.Name) ? 1 : 0;
+
+        list.RenameSelectedCommand.Execute(null);
+        Assert.True(row.IsEditing);
+        Assert.Equal("Warp", row.EditName);
+
+        row.EditName = "Ripple";
+        row.CommitRename();
+
+        Assert.False(row.IsEditing);
+        Assert.Equal("Ripple", row.Name);
+        Assert.Equal("Ripple", row.Step.Label);
+        Assert.Equal(1, names);
+
+        row.CommitRename(); // not editing: nothing to do
+        Assert.Equal(1, names);
+    }
+
+    [Fact]
+    public void CancellingARename_KeepsTheName()
+    {
+        using var steps = Steps();
+        using var list = new PipelineListViewModel(steps, TypeOnlyProviders(), new LayoutModeService());
+        var row = list.Items[0];
+
+        row.BeginRename();
+        row.EditName = "Something else";
+        row.CancelRename();
+
+        Assert.False(row.IsEditing);
+        Assert.Equal("Channels", row.Name);
+        Assert.Null(row.Step.Label);
+    }
 }

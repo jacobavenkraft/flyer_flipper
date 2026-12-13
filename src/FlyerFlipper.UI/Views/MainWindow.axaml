@@ -97,7 +97,7 @@
                 Padding="16">
           <!--
             Folder input stays above the pipeline list (decision 15a). Two headed sections with a line between
-            them; the pipeline's heading and line hide with the list when no step has a settings view.
+            them.
           -->
           <DockPanel LastChildFill="True">
             <DockPanel.Styles>
@@ -113,7 +113,7 @@
             <TextBlock x:Name="ImagesHeading" DockPanel.Dock="Top" Classes="sectionHeading" Text="IMAGES"/>
             <views:ImageSourceView DockPanel.Dock="Top" DataContext="{Binding ImageSource}"/>
 
-            <StackPanel x:Name="PipelineHeader" DockPanel.Dock="Top" IsVisible="{Binding PipelineList.HasItems}">
+            <StackPanel x:Name="PipelineHeader" DockPanel.Dock="Top">
               <Border x:Name="SectionDivider" Height="1" Margin="0,12,0,12"
                       Background="{DynamicResource SystemChromeDisabledLowColor}"/>
               <TextBlock x:Name="PipelineHeading" Classes="sectionHeading" Text="PROCESSING STEPS"/>

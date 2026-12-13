@@ -54,7 +54,7 @@ public class PipelineListUiTests
     }
 
     [AvaloniaFact]
-    public void TheFolderAndTheSteps_AreHeadedSections_WithALineBetween_AndTheStepsSectionHidesWithTheList()
+    public void TheFolderAndTheSteps_AreHeadedSections_WithALineBetween_AndAnEmptyListSaysHowToAddAStep()
     {
         using var app = new AppHarness();
         var window = app.ShowWindow();
@@ -71,8 +71,9 @@ public class PipelineListUiTests
         app.Steps.Load([new(Guid.NewGuid(), "someplugin.sepia", true, default)]); // no step with a view
         Dispatcher.UIThread.RunJobs();
 
-        Assert.False(Named("PipelineHeader").IsVisible);
-        Assert.True(Named("ImagesHeading").IsVisible);
+        Assert.True(Named("PipelineHeader").IsVisible); // still there, so a step can be added
+        Assert.True(Named("EmptyHint").IsVisible);
+        Assert.True(Named("AddButton").IsEffectivelyEnabled);
     }
 
     [AvaloniaFact]
@@ -124,7 +125,7 @@ public class PipelineListUiTests
 
     private static string[] RowNames(Window window)
         => [.. StepList(window).GetVisualDescendants().OfType<ListBoxItem>()
-            .Select(i => i.GetVisualDescendants().OfType<TextBlock>().Single().Text!)];
+            .Select(i => i.GetVisualDescendants().OfType<TextBlock>().First(t => t.FindAncestorOfType<TextBox>() is null).Text!)];
 
     private static Button NamedButton(Window window, string name)
         => window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name);
@@ -191,6 +192,190 @@ public class PipelineListUiTests
 
         Assert.Equal("Rotate", app.PipelineList.SelectedName);
         Assert.Same(shown, StepSettings(window).Content); // the same control, not a new one
+    }
+
+    private static void FocusSelectedRow(AppHarness app, Window window)
+    {
+        Dispatcher.UIThread.RunJobs();
+        StepList(window).ContainerFromIndex(app.PipelineList.SelectedIndex)!.Focus();
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static TextBox RenameBox(Window window)
+        => StepList(window).GetVisualDescendants().OfType<TextBox>().Single(t => t.IsEffectivelyVisible);
+
+    [AvaloniaFact]
+    public void DeleteAndCtrlD_RemoveAndDuplicateTheSelectedRow()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        Assert.True(app.PipelineList.SelectByName("Flip"));
+        FocusSelectedRow(app, window);
+
+        Press(window, PhysicalKey.D, RawInputModifiers.Control);
+        Assert.Equal(["Channels", "Invert", "Grayscale", "Flip", "Flip 2", "Rotate", "Warp", "Resize"], RowNames(window));
+        Assert.Equal("Flip 2", app.PipelineList.SelectedName);
+
+        Press(window, PhysicalKey.Delete);
+        Press(window, PhysicalKey.Delete); // focus stayed on the list, on the row that took the place
+        Assert.Equal(["Channels", "Invert", "Grayscale", "Flip", "Warp", "Resize"], RowNames(window));
+        Assert.Equal("Warp", app.PipelineList.SelectedName);
+    }
+
+    [AvaloniaFact]
+    public void F2_RenamesTheSelectedRowInPlace_EnterKeepsTheName_AndTheListHasTheFocusAgain()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        Assert.True(app.PipelineList.SelectByName("Warp"));
+        FocusSelectedRow(app, window);
+
+        Press(window, PhysicalKey.F2);
+        var box = RenameBox(window);
+        Assert.True(box.IsFocused);
+        Assert.Equal("Warp", box.Text);
+        Assert.Equal((0, 4), (box.SelectionStart, box.SelectionEnd)); // all selected, so typing replaces it
+
+        window.KeyTextInput("Big ripple"); // the space goes into the name, not to the step's on/off
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(app.StepOf(ProcessorTypeIds.Warp).IsEnabled);
+        Press(window, PhysicalKey.Enter);
+
+        Assert.Equal("Big ripple", app.StepOf(ProcessorTypeIds.Warp).Label);
+        Assert.Contains("Big ripple", RowNames(window));
+        Assert.DoesNotContain(StepList(window).GetVisualDescendants().OfType<TextBox>(), t => t.IsEffectivelyVisible);
+        Assert.IsType<ListBoxItem>(window.FocusManager!.GetFocusedElement());
+
+        Press(window, PhysicalKey.Space); // the list's keys work again
+        Assert.True(app.StepOf(ProcessorTypeIds.Warp).IsEnabled);
+    }
+
+    /// <summary>
+    /// Types as Windows does: each key goes down first, and its character follows only if the key-down was not
+    /// handled (a handled key-down drops it). Headless KeyTextInput alone skips the key-down, which hid a bug
+    /// where nothing could be typed into the rename box.
+    /// </summary>
+    private static void TypeAsWindowsDoes(TextBox box, string text)
+    {
+        foreach (var c in text)
+        {
+            var key = c == ' ' ? Key.Space : Enum.Parse<Key>(char.ToUpperInvariant(c).ToString());
+            var down = new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key, KeyModifiers = char.IsUpper(c) ? KeyModifiers.Shift : KeyModifiers.None };
+            box.RaiseEvent(down);
+            if (!down.Handled)
+            {
+                box.RaiseEvent(new TextInputEventArgs { RoutedEvent = InputElement.TextInputEvent, Text = c.ToString() });
+            }
+
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void TheRenameBox_TakesTypedLettersAndSpaces_WhenEachKeyGoesDownFirst()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        Assert.True(app.PipelineList.SelectByName("Warp"));
+        FocusSelectedRow(app, window);
+        Press(window, PhysicalKey.F2);
+        var box = RenameBox(window);
+        var rows = RowNames(window);
+
+        TypeAsWindowsDoes(box, "Big Wave");
+        Assert.Equal("Big Wave", box.Text);
+        Assert.False(app.StepOf(ProcessorTypeIds.Warp).IsEnabled); // Space typed a space; it did not toggle the step
+
+        Press(window, PhysicalKey.Backspace); // edits the name...
+        Press(window, PhysicalKey.Delete); // ...and does not remove the step
+        Press(window, PhysicalKey.D, RawInputModifiers.Control); // nor duplicate it
+        Press(window, PhysicalKey.ArrowUp, RawInputModifiers.Control); // nor move it
+        Assert.Equal(rows, RowNames(window));
+        Assert.Equal("Big Wav", box.Text);
+        Press(window, PhysicalKey.Enter);
+
+        Assert.Equal("Big Wav", app.StepOf(ProcessorTypeIds.Warp).Label);
+    }
+
+    [AvaloniaFact]
+    public void DoubleClickingARowsName_RenamesIt_ButDoubleClickingItsCheckbox_DoesNot()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        var row = StepList(window).GetVisualDescendants().OfType<ListBoxItem>().ElementAt(3); // Flip
+        Point Centre(Visual v) => v.TranslatePoint(new Point(v.Bounds.Width / 2, v.Bounds.Height / 2), window)!.Value;
+        void DoubleClick(Point at)
+        {
+            window.MouseDown(at, MouseButton.Left);
+            window.MouseUp(at, MouseButton.Left);
+            window.MouseDown(at, MouseButton.Left);
+            window.MouseUp(at, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        DoubleClick(Centre(row.GetVisualDescendants().OfType<CheckBox>().Single()));
+        Assert.False(app.PipelineList.Items[3].IsEditing);
+
+        DoubleClick(Centre(row.GetVisualDescendants().OfType<TextBlock>().First(t => t.Text == "Flip")));
+        Assert.Equal("Flip", app.PipelineList.SelectedName);
+        Assert.True(app.PipelineList.Items[3].IsEditing);
+        Assert.True(RenameBox(window).IsFocused);
+    }
+
+    [AvaloniaFact]
+    public void ClickingAwayDuringARename_KeepsTheTypedName()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        Assert.True(app.PipelineList.SelectByName("Invert"));
+        FocusSelectedRow(app, window);
+        Press(window, PhysicalKey.F2);
+        window.KeyTextInput("Negative");
+
+        window.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "FolderPathInput").Focus();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("Negative", app.StepOf(ProcessorTypeIds.Invert).Label);
+        Assert.False(app.PipelineList.SelectedItem!.IsEditing);
+        Assert.True(window.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "FolderPathInput").IsFocused);
+    }
+
+    [AvaloniaFact]
+    public void EscapeDuringARename_KeepsTheOldName()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        Assert.True(app.PipelineList.SelectByName("Rotate"));
+        FocusSelectedRow(app, window);
+
+        Press(window, PhysicalKey.F2);
+        window.KeyTextInput("Turn");
+        Press(window, PhysicalKey.Escape);
+
+        Assert.Null(app.StepOf(ProcessorTypeIds.Rotate).Label);
+        Assert.Contains("Rotate", RowNames(window));
+    }
+
+    [AvaloniaFact]
+    public void TheAddButton_OffersEveryType_AndAStepIsAddedAfterTheSelectedOne()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        Assert.True(app.PipelineList.SelectByName("Channels"));
+        var add = NamedButton(window, "AddButton");
+        var menu = Assert.IsType<MenuFlyout>(add.Flyout);
+
+        menu.ShowAt(add);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(["Channels", "Invert", "Grayscale", "Flip", "Rotate", "Warp", "Resize"], menu.Items.Cast<FlyerFlipper.UI.ViewModels.AddStepOption>().Select(o => o.Name));
+        menu.Items.Cast<FlyerFlipper.UI.ViewModels.AddStepOption>().Single(o => o.Name == "Grayscale").Command.Execute(null);
+        menu.Hide();
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(["Channels", "Grayscale 2", "Invert", "Grayscale"], RowNames(window)[..4]);
+        Assert.Equal("Grayscale 2", app.PipelineList.SelectedName);
+        Assert.IsType<FlyerFlipper.UI.Views.Processors.GrayscaleSettingsView>(StepSettings(window).Content);
     }
 
     [AvaloniaFact]

@@ -39,7 +39,8 @@ publish clean.
 **Slices 18a–18f (fully customizable pipeline): designed 2026-12-06 (PLAN.md decision 32).**
 **Slice 18a (step model under the hood): DONE — committed (`1d32ee2`) and approved by the user 2026-12-11.** Suite at **692/692**.
 **Slice 18b (the list replaces the tabs): DONE — committed (`e5d68ba`) and approved by the user 2026-12-12.** Suite at **693/693**.
-**Slice 18c (reorder): DONE — committed (`c71586c`) and approved by the user 2026-12-12.** Suite at **703/703**. Next: 18d (add, remove, duplicate, rename) — awaiting the user's go-ahead.
+**Slice 18c (reorder): DONE — committed (`c71586c`) and approved by the user 2026-12-12.** Suite at **703/703**.
+**Slice 18d (add, remove, duplicate, rename): IMPLEMENTED 2026-12-12 — awaiting the user's manual verification; not committed.** Suite at **733/733** on Windows and Linux (WSL); win-x64 AOT publish clean. Rename typing bug (found in the user's check) fixed, see the 18d section.
 **To investigate once the Slice 18 series is finished (user, 2026-12-12)** — not yet looked into; see PLAN.md "After Slice 18":
 1. **Thumbnails processed far beyond what is visible.** At startup, and again every time the processors change, 1800+ thumbnails seem to be processed, though the grid is virtualized. Expected: only the visible page, plus perhaps a page or two above and below.
 2. **Export does not look parallel.** In the debugger, image after image is processed on the same thread; expected several images processing on several threads at once.
@@ -2213,3 +2214,66 @@ Third customizable-pipeline slice (PLAN.md decision 32e). Also retires `IImagePr
 ### Still to do
 
 - [x] User's manual verification (PLAN.md, Slice 18c) — approved 2026-12-12.
+
+## Slice 18d — add, remove, duplicate, rename (implemented 2026-12-12; awaiting verification)
+
+Fourth customizable-pipeline slice (PLAN.md decision 32f). The user chose, before implementation: Add puts the
+step after the selected one and turns it on; Duplicate is an exact copy just below; Remove acts at once; Rename
+is inline in the list.
+
+### What shipped
+
+- **Model:** `PipelineStep.Label` (+ `LabelChanged`; trimmed, blank or the type's own name becomes null) and
+  `TypeName`; `DisplayName` is the label or the type's name. `PipelineSteps.Add(typeId, index)` (default options,
+  on), `Duplicate(stepId)` (same type, options and on/off, just after; null for unknown or unavailable steps),
+  `Remove(stepId)` (disposes the step after the events). New steps of a type already shown get the lowest free
+  number ("Warp 2", "Warp 3"; a freed number is reused). One private `Commit` puts in a changed list that keeps
+  the existing steps (move, add, remove) and raises `OutputChanged` only when the steps that run, or their order,
+  change. A rename raises `Changed` only (saved, no reprocessing).
+- **Settings file:** `PipelineStepSettings` gains an optional `Label`, written only when not null
+  (`JsonIgnore(WhenWritingNull)`), so existing files are unchanged until a step gets a name of its own.
+- **View model:** `AddOptions` (every type with a settings view, default order, each with its own command),
+  `AddStep(typeId)`, `DuplicateSelectedCommand`, `RemoveSelectedCommand`, `RenameSelectedCommand`, all off with
+  nothing selected. The rebuild selects an added row, or after a removal the row that took its place (or the new
+  last row). `PipelineStepItem` gains `IsEditing`, `EditName`, `BeginRename` / `CommitRename` / `CancelRename`,
+  and follows the step's label.
+- **View:** the button column beside the list is now + (Add, a `MenuFlyout` of types), Duplicate, Remove, then
+  (after a gap) Move up / Move down. Keys on the list: Ctrl+D, Delete, F2 (plus Space, Ctrl+Up/Down). A row's
+  name becomes a `TextBox` while renaming: it takes the focus with the text selected; Enter or Tab keeps the
+  name, Escape drops it, clicking away keeps it; Space, Delete, the arrows and Ctrl+D/Up/Down edit the name
+  instead of acting on the list (see the fix below). A double-click on a row's name renames it (not on its checkbox).
+  Focus goes back to the selected row after a rename, a removal or a move. The steps section no longer hides
+  when the list is empty (it is needed to add a step); an empty list says "No steps. Use + to add one."
+
+### Automated verification (all green)
+
+- New model tests: add (position, on, defaults, events, unknown type and range), numbering (lowest free number,
+  reuse, a renamed step frees its name), duplicate (copy just after, own settings, off copy does not reprocess,
+  unavailable/unknown does nothing), remove (unsubscribed, reprocesses only if it ran, pipeline drops it), label
+  rules (trim, blank, type name), rename saved without reprocessing, labels saved and loaded.
+- New view-model tests: Add menu contents and order, add after selected, add to an empty list, duplicate, remove
+  selection rules, removing everything, rename commit and cancel.
+- New headless tests: Delete and Ctrl+D (repeatable, focus kept), F2 rename with typed text (a typed space does
+  not toggle the step) and Enter, Escape, clicking away, double-click on the name vs the checkbox (real mouse
+  input), the Add menu lists every type and adds after the selected step; the empty-list hint. New relaunch test:
+  removed, duplicated, renamed and added steps, their options and on/off, and the selection all come back; no
+  `"label": null` in the file.
+- **Fix after the user's first check: typing did nothing in the rename box (only deleting worked).** The box
+  marked every key-down handled, and on Windows a handled key-down drops the character that follows it (the
+  headless tests typed with `KeyTextInput`, which skips the key-down, so they could not see it). Also found:
+  Avalonia's list key bindings act even on keys the box has handled, so Delete during a rename removed the
+  step. Now the box handles only keys that never type (plus Space, whose space it inserts itself, and Ctrl
+  shortcuts without Alt, so AltGr still types), and the list's commands are off while a row is being renamed
+  (`PipelineListViewModel.IsRenaming`; the side buttons grey out meanwhile). A new headless test types the way
+  Windows does (key-down, then the character only if the key-down was not handled) and checks that Backspace,
+  Delete, Ctrl+D and Ctrl+Up edit the name and leave the list alone. Suite **733/733** on Windows and WSL;
+  AOT publish clean.
+- Suite **732/732** on Windows and Linux (WSL). win-x64 AOT publish clean. The AOT build started on a **copy** of
+  the user's settings and wrote it back (seven steps, no labels); the real settings file was not touched.
+
+### Still to do
+
+- [ ] User's manual verification (PLAN.md, Slice 18d): two or three Warps stacked in one image; add from the +
+  menu (lands after the selected step, on); duplicate (button and Ctrl+D); remove (button and Delete) and add
+  back; rename (F2 and double-click; Enter, Escape, clicking away); everything survives a restart; both
+  orientations; remove every step and add one back.
