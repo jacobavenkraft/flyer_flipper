@@ -40,7 +40,7 @@ publish clean.
 **Slice 18a (step model under the hood): DONE — committed (`1d32ee2`) and approved by the user 2026-12-11.** Suite at **692/692**.
 **Slice 18b (the list replaces the tabs): DONE — committed (`e5d68ba`) and approved by the user 2026-12-12.** Suite at **693/693**.
 **Slice 18c (reorder): DONE — committed (`c71586c`) and approved by the user 2026-12-12.** Suite at **703/703**.
-**Slice 18d (add, remove, duplicate, rename): IMPLEMENTED 2026-12-12 — awaiting the user's manual verification; not committed.** Suite at **733/733** on Windows and Linux (WSL); win-x64 AOT publish clean. Rename typing bug (found in the user's check) fixed, see the 18d section.
+**Slice 18d (add, remove, duplicate, rename): DONE — committed (`f6ac699`) and approved by the user 2026-12-13.** Suite at **733/733** on Windows and Linux (WSL); win-x64 AOT publish clean. Rename typing bug (found in the user's check) fixed, see the 18d section.
 **To investigate once the Slice 18 series is finished (user, 2026-12-12)** — not yet looked into; see PLAN.md "After Slice 18":
 1. **Thumbnails processed far beyond what is visible.** At startup, and again every time the processors change, 1800+ thumbnails seem to be processed, though the grid is virtualized. Expected: only the visible page, plus perhaps a page or two above and below.
 2. **Export does not look parallel.** In the debugger, image after image is processed on the same thread; expected several images processing on several threads at once.
@@ -2215,7 +2215,7 @@ Third customizable-pipeline slice (PLAN.md decision 32e). Also retires `IImagePr
 
 - [x] User's manual verification (PLAN.md, Slice 18c) — approved 2026-12-12.
 
-## Slice 18d — add, remove, duplicate, rename (implemented 2026-12-12; awaiting verification)
+## Slice 18d — add, remove, duplicate, rename (DONE, approved 2026-12-13, commit `f6ac699`)
 
 Fourth customizable-pipeline slice (PLAN.md decision 32f). The user chose, before implementation: Add puts the
 step after the selected one and turns it on; Duplicate is an exact copy just below; Remove acts at once; Rename
@@ -2273,7 +2273,7 @@ is inline in the list.
 
 ### Still to do
 
-- [ ] User's manual verification (PLAN.md, Slice 18d): two or three Warps stacked in one image; add from the +
+- [x] User's manual verification (PLAN.md, Slice 18d), approved 2026-12-13 after the rename typing fix: two or three Warps stacked in one image; add from the +
   menu (lands after the selected step, on); duplicate (button and Ctrl+D); remove (button and Delete) and add
   back; rename (F2 and double-click; Enter, Escape, clicking away); everything survives a restart; both
   orientations; remove every step and add one back.
