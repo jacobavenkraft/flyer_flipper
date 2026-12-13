@@ -6,6 +6,7 @@ using FlyerFlipper.Core.Pipeline;
 using FlyerFlipper.Core.Presets;
 using FlyerFlipper.Core.Settings;
 using FlyerFlipper.Core.Source;
+using FlyerFlipper.Core.Store;
 using FlyerFlipper.Core.Viewport;
 using FlyerFlipper.UI.ViewModels;
 
@@ -188,8 +189,16 @@ public sealed class SettingsCoordinator : IDisposable
             Source = _imageSource.Settings,
             Pipeline = _steps.Capture(),
             Preset = _presets.CurrentName,
+            Thumbnails = ThumbnailsInEffect(),
         };
     }
+
+    /// <summary>
+    /// The thumbnail settings in effect (the file's, or the defaults), always written so the section is there to find
+    /// when editing the file by hand. It has no option in the app, so it only changes when the file does.
+    /// </summary>
+    private ThumbnailSettings ThumbnailsInEffect()
+        => new() { CacheMegabytes = (int)(ImageStoreOptions.From(_loaded.Thumbnails).ThumbnailCacheBytes / (1024 * 1024)) };
 
     /// <summary>
     /// The saved image's index: found by its path relative to the folder (decision 29g), or, for a file written

@@ -60,6 +60,10 @@ public sealed record AppSettings
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? Preset { get; init; }
 
+    /// <summary>Thumbnail tuning, changed by hand-editing the file only (<see cref="ThumbnailSettings"/>). Null in older files.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ThumbnailSettings? Thumbnails { get; init; }
+
     /// <summary>
     /// Each processor's settings JSON keyed by its type id, as written before version 2; read only to build the
     /// pipeline when <see cref="Pipeline"/> is missing. No longer written.

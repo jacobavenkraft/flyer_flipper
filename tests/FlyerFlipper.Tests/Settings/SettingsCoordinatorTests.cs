@@ -7,6 +7,7 @@ using FlyerFlipper.Core.Presets;
 using FlyerFlipper.Core.Processors;
 using FlyerFlipper.Core.Settings;
 using FlyerFlipper.Core.Source;
+using FlyerFlipper.Core.Store;
 using FlyerFlipper.Core.Viewport;
 using FlyerFlipper.Imaging.Processors;
 using FlyerFlipper.Tests.TestSupport;
@@ -157,6 +158,26 @@ public class SettingsCoordinatorTests
     }
 
     private static PipelineStepSettings Step(AppSettings saved, string type) => saved.Pipeline!.Single(s => s.Type == type);
+
+    // ---- Thumbnail tuning (hand-edited only, 2026-12-13) -----------------------------------------
+
+    [Fact]
+    public void TheThumbnailSection_IsKeptAsWritten_AndAddedWithTheDefaultWhenMissing() => SingleThreadedContext.Run(async () =>
+    {
+        using (var edited = new Fixture(new AppSettings { Thumbnails = new ThumbnailSettings { CacheMegabytes = 32 } }))
+        {
+            await edited.StartAsync();
+            edited.Layout.Toggle();
+            await edited.ElapseSaveDelayAsync();
+            Assert.Equal(32, edited.Store.Stored.Thumbnails?.CacheMegabytes);
+        }
+
+        using var plain = new Fixture(new AppSettings());
+        await plain.StartAsync();
+        plain.Layout.Toggle();
+        await plain.ElapseSaveDelayAsync();
+        Assert.Equal(ImageStoreOptions.DefaultCacheMegabytes, plain.Store.Stored.Thumbnails?.CacheMegabytes);
+    });
 
     // ---- Presets (decision 32i, Slice 18e) --------------------------------------------------------
 

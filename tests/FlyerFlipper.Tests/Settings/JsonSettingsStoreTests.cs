@@ -97,6 +97,18 @@ public class JsonSettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void AThumbnailsSection_IsRead_AndOnlyLeftOutWhenNull()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
+        File.WriteAllText(SettingsPath, """{ "version": 2, "thumbnails": { "cacheMegabytes": 96 } }""");
+
+        Assert.Equal(96, new JsonSettingsStore(SettingsPath).Load().Thumbnails?.CacheMegabytes);
+
+        new JsonSettingsStore(SettingsPath).Save(new AppSettings());
+        Assert.DoesNotContain("thumbnails", File.ReadAllText(SettingsPath));
+    }
+
+    [Fact]
     public void Save_ReplacesPreviousFile()
     {
         var store = new JsonSettingsStore(SettingsPath);

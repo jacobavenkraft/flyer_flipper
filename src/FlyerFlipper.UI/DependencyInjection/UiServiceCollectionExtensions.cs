@@ -16,7 +16,9 @@ public static class UiServiceCollectionExtensions
     public static IServiceCollection AddFlyerFlipperUi(this IServiceCollection services)
     {
         // The store lives in Core but is closed over the UI's display image type.
-        services.AddSingleton(new ImageStoreOptions());
+        // Read from settings.json (its optional "thumbnails" section) when first needed, on its own: the store may be
+        // created before or after the settings coordinator loads the file.
+        services.AddSingleton(static sp => ImageStoreOptions.From(sp.GetRequiredService<ISettingsStore>().Load().Thumbnails));
         services.AddSingleton<IDisplayImageFactory<Bitmap>, AvaloniaBitmapFactory>();
         services.AddSingleton<IImageStore<Bitmap>, ImageStore<Bitmap>>();
 

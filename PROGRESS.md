@@ -43,6 +43,7 @@ publish clean.
 **Slice 18d (add, remove, duplicate, rename): DONE — committed (`f6ac699`) and approved by the user 2026-12-13.** Suite at **733/733** on Windows and Linux (WSL); win-x64 AOT publish clean. Rename typing bug (found in the user's check) fixed, see the 18d section.
 **Slice 18e (named presets): DONE — committed (`95bbb4f`) and approved by the user 2026-12-13.** Suite at **802/802** on Windows and Linux (WSL); win-x64 AOT publish clean. Fixed after the user's checks: the Presets button opened nothing, then the menu did not show presets saved while the app ran (see the 18e section).
 **Slice 18f (drag-and-drop reorder): DONE — committed (`33060d9`) and approved by the user 2026-12-13. The Slice 18 series is complete.** Suite at **815/815** on Windows and Linux (WSL); win-x64 AOT publish clean.
+**Investigated 2026-12-13 (see the section at the end):** neither is a bug; both are as designed. (1) The store fills thumbnails in the background up to its memory cap and remakes every held one after a pipeline change (decision 30b, c, e). (2) Export writes one image at a time by design (Slice 14b). Change made (user's choice): the thumbnail cap can be set in `settings.json` only (default back at **256 MB** after trying 64 MB) (`"thumbnails": { "cacheMegabytes": N }`, always written by the app with the value in effect, so it can be found). How the store should behave, and export parallelism, are still to be decided.
 **To investigate once the Slice 18 series is finished (user, 2026-12-12)** — not yet looked into; see PLAN.md "After Slice 18":
 1. **Thumbnails processed far beyond what is visible.** At startup, and again every time the processors change, 1800+ thumbnails seem to be processed, though the grid is virtualized. Expected: only the visible page, plus perhaps a page or two above and below.
 2. **Export does not look parallel.** In the debugger, image after image is processed on the same thread; expected several images processing on several threads at once.
@@ -2395,3 +2396,34 @@ outside the list** cancels.
 - [x] User's manual verification (PLAN.md, Slice 18f), approved 2026-12-13: drag a row down and up, including to the very top and
   bottom; the line shows where it lands and the images update once on the drop; a click still selects, a
   double-click still renames, the checkbox still toggles; Escape and letting go outside cancel; both orientations.
+
+## After Slice 18 — the two issues (investigated 2026-12-13)
+
+**1. ~1,800 thumbnails processed at startup and after every pipeline change.** As designed in Slice 16 (decision 30):
+the grid only realizes visible rows, but `ImageStore.PickNextThumbnail` makes visible thumbnails, then one screen
+either side, then keeps filling nearest-first in the background until the memory cap (256 MB then: about 1,300 of
+the user's 300×400 images' 192×256 thumbnails). A pipeline change makes every held thumbnail stale, and all are
+remade (visible, nearby, then the rest nearest-first: decision 30e). The debug log's "Pipeline run #N" counts every
+run, full-size and cancelled-pass ones included, hence 1,800+. Thumbnail work is already parallel (up to 4 workers).
+
+**2. Export processes one image at a time.** `ImageExporter.ExportAsync` awaits each image before the next ("Writes
+items one after another", Slice 14b); each write runs on a pool thread, but only one at a time.
+
+**Change (user, 2026-12-13): the cap is configurable in `settings.json` only.** It was lowered to 64 MB to try it, then (user, same day) set back to the original **256 MB** default.
+- `ThumbnailSettings` (`CacheMegabytes`) as `AppSettings.Thumbnails`, section `"thumbnails": { "cacheMegabytes": N }`.
+  No user-facing option. **The app always writes the section** (user, 2026-12-13: so it is there to find when
+  editing the file) with the value in effect: a file without it, or with an unusable value, gets the default; a set
+  value is kept. Once written, a later change to the built-in default no longer reaches that file.
+- `ImageStoreOptions.ThumbnailCacheBytes` default 256 MB (about 1,365 portrait-flyer thumbnails; 64 MB holds about 340);
+  `ImageStoreOptions.From(ThumbnailSettings?)`: missing, zero or negative keeps the default; over 16 GB is capped.
+  DI builds the options from `ISettingsStore.Load()` on their own, so it doesn't matter whether the store is created
+  before or after the settings coordinator loads the file.
+- Tests: options from the section (default, bad values, limit), the coordinator keeps a set value and adds the
+  default when missing, the real store reads `cacheMegabytes`. Real app on a settings copy: a file without the
+  section came back with `"thumbnails": { "cacheMegabytes": 256 }`; a 0 came back as 256. Suite **825/825** on
+  Windows and WSL.
+- Real app (debug build, on a **copy** of the user's settings and their folder): startup made **341** thumbnails
+  with the 64 MB default and **1,365** with `"cacheMegabytes": 256` in the file, which the app kept when it saved.
+
+**Still to decide:** whether the store should stop filling beyond visible ± a few screens (and remake only those
+after a change), and whether Export All should process several images at once.

@@ -454,7 +454,7 @@ Per decision 32. Small steps so each is easy to test, review and approve; each e
   renamed. Done with pointer capture inside the list, not the platform's drag and drop, so it behaves the same on
   Windows and Linux and can be tested with real mouse input headlessly.
 
-**After Slice 18 — issues to investigate (raised by the user 2026-12-12).** Look into these once 18a–18f are done,
+**After Slice 18 — issues to investigate (raised by the user 2026-12-12).** *Investigated 2026-12-13: both as designed (decision 30b/c/e; Slice 14b's one-at-a-time export). Done so far: the thumbnail cap (decision 30c, still 256 MB by default) is settable in `settings.json` only (`"thumbnails": { "cacheMegabytes": N }`); see PROGRESS.md.* Look into these once 18a–18f are done,
 before anything new:
 
 1. **Thumbnail processing ignores virtualization.** At startup, and on every processor change, 1800+ thumbnails
