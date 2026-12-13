@@ -383,7 +383,7 @@ Per decision 31. A small UI change requested by the user before the next planned
 
 ---
 
-### Slices 18a–18f — Fully customizable pipeline (designed 2026-12-06; 18a done and approved 2026-12-11; 18b done and approved 2026-12-12; 18c done and approved 2026-12-12; 18d done and approved 2026-12-13; 18e done and approved 2026-12-13)
+### Slices 18a–18f — Fully customizable pipeline (designed 2026-12-06; 18a done and approved 2026-12-11; 18b done and approved 2026-12-12; 18c done and approved 2026-12-12; 18d done and approved 2026-12-13; 18e done and approved 2026-12-13; 18f implemented, awaiting verification)
 
 Per decision 32. Small steps so each is easy to test, review and approve; each ends with the usual STOP gate.
 
@@ -446,6 +446,13 @@ Per decision 32. Small steps so each is easy to test, review and approve; each e
   *Manual check:* save, change, load back; presets survive a restart; a damaged preset file is reported, not
   fatal.
 - **18f — Drag-and-drop reorder (optional).** Drag steps within the list.
+  *As built (2026-12-13), with the user's choices:* press anywhere on a row (not its checkbox) and drag; moving
+  less than 4 px is still a click, so selecting and double-click renaming are unchanged. The rows stay put while
+  dragging: the dragged row is dimmed and an accent line shows where it would land (none over its own place).
+  Only the drop changes the list, as one move through the same path as up/down, so the images reprocess once and
+  the moved step stays selected. Escape, or letting go outside the list, cancels. No drag while a row is being
+  renamed. Done with pointer capture inside the list, not the platform's drag and drop, so it behaves the same on
+  Windows and Linux and can be tested with real mouse input headlessly.
 
 **After Slice 18 — issues to investigate (raised by the user 2026-12-12).** Look into these once 18a–18f are done,
 before anything new:

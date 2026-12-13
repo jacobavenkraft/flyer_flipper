@@ -42,6 +42,7 @@ publish clean.
 **Slice 18c (reorder): DONE — committed (`c71586c`) and approved by the user 2026-12-12.** Suite at **703/703**.
 **Slice 18d (add, remove, duplicate, rename): DONE — committed (`f6ac699`) and approved by the user 2026-12-13.** Suite at **733/733** on Windows and Linux (WSL); win-x64 AOT publish clean. Rename typing bug (found in the user's check) fixed, see the 18d section.
 **Slice 18e (named presets): DONE — committed (`95bbb4f`) and approved by the user 2026-12-13.** Suite at **802/802** on Windows and Linux (WSL); win-x64 AOT publish clean. Fixed after the user's checks: the Presets button opened nothing, then the menu did not show presets saved while the app ran (see the 18e section).
+**Slice 18f (drag-and-drop reorder): IMPLEMENTED 2026-12-13 — awaiting the user's manual verification; not committed.** Suite at **815/815** on Windows and Linux (WSL); win-x64 AOT publish clean.
 **To investigate once the Slice 18 series is finished (user, 2026-12-12)** — not yet looked into; see PLAN.md "After Slice 18":
 1. **Thumbnails processed far beyond what is visible.** At startup, and again every time the processors change, 1800+ thumbnails seem to be processed, though the grid is virtualized. Expected: only the visible page, plus perhaps a page or two above and below.
 2. **Export does not look parallel.** In the debugger, image after image is processed on the same thread; expected several images processing on several threads at once.
@@ -2356,3 +2357,41 @@ preset is reported when loaded** (status bubble), not marked in the menu.
   (asks); presets and the current one survive a restart; a damaged preset file (edit one in the `presets` folder
   beside `settings.json` to break it) is reported when loaded, not fatal; the heading line looks right in both
   orientations and the grid keeps its full thumbnail row.
+
+## Slice 18f — drag-and-drop reorder (implemented 2026-12-13; awaiting verification)
+
+Design choices (the user's, 2026-12-13): grab **anywhere on the row**; an **insertion line** shows where the row
+will land (rows stay put, the dragged one dimmed, the list changes only on the drop); **Escape or letting go
+outside the list** cancels.
+
+### What changed
+
+- **View model:** `PipelineListViewModel.MoveRow(from, to)`: moves a row to another row's place (skipping
+  rowless steps, like up/down) and selects it; does nothing for its own place, out of range, or while renaming.
+- **View:** `PipelineListView` code-behind handles the drag with pointer capture on the list (handlers that see
+  events the rows already handled): a press on a row's name (not the checkbox or the rename box) arms it; moving
+  4 px or more starts the drag (captures the pointer, dims the row); the gap under the pointer (rows whose middle
+  is above it) places a 2 px accent line on a canvas laid over the list (hidden over the row's own place or
+  outside the list); release drops through `MoveRow`; Escape (tunnelling key handler), release outside, or losing
+  the capture cancel.
+
+### Automated verification (all green)
+
+- View model: down and up with selection, own place and out of range change nothing, no move while renaming,
+  rowless step skipped over.
+- Headless, with real mouse input: drag down (line between the right rows, row dimmed, nothing reprocessed until
+  the drop, then exactly once; order, selection, dimming and line restored); drag to the top; a 2 px movement is
+  a click; Escape cancels (and moving on with the button held does nothing); letting go outside cancels (no line
+  shown outside); dropping on its own place changes nothing and shows no line; a press on the checkbox never drags.
+- Suite **815/815** on Windows and Linux (WSL). win-x64 AOT publish clean; the AOT build started and closed on a
+  **copy** of the user's settings; the real settings file was not touched.
+- **Not checked in the real app:** a real drag cannot be driven through UI Automation without moving the user's own
+  mouse, so the drag has been exercised headlessly only. (The two 18e bugs were headless-versus-real differences;
+  this one uses only pointer events and capture, which the headless platform routes the same way, but the user's
+  check is the first real-window run.)
+
+### Still to do
+
+- [ ] User's manual verification (PLAN.md, Slice 18f): drag a row down and up, including to the very top and
+  bottom; the line shows where it lands and the images update once on the drop; a click still selects, a
+  double-click still renames, the checkbox still toggles; Escape and letting go outside cancel; both orientations.

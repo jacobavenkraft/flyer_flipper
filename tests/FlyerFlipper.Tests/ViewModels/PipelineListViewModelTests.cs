@@ -220,6 +220,64 @@ public class PipelineListViewModelTests
             steps.Steps.Take(3).Select(s => s.TypeId));
     }
 
+    // ---- Drag and drop (Slice 18f) ----------------------------------------------------------------
+
+    [Fact]
+    public void MoveRow_PutsTheRowAtTheGivenRow_EitherWay_AndSelectsIt()
+    {
+        using var steps = Steps();
+        using var list = new PipelineListViewModel(steps, TypeOnlyProviders(), new LayoutModeService());
+
+        Assert.True(list.MoveRow(1, 4)); // Invert down, to where Rotate was
+        Assert.Equal(["Channels", "Grayscale", "Flip", "Rotate", "Invert", "Warp", "Resize"], Names(list));
+        Assert.Equal("Invert", list.SelectedName);
+
+        Assert.True(list.MoveRow(6, 0)); // Resize to the top
+        Assert.Equal(["Resize", "Channels", "Grayscale", "Flip", "Rotate", "Invert", "Warp"], Names(list));
+        Assert.Equal("Resize", list.SelectedName);
+    }
+
+    [Theory]
+    [InlineData(2, 2)]
+    [InlineData(-1, 0)]
+    [InlineData(0, 7)]
+    public void MoveRow_ToItsOwnPlace_OrOutOfRange_ChangesNothing(int from, int to)
+    {
+        using var steps = Steps();
+        using var list = new PipelineListViewModel(steps, TypeOnlyProviders(), new LayoutModeService());
+        var changes = 0;
+        steps.StepsChanged += (_, _) => changes++;
+
+        Assert.False(list.MoveRow(from, to));
+        Assert.Equal(0, changes);
+    }
+
+    [Fact]
+    public void MoveRow_DoesNothingWhileARowIsBeingRenamed()
+    {
+        using var steps = Steps();
+        using var list = new PipelineListViewModel(steps, TypeOnlyProviders(), new LayoutModeService());
+        list.Items[3].BeginRename();
+
+        Assert.False(list.MoveRow(0, 5));
+        Assert.Equal("Channels", Names(list)[0]);
+    }
+
+    [Fact]
+    public void MoveRow_SkipsOverAStepWithoutARow()
+    {
+        using var steps = Steps();
+        var sepia = new PipelineStepSettings(Guid.NewGuid(), "someplugin.sepia", true, default);
+        steps.Load([steps.Capture()[0], sepia, .. steps.Capture().Skip(1)]); // Channels, (sepia), Invert, ...
+        using var list = new PipelineListViewModel(steps, TypeOnlyProviders(), new LayoutModeService());
+
+        Assert.True(list.MoveRow(1, 0)); // Invert above Channels
+
+        Assert.Equal(
+            [ProcessorTypeIds.Invert, ProcessorTypeIds.ChannelMap, "someplugin.sepia"],
+            steps.Steps.Take(3).Select(s => s.TypeId));
+    }
+
     [Fact]
     public void ReloadingTheSteps_StillMakesNewRows()
     {

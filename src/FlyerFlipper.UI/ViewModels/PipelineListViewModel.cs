@@ -262,6 +262,24 @@ public sealed partial class PipelineListViewModel : ObservableObject, IDisposabl
     [RelayCommand(CanExecute = nameof(CanMoveDown))]
     private void MoveDown() => MoveSelectedBeside(SelectedIndex + 1);
 
+    /// <summary>
+    /// Moves the row at <paramref name="from"/> so it ends up at row <paramref name="to"/> (a drag and drop, decision
+    /// 32e), and selects it. Steps without a row are skipped over, as with up/down. Returns false, changing nothing,
+    /// for a row that isn't there, a move to its own place, or while a row is being renamed.
+    /// </summary>
+    public bool MoveRow(int from, int to)
+    {
+        if (IsRenaming || from == to || (uint)from >= (uint)_items.Length || (uint)to >= (uint)_items.Length)
+        {
+            return false;
+        }
+
+        var item = _items[from];
+        _steps.Move(item.StepId, IndexInSteps(_items[to].Step));
+        SelectStep(item.StepId);
+        return true;
+    }
+
     private bool CanMoveUp() => HasSelection() && SelectedIndex > 0;
 
     private bool CanMoveDown() => HasSelection() && SelectedIndex < _items.Length - 1;

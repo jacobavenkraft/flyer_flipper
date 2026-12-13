@@ -9,7 +9,7 @@
     layout): decision 32d. Each row's checkbox turns its step on or off; Space does the same for the
     selected row. The buttons beside the list add, duplicate, remove (decision 32f) and move (decision 32e)
     steps; they sit beside it rather than under it so they cost width, not height, in the vertical layout.
-    F2 or a double-click renames the selected step in place.
+    F2 or a double-click renames the selected step in place. A row can be dragged to a new place (code-behind).
   -->
   <DockPanel>
     <Grid DockPanel.Dock="{Binding ListDock}"
@@ -72,6 +72,12 @@
                    Opacity="0.75"
                    TextWrapping="Wrap"
                    Text="No steps. Use + to add one."/>
+
+        <!-- While a row is dragged (decision 32e, Slice 18f): a line where it would land. Placed in code-behind. -->
+        <Canvas x:Name="DropMarkerLayer" IsHitTestVisible="False">
+          <Border x:Name="DropMarker" Height="2" CornerRadius="1" IsVisible="False"
+                  Background="{DynamicResource SystemAccentColor}"/>
+        </Canvas>
       </Panel>
 
       <StackPanel Grid.Column="1" Margin="4,0,0,0" Spacing="4">
