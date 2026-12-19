@@ -469,7 +469,7 @@ before anything new:
 *Outcome (2026-12-13):* no further limit on thumbnail filling (the settable cap is enough); export
 parallelism became Slice 19.
 
-### Slice 19 — Parallel Export All (decision 33)
+### Slice 19 — Parallel Export All (decision 33) — DONE (approved 2026-12-19, commit `3086c83`)
 
 Export All works on several images at once instead of one after another.
 *As built (2026-12-13), with the user's choices:* `ImageExporter` runs a fixed number of workers on the
