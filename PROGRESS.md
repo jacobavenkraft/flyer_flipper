@@ -45,6 +45,7 @@ publish clean.
 **Slice 18f (drag-and-drop reorder): DONE — committed (`33060d9`) and approved by the user 2026-12-13. The Slice 18 series is complete.** Suite at **815/815** on Windows and Linux (WSL); win-x64 AOT publish clean.
 **Investigated 2026-12-13 (see the section at the end):** neither is a bug; both are as designed. (1) The store fills thumbnails in the background up to its memory cap and remakes every held one after a pipeline change (decision 30b, c, e). (2) Export writes one image at a time by design (Slice 14b). Change made (user's choice): the thumbnail cap can be set in `settings.json` only (default back at **256 MB** after trying 64 MB) (`"thumbnails": { "cacheMegabytes": N }`, always written by the app with the value in effect, so it can be found). No further limit on thumbnail filling for now (user, 2026-12-13); export parallelism became Slice 19 (done).
 **Slice 19 (parallel Export All, decision 33): DONE — committed (`3086c83`) and approved by the user 2026-12-19.** The user found it much faster. Suite at **839/839** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 19 section at the end.
+**Linux check of the current build (through Slice 19): approved by the user 2026-12-19.** `linux-x64` AOT publish inside WSL (`dotnet publish src/FlyerFlipper.App -r linux-x64 -c Release --artifacts-path /tmp/ff-linux`), run under WSLg. Publish clean apart from NuGet warning NU1903 (`Microsoft.DotNet.ILCompiler` 10.0.12, advisory GHSA-p3jp-9v83-76w9): WSL still has SDK 10.0.401, while Windows has 10.0.405, whose build shows no such warning; updating the WSL SDK (`dotnet-install.sh --channel 10.0`) is offered, not done.
 **To investigate once the Slice 18 series is finished (user, 2026-12-12)** — not yet looked into; see PLAN.md "After Slice 18":
 1. **Thumbnails processed far beyond what is visible.** At startup, and again every time the processors change, 1800+ thumbnails seem to be processed, though the grid is virtualized. Expected: only the visible page, plus perhaps a page or two above and below.
 2. **Export does not look parallel.** In the debugger, image after image is processed on the same thread; expected several images processing on several threads at once.
@@ -56,9 +57,7 @@ Old Slice 7 status line, kept for the record:
 
 Design decided before Slice 4 (PLAN.md decision 14): hybrid store — thumbnails for all images, full-size sliding window (current ± 1) loaded only in single view, no byte budget. Original Slice 4 split into 4a (store, no behavior change) and 4b (pipeline pass-through inside the store).
 
-Slice 6 was approved by the user on 2026-09-18; Slice 7 is under way.
-
-**Slice 7 has NOT been approved and NOT been committed.** The MVP acceptance STOP gate is still ahead.
+Slice 6 was approved by the user on 2026-09-18. *(Superseded:)* Slice 7 was later committed and the MVP accepted by the user on 2026-09-20 (see the status list above).
 
 ---
 
@@ -854,7 +853,7 @@ targets. Leaving it unconditioned.
       - Linux scaling not exercised. `AVALONIA_GLOBAL_SCALE_FACTOR=1.5 ./FlyerFlipper.App` forces it
         (verified to drive `RenderScaling`, `DesktopScaling` and `Screen.Scaling`);
         `AVALONIA_SCREEN_SCALE_FACTORS` and `GDK_SCALE` have no effect in Avalonia 11.3.22.
-- [ ] MVP acceptance (STOP gate): user exercises the whole flow end-to-end on Windows and Linux.
+- [x] MVP acceptance (STOP gate): user exercises the whole flow end-to-end on Windows and Linux — accepted 2026-09-20; Linux re-checked on the current build 2026-12-19.
 
 ---
 
