@@ -43,7 +43,8 @@ publish clean.
 **Slice 18d (add, remove, duplicate, rename): DONE — committed (`f6ac699`) and approved by the user 2026-12-13.** Suite at **733/733** on Windows and Linux (WSL); win-x64 AOT publish clean. Rename typing bug (found in the user's check) fixed, see the 18d section.
 **Slice 18e (named presets): DONE — committed (`95bbb4f`) and approved by the user 2026-12-13.** Suite at **802/802** on Windows and Linux (WSL); win-x64 AOT publish clean. Fixed after the user's checks: the Presets button opened nothing, then the menu did not show presets saved while the app ran (see the 18e section).
 **Slice 18f (drag-and-drop reorder): DONE — committed (`33060d9`) and approved by the user 2026-12-13. The Slice 18 series is complete.** Suite at **815/815** on Windows and Linux (WSL); win-x64 AOT publish clean.
-**Investigated 2026-12-13 (see the section at the end):** neither is a bug; both are as designed. (1) The store fills thumbnails in the background up to its memory cap and remakes every held one after a pipeline change (decision 30b, c, e). (2) Export writes one image at a time by design (Slice 14b). Change made (user's choice): the thumbnail cap can be set in `settings.json` only (default back at **256 MB** after trying 64 MB) (`"thumbnails": { "cacheMegabytes": N }`, always written by the app with the value in effect, so it can be found). How the store should behave, and export parallelism, are still to be decided.
+**Investigated 2026-12-13 (see the section at the end):** neither is a bug; both are as designed. (1) The store fills thumbnails in the background up to its memory cap and remakes every held one after a pipeline change (decision 30b, c, e). (2) Export writes one image at a time by design (Slice 14b). Change made (user's choice): the thumbnail cap can be set in `settings.json` only (default back at **256 MB** after trying 64 MB) (`"thumbnails": { "cacheMegabytes": N }`, always written by the app with the value in effect, so it can be found). No further limit on thumbnail filling for now (user, 2026-12-13); export parallelism is still to be decided.
+**Slice 19 (parallel Export All, decision 33): BUILT 2026-12-13 — awaiting the user's manual check.** Suite at **839/839** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 19 section at the end.
 **To investigate once the Slice 18 series is finished (user, 2026-12-12)** — not yet looked into; see PLAN.md "After Slice 18":
 1. **Thumbnails processed far beyond what is visible.** At startup, and again every time the processors change, 1800+ thumbnails seem to be processed, though the grid is virtualized. Expected: only the visible page, plus perhaps a page or two above and below.
 2. **Export does not look parallel.** In the debugger, image after image is processed on the same thread; expected several images processing on several threads at once.
@@ -2425,5 +2426,30 @@ items one after another", Slice 14b); each write runs on a pool thread, but only
 - Real app (debug build, on a **copy** of the user's settings and their folder): startup made **341** thumbnails
   with the 64 MB default and **1,365** with `"cacheMegabytes": 256` in the file, which the app kept when it saved.
 
-**Still to decide:** whether the store should stop filling beyond visible ± a few screens (and remake only those
-after a change), and whether Export All should process several images at once.
+**Decided (user, 2026-12-13): no further limit on thumbnail filling for now**; the settable cap is enough. Export
+parallelism became Slice 19 (below).
+
+## Slice 19 — parallel Export All (BUILT 2026-12-13, awaiting manual check)
+
+User's choices (decision 33): cores − 1 (1 to 8) at once, settable only in `settings.json`; progress line
+unchanged (count + the image most recently started); thumbnail filling keeps running; Cancel abandons every
+image in progress.
+- **`ExportParallelism`** (Core/Export): `Default` = `Math.Clamp(ProcessorCount − 1, 1, 8)`; `From(int?)` uses
+  a value above zero, capped at 64.
+- **`ExportSettings.MaxParallelImages`** (`int?`, last positional parameter, JSON `maxParallelImages`);
+  `ExportPreferences` drops zero or negative to null. `SettingsCoordinator.Capture` writes the value in effect,
+  so the key is always there (real app on a settings copy, 12 cores: `"maxParallelImages": 8`).
+- **`ImageExporter`** now takes `ExportPreferences`; reads the count at the start of each export. Workers
+  (`Task.Run`) take indices with `Interlocked.Increment`; each outcome is stored in its slot; the summary is
+  built from the slots in list order. Progress `Current` is now "the image just started". `Cancelled` =
+  any image not done.
+- Safe to run together: `ProcessedImageWriter.Write` shares nothing between images (`PixelMemory` scope is
+  thread-static, temporary file names carry a GUID); the pipeline already runs concurrently for thumbnails;
+  the dialog is modal so the steps cannot change; `ExportPlanner` already refuses two images with one destination.
+- Tests: the old exporter tests run one at a time (exact order); new: no more than the set number in flight
+  (peak exactly 3 of 7), failures in list order when they finish out of order, Cancel abandons both images in
+  progress and starts no more, progress names every image and ends with the total; `ExportParallelismTests`;
+  coordinator keeps a set value and writes the default when missing or 0; the JSON store reads and writes
+  `maxParallelImages`. New tests passed 15 repeated runs. Suite **839/839** on Windows and WSL; AOT publish clean.
+- Not measured yet: the speed-up on a real folder (needs the export dialog driven by hand) — part of the
+  user's manual check.

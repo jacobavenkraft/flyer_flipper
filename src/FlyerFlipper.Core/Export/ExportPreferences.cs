@@ -12,11 +12,15 @@ namespace FlyerFlipper.Core.Export;
 /// <param name="Format">The format to write; null means each image keeps its source's format.</param>
 /// <param name="Quality">JPEG and WebP quality, 0–100.</param>
 /// <param name="SaveFolder">The folder Save As last wrote to; its dialog opens there next time.</param>
+/// <param name="MaxParallelImages">
+/// Images Export All works on at once, set by editing the file only (<see cref="ExportParallelism"/>); null: the default.
+/// </param>
 public sealed record ExportSettings(
     string? OutputFolder = null,
     ImageFileFormat? Format = null,
     int Quality = ImageEncodeOptions.DefaultQuality,
-    string? SaveFolder = null);
+    string? SaveFolder = null,
+    int? MaxParallelImages = null);
 
 /// <summary>The live export choices, shared by Save As, Export All and settings persistence.</summary>
 public sealed class ExportPreferences
@@ -54,5 +58,6 @@ public sealed class ExportPreferences
         SaveFolder = string.IsNullOrWhiteSpace(value.SaveFolder) ? null : value.SaveFolder,
         Format = value.Format is { } format && !Enum.IsDefined(format) ? null : value.Format,
         Quality = value.Quality is < 0 or > 100 ? ImageEncodeOptions.DefaultQuality : value.Quality,
+        MaxParallelImages = value.MaxParallelImages is > 0 ? value.MaxParallelImages : null,
     };
 }

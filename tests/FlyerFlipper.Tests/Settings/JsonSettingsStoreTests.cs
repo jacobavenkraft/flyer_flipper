@@ -109,6 +109,19 @@ public class JsonSettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void TheExportParallelCount_IsReadAndWritten_AsMaxParallelImages()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
+        File.WriteAllText(SettingsPath, """{ "version": 2, "export": { "quality": 70, "maxParallelImages": 5 } }""");
+
+        var loaded = new JsonSettingsStore(SettingsPath).Load();
+        Assert.Equal((5, 70), (loaded.Export?.MaxParallelImages, loaded.Export?.Quality));
+
+        new JsonSettingsStore(SettingsPath).Save(loaded);
+        Assert.Contains("\"maxParallelImages\": 5", File.ReadAllText(SettingsPath));
+    }
+
+    [Fact]
     public void Save_ReplacesPreviousFile()
     {
         var store = new JsonSettingsStore(SettingsPath);

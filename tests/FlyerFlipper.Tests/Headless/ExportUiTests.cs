@@ -29,7 +29,7 @@ public class ExportUiTests : IDisposable
     }
 
     private static ExportViewModel Dialog(AppHarness app, IImageExporter? exporter = null)
-        => new(app.Catalog, app.Export, exporter ?? new ImageExporter(app.Writer), app.FolderPicker, app.Choices);
+        => new(app.Catalog, app.Export, exporter ?? new ImageExporter(app.Writer, app.Export), app.FolderPicker, app.Choices);
 
     private string Output(int index) => Path.Combine(OutputFolder, $"image{index:D2}.png");
 

@@ -179,6 +179,27 @@ public class SettingsCoordinatorTests
         Assert.Equal(ImageStoreOptions.DefaultCacheMegabytes, plain.Store.Stored.Thumbnails?.CacheMegabytes);
     });
 
+    [Fact]
+    public void TheExportParallelCount_IsKeptAsWritten_AndAddedWithTheDefaultWhenMissing() => SingleThreadedContext.Run(async () =>
+    {
+        using (var edited = new Fixture(new AppSettings { Export = new ExportSettings { MaxParallelImages = 3 } }))
+        {
+            await edited.StartAsync();
+            edited.Layout.Toggle();
+            await edited.ElapseSaveDelayAsync();
+            Assert.Equal(3, edited.Store.Stored.Export?.MaxParallelImages);
+        }
+
+        foreach (var missing in new AppSettings[] { new(), new() { Export = new ExportSettings { MaxParallelImages = 0 } } })
+        {
+            using var plain = new Fixture(missing);
+            await plain.StartAsync();
+            plain.Layout.Toggle();
+            await plain.ElapseSaveDelayAsync();
+            Assert.Equal(ExportParallelism.Default, plain.Store.Stored.Export?.MaxParallelImages);
+        }
+    });
+
     // ---- Presets (decision 32i, Slice 18e) --------------------------------------------------------
 
     [Fact]
@@ -516,7 +537,8 @@ public class SettingsCoordinatorTests
         f.Export.Current = saved with { Quality = 80 };
         await f.ElapseSaveDelayAsync();
 
-        Assert.Equal(saved with { Quality = 80 }, Assert.Single(f.Store.Saves).Export);
+        // The parallel count is written with the value in effect (decision 33a).
+        Assert.Equal(saved with { Quality = 80, MaxParallelImages = ExportParallelism.Default }, Assert.Single(f.Store.Saves).Export);
     });
 
     // ---- Source options and the viewed image (decision 29g) ----------------------------------------

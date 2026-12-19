@@ -185,7 +185,8 @@ public sealed class SettingsCoordinator : IDisposable
             ScaleMode = _viewport.ScaleMode,
             ActiveStepId = _pipelineList.SelectedStepId,
             Window = _windowPlacement.Current ?? _loaded.Window,
-            Export = _export.Current,
+            // The parallel count is always written with the value in effect, so it is there to find (decision 33a).
+            Export = _export.Current with { MaxParallelImages = ExportParallelism.From(_export.Current.MaxParallelImages) },
             Source = _imageSource.Settings,
             Pipeline = _steps.Capture(),
             Preset = _presets.CurrentName,
