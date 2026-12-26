@@ -46,6 +46,7 @@ publish clean.
 **Investigated 2026-12-13 (see the section at the end):** neither is a bug; both are as designed. (1) The store fills thumbnails in the background up to its memory cap and remakes every held one after a pipeline change (decision 30b, c, e). (2) Export writes one image at a time by design (Slice 14b). Change made (user's choice): the thumbnail cap can be set in `settings.json` only (default back at **256 MB** after trying 64 MB) (`"thumbnails": { "cacheMegabytes": N }`, always written by the app with the value in effect, so it can be found). No further limit on thumbnail filling for now (user, 2026-12-13); export parallelism became Slice 19 (done).
 **Slice 19 (parallel Export All, decision 33): DONE — committed (`3086c83`) and approved by the user 2026-12-19.** The user found it much faster. Suite at **839/839** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 19 section at the end.
 **Linux check of the current build (through Slice 19): approved by the user 2026-12-19.** `linux-x64` AOT publish inside WSL (`dotnet publish src/FlyerFlipper.App -r linux-x64 -c Release --artifacts-path /tmp/ff-linux`), run under WSLg. Publish clean apart from NuGet warning NU1903 (`Microsoft.DotNet.ILCompiler` 10.0.12, advisory GHSA-p3jp-9v83-76w9): WSL still has SDK 10.0.401, while Windows has 10.0.405, whose build shows no such warning; updating the WSL SDK (`dotnet-install.sh --channel 10.0`) is offered, not done.
+**Slice 20 (keyboard navigation in the grid, decision 34): BUILT 2026-12-26 — awaiting the user's manual check.** Suite at **850/850** on Windows and Linux (WSL). See the Slice 20 section at the end.
 **Old open items closed (user, 2026-12-19)** — every leftover unticked box from Slices 7–13 is ticked, each with its reason. One change came out of it, **approved by the user 2026-12-26**: the main window is no longer hidden while its position is restored **on Windows** (`WindowPlacementTracker`: `hideWhileRestoring` = `!OperatingSystem.IsWindows()`). Windows honours the pre-show position, so the ~150 ms hide only delayed the window; Linux keeps it, and the user confirmed the Linux startup jump is gone. The restore check still runs everywhere. Dialogs were already shown at once on Windows. Suite **841/841** on Windows and WSL. *Manual check:* on Windows the window appears at once in its saved place (and maximized when saved so), with no blank moment.
 **To investigate once the Slice 18 series is finished (user, 2026-12-12)** — not yet looked into; see PLAN.md "After Slice 18":
 1. **Thumbnails processed far beyond what is visible.** At startup, and again every time the processors change, 1800+ thumbnails seem to be processed, though the grid is virtualized. Expected: only the visible page, plus perhaps a page or two above and below.
@@ -2459,3 +2460,24 @@ image in progress.
   started the sync service. A real-pipeline reproduction (40 large images, 8 at once, cancelled after 10, folder
   deleted at once) passed. No change made. Tool kept for next time: a Restart Manager script listing the processes
   that hold files in a folder (session scratchpad `who-holds.ps1`, not in the repo).
+
+## Slice 20 — keyboard navigation in the grid (BUILT 2026-12-26, awaiting manual check)
+
+User's request: Page Up/Down "muscle memory", and arrows to move the selection. Choices (decision 34): page keys
+move the selection a screenful (like File Explorer); arrows spatial in both layouts; keys work whenever the
+grid is shown (except in text boxes, the steps list and other controls that use them); extras: Home/End,
+Enter opens.
+- `GridMove` (UI/ViewModels): Left, Right, Up, Down, PageBack, PageForward, First, Last.
+- `ThumbnailGridViewModel.MoveSelection`: along a row ±1 (Left/Right in the vertical layout, Up/Down in the
+  horizontal one), across rows ±`ItemsPerRow`; from a column the short last row lacks, on to its last image;
+  pages ±`RowsPerPage` × `ItemsPerRow` clamped to the ends; nothing selected → first image on screen
+  (defensive: a loaded folder always has a selection). Raises `ScrollIntoViewRequested` every time.
+  `OpenSelected` → `ShowSingle`.
+- `MainWindow.OnPreviewKeyDown`: in grid mode, `HandleGridKey`; skipped when the source is in a `TextBox`,
+  `ListBox`, `ComboBox`, `Slider`, `Menu` or `MenuItem`; Enter also skipped on a `Button`.
+- `ThumbnailGridView`: `Focusable`, and any press in the scroller focuses it (no focus rectangle: that shows
+  for Tab only), so after typing a folder path one click hands the keys to the grid.
+- Tests: `ThumbnailGridKeyboardTests` (9, real key presses): arrows in both layouts, the short last row,
+  pages with scrolling, pages at the ends, Home/End, Enter, the folder box keeping its keys until the grid is
+  clicked, no effect in single view. `MainWindowKeyboardTests.Arrows_DoNotNavigate_InGridMode` encoded the
+  old behaviour; now `Arrows_MoveTheGridSelection_WithoutLeavingTheGrid`. Suite **850/850** on Windows and WSL.

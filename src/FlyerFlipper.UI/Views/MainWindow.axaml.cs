@@ -56,6 +56,12 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (viewModel.IsGridMode)
+        {
+            HandleGridKey(viewModel.ThumbnailGrid, e);
+            return;
+        }
+
         IRelayCommand? command = e.Key switch
         {
             Key.Left when !IsTextInput(e.Source) => viewModel.SingleImage.PreviousCommand,
@@ -72,6 +78,48 @@ public partial class MainWindow : Window
         }
     }
 
-    private static bool IsTextInput(object? source)
-        => source is TextBox || (source as Visual)?.FindAncestorOfType<TextBox>() is not null;
+    /// <summary>
+    /// Grid navigation keys (decision 34): arrows, Page Up/Down, Home/End move the selection, Enter opens it. They
+    /// work wherever focus is, except in a control that uses those keys itself — text boxes, the steps list,
+    /// drop-downs, sliders, menus — and Enter is left to a focused button.
+    /// </summary>
+    private static void HandleGridKey(ThumbnailGridViewModel grid, KeyEventArgs e)
+    {
+        if (UsesNavigationKeys(e.Source))
+        {
+            return;
+        }
+
+        GridMove? move = e.Key switch
+        {
+            Key.Left => GridMove.Left,
+            Key.Right => GridMove.Right,
+            Key.Up => GridMove.Up,
+            Key.Down => GridMove.Down,
+            Key.PageUp => GridMove.PageBack,
+            Key.PageDown => GridMove.PageForward,
+            Key.Home => GridMove.First,
+            Key.End => GridMove.Last,
+            _ => null,
+        };
+
+        if (move is { } m)
+        {
+            e.Handled = grid.MoveSelection(m);
+        }
+        else if (e.Key == Key.Enter && !IsInside<Button>(e.Source))
+        {
+            e.Handled = grid.OpenSelected();
+        }
+    }
+
+    private static bool UsesNavigationKeys(object? source)
+        => IsTextInput(source) || IsInside<ListBox>(source) || IsInside<ComboBox>(source) || IsInside<Slider>(source)
+            || IsInside<MenuItem>(source) || IsInside<Menu>(source);
+
+    private static bool IsInside<T>(object? source)
+        where T : Visual
+        => source is T || (source as Visual)?.FindAncestorOfType<T>() is not null;
+
+    private static bool IsTextInput(object? source) => IsInside<TextBox>(source);
 }

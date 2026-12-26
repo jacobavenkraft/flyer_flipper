@@ -21,6 +21,11 @@ public partial class ThumbnailGridView : UserControl
         Scroller.AddHandler(PointerWheelChangedEvent, OnScrollerPointerWheelChanged, RoutingStrategies.Tunnel);
         Scroller.ScrollChanged += (_, _) => ReportViewport(); // offset, extent and viewport size alike
         Thumbnails.Tapped += OnThumbnailsTapped;
+
+        // Clicking in the grid takes focus from wherever it was (say the folder box, whose text input would keep
+        // the arrow keys), so the grid's keys work next (decision 34). No focus rectangle: that is for Tab only.
+        Focusable = true;
+        Scroller.AddHandler(PointerPressedEvent, (_, _) => Focus(), RoutingStrategies.Tunnel, handledEventsToo: true);
         Thumbnails.DoubleTapped += OnThumbnailsDoubleTapped;
     }
 

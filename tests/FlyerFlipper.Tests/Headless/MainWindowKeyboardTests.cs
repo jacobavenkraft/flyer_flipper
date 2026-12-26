@@ -81,8 +81,9 @@ public class MainWindowKeyboardTests
     }
 
     [AvaloniaFact]
-    public async Task Arrows_DoNotNavigate_InGridMode()
+    public async Task Arrows_MoveTheGridSelection_WithoutLeavingTheGrid()
     {
+        // Until decision 34 the arrows did nothing in the grid; now they move the selection there.
         using var app = new AppHarness();
         var window = app.ShowWindow();
         await app.LoadFolderAsync(3);
@@ -90,7 +91,7 @@ public class MainWindowKeyboardTests
         Press(window, PhysicalKey.ArrowRight);
 
         Assert.Equal(ViewportMode.Grid, app.Viewport.Mode);
-        Assert.Equal(0, app.Viewport.CurrentIndex);
+        Assert.Equal(1, app.Viewport.CurrentIndex);
     }
 
     [AvaloniaFact]

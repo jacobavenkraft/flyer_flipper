@@ -187,6 +187,85 @@ public sealed partial class ThumbnailGridViewModel : ObservableObject, IDisposab
         Rows = rows;
     }
 
+    /// <summary>
+    /// Moves the selection for a key pressed in the grid (decision 34), then asks the view to bring it into view.
+    /// Arrows act the way they point on screen: along a row is across in the vertical layout and down in the
+    /// horizontal one. Pages move by the rows that fit on screen. With nothing selected, any move but
+    /// <see cref="GridMove.Last"/> picks the first image on screen. False when there is nothing to move through.
+    /// </summary>
+    public bool MoveSelection(GridMove move)
+    {
+        var count = Math.Min(Items.Count, _viewport.ImageCount);
+        if (count == 0 || _viewport.Mode != ViewportMode.Grid)
+        {
+            return false;
+        }
+
+        var current = _viewport.CurrentIndex;
+        var target = current < 0 || current >= count
+            ? move switch
+            {
+                GridMove.First => 0,
+                GridMove.Last => count - 1,
+                _ => Math.Clamp(VisibleRange.First, 0, count - 1),
+            }
+            : Target(move, current, count);
+
+        if (target != current)
+        {
+            _viewport.Select(target);
+        }
+
+        ScrollIntoViewRequested?.Invoke(this, target); // also brings back a selection scrolled off screen
+        return true;
+    }
+
+    private int Target(GridMove move, int current, int count)
+    {
+        var perRow = Math.Max(1, ItemsPerRow);
+        var page = RowsPerPage * perRow;
+        var (alongBack, alongForward) = IsVertical ? (GridMove.Left, GridMove.Right) : (GridMove.Up, GridMove.Down);
+
+        if (move == alongBack)
+        {
+            return Math.Max(0, current - 1);
+        }
+
+        if (move == alongForward)
+        {
+            return Math.Min(count - 1, current + 1);
+        }
+
+        return move switch
+        {
+            GridMove.First => 0,
+            GridMove.Last => count - 1,
+            GridMove.PageBack => Math.Max(0, current - page),
+            GridMove.PageForward => Math.Min(count - 1, current + page),
+
+            // What is left is across the rows: back to the row before, or on to the next one. The last row may be
+            // short: moving on from a column it does not reach lands on its last image.
+            GridMove.Up or GridMove.Left => current - perRow >= 0 ? current - perRow : current,
+            _ => current + perRow < count ? current + perRow : (RowOf(count - 1) > RowOf(current) ? count - 1 : current),
+        };
+    }
+
+    /// <summary>Whole rows that fit on screen in the scrolling direction; at least one.</summary>
+    internal int RowsPerPage => Math.Max(1, (int)Math.Floor((IsVertical ? _viewportSize.Height : _viewportSize.Width) / RowExtent));
+
+    /// <summary>Opens the selected image in single view (Enter in the grid, decision 34); false when none is selected.</summary>
+    public bool OpenSelected()
+    {
+        var current = _viewport.CurrentIndex;
+        if (_viewport.Mode != ViewportMode.Grid || current < 0 || current >= _viewport.ImageCount)
+        {
+            return false;
+        }
+
+        _viewport.ShowSingle(current);
+        return true;
+    }
+
     [RelayCommand]
     private void SelectImage(ThumbnailItemViewModel? item)
     {
