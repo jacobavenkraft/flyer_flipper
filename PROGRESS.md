@@ -46,7 +46,7 @@ publish clean.
 **Investigated 2026-12-13 (see the section at the end):** neither is a bug; both are as designed. (1) The store fills thumbnails in the background up to its memory cap and remakes every held one after a pipeline change (decision 30b, c, e). (2) Export writes one image at a time by design (Slice 14b). Change made (user's choice): the thumbnail cap can be set in `settings.json` only (default back at **256 MB** after trying 64 MB) (`"thumbnails": { "cacheMegabytes": N }`, always written by the app with the value in effect, so it can be found). No further limit on thumbnail filling for now (user, 2026-12-13); export parallelism became Slice 19 (done).
 **Slice 19 (parallel Export All, decision 33): DONE — committed (`3086c83`) and approved by the user 2026-12-19.** The user found it much faster. Suite at **839/839** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 19 section at the end.
 **Linux check of the current build (through Slice 19): approved by the user 2026-12-19.** `linux-x64` AOT publish inside WSL (`dotnet publish src/FlyerFlipper.App -r linux-x64 -c Release --artifacts-path /tmp/ff-linux`), run under WSLg. Publish clean apart from NuGet warning NU1903 (`Microsoft.DotNet.ILCompiler` 10.0.12, advisory GHSA-p3jp-9v83-76w9): WSL still has SDK 10.0.401, while Windows has 10.0.405, whose build shows no such warning; updating the WSL SDK (`dotnet-install.sh --channel 10.0`) is offered, not done.
-**Slice 20 (keyboard navigation in the grid, decision 34): BUILT 2026-12-26 — awaiting the user's manual check.** Suite at **850/850** on Windows and Linux (WSL). See the Slice 20 section at the end.
+**Slice 20 (keyboard navigation in the grid, decision 34): BUILT 2026-12-26, committed (`6bd33c9`); hover change after the user's check built — awaiting approval.** Suite at **851/851** on Windows and Linux (WSL). See the Slice 20 section at the end.
 **Old open items closed (user, 2026-12-19)** — every leftover unticked box from Slices 7–13 is ticked, each with its reason. One change came out of it, **approved by the user 2026-12-26**: the main window is no longer hidden while its position is restored **on Windows** (`WindowPlacementTracker`: `hideWhileRestoring` = `!OperatingSystem.IsWindows()`). Windows honours the pre-show position, so the ~150 ms hide only delayed the window; Linux keeps it, and the user confirmed the Linux startup jump is gone. The restore check still runs everywhere. Dialogs were already shown at once on Windows. Suite **841/841** on Windows and WSL. *Manual check:* on Windows the window appears at once in its saved place (and maximized when saved so), with no blank moment.
 **To investigate once the Slice 18 series is finished (user, 2026-12-12)** — not yet looked into; see PLAN.md "After Slice 18":
 1. **Thumbnails processed far beyond what is visible.** At startup, and again every time the processors change, 1800+ thumbnails seem to be processed, though the grid is virtualized. Expected: only the visible page, plus perhaps a page or two above and below.
@@ -2481,3 +2481,14 @@ Enter opens.
   pages with scrolling, pages at the ends, Home/End, Enter, the folder box keeping its keys until the grid is
   clicked, no effect in single view. `MainWindowKeyboardTests.Arrows_DoNotNavigate_InGridMode` encoded the
   old behaviour; now `Arrows_MoveTheGridSelection_WithoutLeavingTheGrid`. Suite **850/850** on Windows and WSL.
+- **Change after the user's check (2026-12-26): hover is a tint, not an outline.** The user saw a "ghost
+  selection box" on the image they had clicked after moving the selection with the keys (noticed in the
+  horizontal layout). Rendering real frames (temporarily: `Avalonia.Skia` + `UseHeadlessDrawing = false` in the
+  test app, reverted after) showed it was the `:pointerover` style, a grey 2 px outline (`SystemChromeDisabledLowColor`)
+  on the cell under the resting mouse, in both layouts. The user judged it working as designed but confusing:
+  the same outline as the selection reads as a second selection whatever its colour. Now hover sets
+  `Background` to `SystemControlHighlightListLowBrush` (the steps list's hover tint, follows light/dark) and no
+  outline; only the selected cell has one. The cell's local `Background="Transparent"` moved into the base style
+  (a local value would beat the hover style); it stays non-null so the whole cell is hit-testable. Checked in
+  rendered frames, light and dark. Test: `Hover_TintsTheCell_WithoutAnOutline_SoItNeverLooksSelected`. Suite
+  **851/851** on Windows and WSL.

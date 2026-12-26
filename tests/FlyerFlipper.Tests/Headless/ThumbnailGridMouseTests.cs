@@ -59,6 +59,30 @@ public class ThumbnailGridMouseTests
     }
 
     [AvaloniaFact]
+    public async Task Hover_TintsTheCell_WithoutAnOutline_SoItNeverLooksSelected()
+    {
+        // User, 2026-12-26: a grey hover outline read as a "ghost" second selection; hover is now a tint only.
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        await app.LoadFolderAsync(4);
+        app.Viewport.Select(0);
+        Dispatcher.UIThread.RunJobs();
+
+        window.MouseMove(CenterOfThumbnail(window, 2));
+        Dispatcher.UIThread.RunJobs();
+
+        var cells = window.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("thumbnail"))
+            .ToDictionary(b => ((UI.ViewModels.ThumbnailItemViewModel)b.DataContext!).Index);
+        static byte Alpha(Avalonia.Media.IBrush? brush) => brush is Avalonia.Media.ISolidColorBrush s ? s.Color.A : (byte)0;
+
+        Assert.True(cells[2].IsPointerOver);
+        Assert.True(Alpha(cells[2].Background) > 0, "the hovered cell is tinted");
+        Assert.Equal(0, Alpha(cells[2].BorderBrush)); // no outline
+        Assert.Equal(0, Alpha(cells[1].Background)); // others untinted
+        Assert.True(Alpha(cells[0].BorderBrush) > 0, "the selected cell keeps its outline");
+    }
+
+    [AvaloniaFact]
     public async Task DoubleClick_OpensThumbnailInSingleView()
     {
         using var app = new AppHarness();

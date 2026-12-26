@@ -9,12 +9,18 @@
              x:DataType="vm:ThumbnailGridViewModel">
 
   <UserControl.Styles>
-    <!-- BorderBrush is set only via styles so :pointerover and .current can override it. -->
+    <!--
+      BorderBrush and Background are set only via styles so :pointerover and .current can override them.
+      Hover is a faint tint with no outline (user, 2026-12-26), the same one the steps list uses, so it never
+      reads as a second selection: only the selected image has an outline. Background stays non-null
+      (Transparent) so the whole cell is hit-testable.
+    -->
     <Style Selector="Border.thumbnail">
       <Setter Property="BorderBrush" Value="Transparent"/>
+      <Setter Property="Background" Value="Transparent"/>
     </Style>
     <Style Selector="Border.thumbnail:pointerover">
-      <Setter Property="BorderBrush" Value="{DynamicResource SystemChromeDisabledLowColor}"/>
+      <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListLowBrush}"/>
     </Style>
     <Style Selector="Border.thumbnail.current">
       <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}"/>
@@ -46,7 +52,6 @@
                     Width="180" Height="200" Margin="6"
                     CornerRadius="4"
                     BorderThickness="2"
-                    Background="Transparent"
                     Cursor="Hand"
                     ToolTip.Tip="{Binding Reference.FullPath}">
               <Grid RowDefinitions="*,Auto">
