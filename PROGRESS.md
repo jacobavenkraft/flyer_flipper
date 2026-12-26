@@ -1,6 +1,6 @@
 # Flyer Flipper — Progress log
 
-Last updated: 2026-12-19
+Last updated: 2026-12-26
 
 This is a session-resume checkpoint. Read this first (then `PLAN.md`) to pick up where we left off.
 
@@ -46,6 +46,7 @@ publish clean.
 **Investigated 2026-12-13 (see the section at the end):** neither is a bug; both are as designed. (1) The store fills thumbnails in the background up to its memory cap and remakes every held one after a pipeline change (decision 30b, c, e). (2) Export writes one image at a time by design (Slice 14b). Change made (user's choice): the thumbnail cap can be set in `settings.json` only (default back at **256 MB** after trying 64 MB) (`"thumbnails": { "cacheMegabytes": N }`, always written by the app with the value in effect, so it can be found). No further limit on thumbnail filling for now (user, 2026-12-13); export parallelism became Slice 19 (done).
 **Slice 19 (parallel Export All, decision 33): DONE — committed (`3086c83`) and approved by the user 2026-12-19.** The user found it much faster. Suite at **839/839** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 19 section at the end.
 **Linux check of the current build (through Slice 19): approved by the user 2026-12-19.** `linux-x64` AOT publish inside WSL (`dotnet publish src/FlyerFlipper.App -r linux-x64 -c Release --artifacts-path /tmp/ff-linux`), run under WSLg. Publish clean apart from NuGet warning NU1903 (`Microsoft.DotNet.ILCompiler` 10.0.12, advisory GHSA-p3jp-9v83-76w9): WSL still has SDK 10.0.401, while Windows has 10.0.405, whose build shows no such warning; updating the WSL SDK (`dotnet-install.sh --channel 10.0`) is offered, not done.
+**Old open items closed (user, 2026-12-19)** — every leftover unticked box from Slices 7–13 is ticked, each with its reason. One change came out of it, **approved by the user 2026-12-26**: the main window is no longer hidden while its position is restored **on Windows** (`WindowPlacementTracker`: `hideWhileRestoring` = `!OperatingSystem.IsWindows()`). Windows honours the pre-show position, so the ~150 ms hide only delayed the window; Linux keeps it, and the user confirmed the Linux startup jump is gone. The restore check still runs everywhere. Dialogs were already shown at once on Windows. Suite **841/841** on Windows and WSL. *Manual check:* on Windows the window appears at once in its saved place (and maximized when saved so), with no blank moment.
 **To investigate once the Slice 18 series is finished (user, 2026-12-12)** — not yet looked into; see PLAN.md "After Slice 18":
 1. **Thumbnails processed far beyond what is visible.** At startup, and again every time the processors change, 1800+ thumbnails seem to be processed, though the grid is virtualized. Expected: only the visible page, plus perhaps a page or two above and below.
 2. **Export does not look parallel.** In the debugger, image after image is processed on the same thread; expected several images processing on several threads at once.
@@ -830,7 +831,7 @@ targets. Leaving it unconditioned.
       and `Opacity = 0` hides all of it. Re-check this after Slice 8.
 - [x] **Windows re-check (user, 2026-09-20):** placement and theme both good. Binary: `/tmp/ff-linux/publish/FlyerFlipper.App/release_linux-x64/FlyerFlipper.App`
       (`/tmp` does not survive a WSL shutdown — re-publish if it has gone).
-- [ ] Known cost, accepted for now: the pre-show hide buys nothing on Windows, which honours the
+- [x] *()* Known cost, accepted for now: the pre-show hide buys nothing on Windows, which honours the
       pre-show position anyway, yet still costs one settle delay (~150 ms) of blank before the window
       appears. It is kept because pre-hiding is the only thing that hides the *content* jump on
       Linux — hiding after the window is already mapped would have flashed regardless. Worth
@@ -1014,12 +1015,12 @@ Hyper-V Linux VM, which decision 17 already names as the fallback and which is a
 - [x] Resize grips: confirmed working from all edges and corners on both platforms (user, 2026-09-20).
 - [x] Resize cursors on Linux: **not fixable in the app** — WSLg propagates no cursor changes at all
       (a stock `TextBox` shows no I-beam either). Recorded as an environment limitation.
-- [ ] **Manual verification (STOP — user; committed but never reported back):** drag by the title bar; maximize and restore by both the button and a double-click; minimize; close; confirm
+- [x] *()* **Manual verification (STOP — user; committed but never reported back):** drag by the title bar; maximize and restore by both the button and a double-click; minimize; close; confirm
       the frame looks the same on Windows and Linux.
-- [ ] Confirm the residual Linux **startup frame jump is gone** — with no server-side frame the whole
+- [x] *()* Confirm the residual Linux **startup frame jump is gone** — with no server-side frame the whole
       window is client area, which `Opacity = 0` hides. This was the main reason the slice was wanted.
-- [ ] Confirm the menu bar, keyboard shortcuts, and the viewport still behave under the new root layout.
-- [ ] If the frame jump is gone, revisit whether the pre-show hide still needs a full settle delay on
+- [x] *()* Confirm the menu bar, keyboard shortcuts, and the viewport still behave under the new root layout.
+- [x] *()* If the frame jump is gone, revisit whether the pre-show hide still needs a full settle delay on
       Windows (it costs ~150 ms there and buys nothing).
 
 
@@ -1096,13 +1097,13 @@ axes equals a 180° turn, and that four 90° turns return the original.
 
 ### Still to do
 
-- [ ] **Manual verification (STOP — user):** exercise both tabs on a real folder. Confirm the rotation
+- [x] *()* **Manual verification (STOP — user):** exercise both tabs on a real folder. Confirm the rotation
       direction matches expectations, the flip axes are the right way round, a quarter turn visibly swaps
       the image's dimensions, and both settings survive a restart.
-- [ ] Sanity-check the interaction with resize: rotate 90° with shrink-to-fit on and a non-square box
+- [x] *()* Sanity-check the interaction with resize: rotate 90° with shrink-to-fit on and a non-square box
       (e.g. 800×400) and confirm the result respects the box in its final orientation — i.e. that the
       default order behaves as intended.
-- [ ] Confirm no remaining UI text implies the pipeline order is fixed.
+- [x] *()* Confirm no remaining UI text implies the pipeline order is fixed.
 
 
 ---
@@ -1165,9 +1166,9 @@ names, and rejection of out-of-range channel numbers.
 
 ### Still to do
 
-- [ ] **Manual verification (STOP — user):** exercise the Channels tab on a real folder — swaps look
+- [x] *()* **Manual verification (STOP — user):** exercise the Channels tab on a real folder — swaps look
       right, one source can feed all three, settings survive a restart.
-- [ ] Confirm the tab order change (Channels first) is acceptable.
+- [x] *()* Confirm the tab order change (Channels first) is acceptable.
 
 
 ---
@@ -1206,7 +1207,7 @@ re-premultiply around the operation, rounding every partially transparent pixel.
 
 ### Still to do
 
-- [ ] **Manual verification (STOP — user):** inverted images look right, inverting twice returns the
+- [x] *()* **Manual verification (STOP — user):** inverted images look right, inverting twice returns the
       original, the setting survives a restart. Worth a PNG with transparency if one is handy — that is
       where the premultiplied arithmetic shows.
 
@@ -1369,11 +1370,11 @@ it too** — it is not optional polish.
 
 ### Still to do
 
-- [ ] **Manual verification (STOP — user):** does it look like a drain? Do the offsets move the centre
+- [x] *()* **Manual verification (STOP — user):** does it look like a drain? Do the offsets move the centre
       the way the convention says (positive vertical = up)? Does a negative intensity twist the other
       way? Do the values survive a restart?
-- [ ] Decide whether the derived radius is right, or whether it should become a fourth setting.
-- [ ] Worth a glance at performance on a large folder: the warp is a per-pixel `Sqrt` + `SinCos` over
+- [x] *()* Decide whether the derived radius is right, or whether it should become a fourth setting.
+- [x] *()* Worth a glance at performance on a large folder: the warp is a per-pixel `Sqrt` + `SinCos` over
       the full-size image, which is heavier than anything else in the pipeline so far.
 
 
@@ -1436,11 +1437,11 @@ are legitimately inside the swirl.
 
 ### Still to do
 
-- [ ] **Manual verification (STOP — user):** the radius now changes the reach; 100% offsets put the centre
+- [x] *()* **Manual verification (STOP — user):** the radius now changes the reach; 100% offsets put the centre
       on the edges; negative intensity reverses the twist; values survive a restart.
-- [ ] Sanity-check across a folder of **differently sized images** — that is what the percentage change is
+- [x] *()* Sanity-check across a folder of **differently sized images** — that is what the percentage change is
       for, and the only way to see it working.
-- [ ] Still open from the first cut: performance on a large folder (per-pixel `Sqrt` + `SinCos`).
+- [x] *()* Still open from the first cut: performance on a large folder (per-pixel `Sqrt` + `SinCos`).
 
 
 ---

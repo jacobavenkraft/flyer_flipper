@@ -41,15 +41,23 @@ public sealed class WindowPlacementTracker : IWindowPlacementSource
     /// <summary>The window's own opacity, held while its contents are hidden for the restore.</summary>
     private double _opacityBeforeRestore = 1;
 
+    /// <summary>Whether to keep the window's contents invisible until the restored position has been confirmed.</summary>
+    private readonly bool _hideWhileRestoring;
+
+    /// <summary>
+    /// Hides the window while restoring everywhere but Windows (user's choice, 2026-12-19). Windows honours the
+    /// pre-show position, so there the hide only delayed the window by one settle delay and hid nothing.
+    /// </summary>
     public WindowPlacementTracker()
-        : this(ScheduleOnDispatcher)
+        : this(ScheduleOnDispatcher, hideWhileRestoring: !OperatingSystem.IsWindows())
     {
     }
 
-    internal WindowPlacementTracker(Action<TimeSpan, Action> schedule)
+    internal WindowPlacementTracker(Action<TimeSpan, Action> schedule, bool hideWhileRestoring = true)
     {
         ArgumentNullException.ThrowIfNull(schedule);
         _schedule = schedule;
+        _hideWhileRestoring = hideWhileRestoring;
     }
 
     public WindowPlacement? Current { get; private set; }
@@ -95,7 +103,8 @@ public sealed class WindowPlacementTracker : IWindowPlacementSource
             // A window manager that ignores the pre-show position puts the window up in the wrong place first and
             // only then honours the restore, which reads as a visible jump. Keep the contents invisible until the
             // window is where it belongs. Where the pre-show position is honoured (Windows) the check passes on
-            // the first tick, so this costs one settle delay.
+            // the first tick, so hiding would only cost one settle delay: there it is skipped, and the check below
+            // still runs, harmlessly.
             //
             // This hides what the app draws, and nothing more. Under WSLg the compositor still draws a drop
             // shadow for the mapped surface at its first position, and that shadow is not the app's to suppress:
@@ -103,7 +112,10 @@ public sealed class WindowPlacementTracker : IWindowPlacementSource
             // (TransparencyLevelHint + a transparent Background) was tried and changed nothing, so it was
             // reverted rather than left in as dead weight.
             _opacityBeforeRestore = window.Opacity;
-            window.Opacity = 0;
+            if (_hideWhileRestoring)
+            {
+                window.Opacity = 0;
+            }
 
             void OnOpened(object? sender, EventArgs e)
             {

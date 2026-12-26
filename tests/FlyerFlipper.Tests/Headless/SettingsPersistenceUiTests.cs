@@ -46,9 +46,40 @@ public class SettingsPersistenceUiTests
         using var app = new AppHarness();
         var window = new MainWindow(app.MainViewModel);
 
-        new WindowPlacementTracker().Attach(window, new WindowPlacement(120, 90, 1100, 750, IsMaximized: false));
+        new WindowPlacementTracker((_, _) => { }, hideWhileRestoring: true).Attach(window, new WindowPlacement(120, 90, 1100, 750, IsMaximized: false));
 
         Assert.Equal(0d, window.Opacity);
+    }
+
+    [AvaloniaFact]
+    public void Tracker_HidesOnlyOffWindows_ByDefault()
+    {
+        // Windows honours the pre-show position, so hiding there only delayed the window (user's choice, 2026-12-19).
+        using var app = new AppHarness();
+        var window = new MainWindow(app.MainViewModel);
+
+        new WindowPlacementTracker().Attach(window, new WindowPlacement(120, 90, 1100, 750, IsMaximized: false));
+
+        Assert.Equal(OperatingSystem.IsWindows() ? 1d : 0d, window.Opacity);
+    }
+
+    [AvaloniaFact]
+    public void Tracker_WithoutTheHide_StillRestoresThePosition_AndNeverHides()
+    {
+        using var app = new AppHarness();
+        var window = new MainWindow(app.MainViewModel);
+        var opacities = new List<double>();
+        var tracker = new WindowPlacementTracker((_, action) => { opacities.Add(window.Opacity); action(); }, hideWhileRestoring: false);
+
+        tracker.Attach(window, new WindowPlacement(120, 90, 1100, 750, IsMaximized: false));
+        Assert.Equal(1d, window.Opacity);
+        window.Show();
+
+        Assert.All(opacities, o => Assert.Equal(1d, o));
+        Assert.Equal(1d, window.Opacity);
+        Assert.Equal(new PixelPoint(120, 90), window.Position);
+        Assert.Equal(new WindowPlacement(120, 90, 1100, 750, false), tracker.Current);
+        window.Close();
     }
 
     [AvaloniaFact]
