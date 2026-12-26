@@ -46,7 +46,7 @@ publish clean.
 **Investigated 2026-12-13 (see the section at the end):** neither is a bug; both are as designed. (1) The store fills thumbnails in the background up to its memory cap and remakes every held one after a pipeline change (decision 30b, c, e). (2) Export writes one image at a time by design (Slice 14b). Change made (user's choice): the thumbnail cap can be set in `settings.json` only (default back at **256 MB** after trying 64 MB) (`"thumbnails": { "cacheMegabytes": N }`, always written by the app with the value in effect, so it can be found). No further limit on thumbnail filling for now (user, 2026-12-13); export parallelism became Slice 19 (done).
 **Slice 19 (parallel Export All, decision 33): DONE — committed (`3086c83`) and approved by the user 2026-12-19.** The user found it much faster. Suite at **839/839** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 19 section at the end.
 **Linux check of the current build (through Slice 19): approved by the user 2026-12-19.** `linux-x64` AOT publish inside WSL (`dotnet publish src/FlyerFlipper.App -r linux-x64 -c Release --artifacts-path /tmp/ff-linux`), run under WSLg. Publish clean apart from NuGet warning NU1903 (`Microsoft.DotNet.ILCompiler` 10.0.12, advisory GHSA-p3jp-9v83-76w9): WSL still has SDK 10.0.401, while Windows has 10.0.405, whose build shows no such warning; updating the WSL SDK (`dotnet-install.sh --channel 10.0`) is offered, not done.
-**Slice 20 (keyboard navigation in the grid, decision 34): BUILT 2026-12-26, committed (`6bd33c9`); hover change after the user's check built — awaiting approval.** Suite at **851/851** on Windows and Linux (WSL). See the Slice 20 section at the end.
+**Slice 20 (keyboard navigation in the grid, decision 34): DONE — committed (`6bd33c9`, hover change `41a2eac`) and approved by the user 2026-12-26.** Suite at **851/851** on Windows and Linux (WSL). See the Slice 20 section at the end.
 **Old open items closed (user, 2026-12-19)** — every leftover unticked box from Slices 7–13 is ticked, each with its reason. One change came out of it, **approved by the user 2026-12-26**: the main window is no longer hidden while its position is restored **on Windows** (`WindowPlacementTracker`: `hideWhileRestoring` = `!OperatingSystem.IsWindows()`). Windows honours the pre-show position, so the ~150 ms hide only delayed the window; Linux keeps it, and the user confirmed the Linux startup jump is gone. The restore check still runs everywhere. Dialogs were already shown at once on Windows. Suite **841/841** on Windows and WSL. *Manual check:* on Windows the window appears at once in its saved place (and maximized when saved so), with no blank moment.
 **To investigate once the Slice 18 series is finished (user, 2026-12-12)** — not yet looked into; see PLAN.md "After Slice 18":
 1. **Thumbnails processed far beyond what is visible.** At startup, and again every time the processors change, 1800+ thumbnails seem to be processed, though the grid is virtualized. Expected: only the visible page, plus perhaps a page or two above and below.
@@ -493,7 +493,7 @@ Design decisions made with the user before coding (PLAN.md decision 16): process
 
 ---
 
-## Manual verification — Slice 6 (STOP gate — awaiting user)
+## Manual verification — Slice 6 (STOP gate — approved by the user 2026-09-18)
 
 **How to build & run:**
 ```powershell
@@ -896,7 +896,7 @@ what to pick up next; the Future enhancements list in `PLAN.md` is the menu.
 
 ---
 
-## Slice 8 — custom window chrome (implemented 2026-09-20, awaiting verification)
+## Slice 8 — custom window chrome (implemented 2026-09-20; confirmed by the user 2026-09-20)
 
 Per PLAN.md decision 20. Started only after the user accepted the MVP and approved the Slice 7 work.
 
@@ -1027,7 +1027,7 @@ Hyper-V Linux VM, which decision 17 already names as the fallback and which is a
 
 ---
 
-## Slice 9 — flip and rotate processors (implemented 2026-09-20, awaiting verification)
+## Slice 9 — flip and rotate processors (implemented 2026-09-20; confirmed by the user 2026-09-20)
 
 Per PLAN.md decision 21. First work after MVP acceptance.
 
@@ -1109,7 +1109,7 @@ axes equals a 180° turn, and that four 90° turns return the original.
 
 ---
 
-## Slice 10 — channel map processor (implemented 2026-09-20, awaiting verification)
+## Slice 10 — channel map processor (implemented 2026-09-20; confirmed by the user 2026-09-20)
 
 Per PLAN.md decision 22. A "Channels" tab where each output colour channel reads from any source channel.
 
@@ -1174,7 +1174,7 @@ names, and rejection of out-of-range channel numbers.
 
 ---
 
-## Slice 11 — invert processor (implemented 2026-09-20, awaiting verification)
+## Slice 11 — invert processor (implemented 2026-09-20; confirmed by the user 2026-09-20)
 
 Per PLAN.md decision 23. An "Invert" tab with one checkbox. Default order **75**, after the channel map
 and before grayscale, exactly as the user specified — so it inverts the channels the user chose, and
@@ -1253,7 +1253,7 @@ re-premultiplies around the operation, rounding every partially transparent pixe
 
 ---
 
-## Slice 12 — folder browse button (implemented 2026-09-20, awaiting verification)
+## Slice 12 — folder browse button (implemented 2026-09-20; confirmed by the user 2026-09-20)
 
 Per PLAN.md decision 24. A "…" button between the folder box and **Load**.
 
@@ -1313,7 +1313,7 @@ passed vacuously at first.
 
 ---
 
-## Slice 13 — warp processor (implemented 2026-09-21, awaiting verification)
+## Slice 13 — warp processor (implemented 2026-09-21; approved with its revision 2026-11-27)
 
 Per PLAN.md decision 25. A "Warp" tab: twist a circular region around a point, like water down a drain.
 
@@ -2461,7 +2461,7 @@ image in progress.
   deleted at once) passed. No change made. Tool kept for next time: a Restart Manager script listing the processes
   that hold files in a folder (session scratchpad `who-holds.ps1`, not in the repo).
 
-## Slice 20 — keyboard navigation in the grid (BUILT 2026-12-26, awaiting manual check)
+## Slice 20 — keyboard navigation in the grid (DONE, approved 2026-12-26, commits `6bd33c9` and `41a2eac`)
 
 User's request: Page Up/Down "muscle memory", and arrows to move the selection. Choices (decision 34): page keys
 move the selection a screenful (like File Explorer); arrows spatial in both layouts; keys work whenever the
@@ -2481,7 +2481,7 @@ Enter opens.
   pages with scrolling, pages at the ends, Home/End, Enter, the folder box keeping its keys until the grid is
   clicked, no effect in single view. `MainWindowKeyboardTests.Arrows_DoNotNavigate_InGridMode` encoded the
   old behaviour; now `Arrows_MoveTheGridSelection_WithoutLeavingTheGrid`. Suite **850/850** on Windows and WSL.
-- **Change after the user's check (2026-12-26): hover is a tint, not an outline.** The user saw a "ghost
+- **Change after the user's check (2026-12-26; approved, commit `41a2eac`): hover is a tint, not an outline.** The user saw a "ghost
   selection box" on the image they had clicked after moving the selection with the keys (noticed in the
   horizontal layout). Rendering real frames (temporarily: `Avalonia.Skia` + `UseHeadlessDrawing = false` in the
   test app, reverted after) showed it was the `:pointerover` style, a grey 2 px outline (`SystemChromeDisabledLowColor`)

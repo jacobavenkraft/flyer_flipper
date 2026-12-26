@@ -484,7 +484,7 @@ image was not done. `SettingsCoordinator` writes the value in effect into the `e
 moves smoothly; Cancel stops promptly and leaves no partial or temporary files; `maxParallelImages` appears
 in `settings.json` and a hand-set value (for example 1, then 4) changes the speed after a restart.
 
-### Slice 20 — Keyboard navigation in the grid (decision 34)
+### Slice 20 — Keyboard navigation in the grid (decision 34) — DONE (approved 2026-12-26, commits `6bd33c9`, `41a2eac`)
 
 *As built (2026-12-26), with the user's choices:* `ThumbnailGridViewModel.MoveSelection(GridMove)` works
 out the target from `ItemsPerRow`, the orientation and `RowsPerPage` (whole rows that fit on screen),
