@@ -2160,7 +2160,7 @@ Second customizable-pipeline slice (PLAN.md decision 32c, 32d). Also folds in th
   (replacing the folder's "Image folder" label) and "PROCESSING STEPS", with a 1 px line between them; the
   steps' heading and line hide with the list. Chosen by the user: divider line + headings, "Processing Steps",
   folder heading "Images". That pushed the vertical layout's grid below one thumbnail row at the default
-  1000×700 window (two grid tests failed), so, by the user's choice, the rows are compacted from 36 to 28 px
+  1000Ã—700 window (two grid tests failed), so, by the user's choice, the rows are compacted from 36 to 28 px
   (Fluent fixes the checkbox at 32 px; `MinHeight="0"` plus a -6 px vertical margin trims the empty space).
   The grid now gets 255 px at 700 px. New headless test for the headings' order and hiding.
 
