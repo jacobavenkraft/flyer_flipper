@@ -507,7 +507,7 @@ settings restore. `SettingsCoordinator` restores both in phase 1 and saves them 
 `"controlsPanel": { "vertical": N, "horizontal": N }` rounded to whole pixels; a size at its minimum is left
 out, and so is the whole section while both are. An unusable saved size (not above zero, not finite, past
 100,000) means the minimum; `SplitLayout` still clamps a usable one between the panel's minimum and leaving
-the images 150 px, so a size saved on a bigger window just shrinks to fit.
+the images 150 px, so a size saved on a bigger window just shrinks to fit. The splitter commits a drag only when it ends (`DragCompleted`: mouse up or capture lost), so dragging stays smooth and the save runs once per drag. *Approved 2026-12-26 (commit `a1b64b0`).*
 *Manual check:* drag the splitter in each layout, close and reopen: both sizes come back (the hidden layout's
 when switching to it); drag back to the minimum and reopen: the panel follows its content again.
 
