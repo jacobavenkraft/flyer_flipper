@@ -527,7 +527,7 @@ the OS has no answer (`StartupTheme`, unchanged). This replaces the startup-only
 *Manual check:* switch between the three in View ▸ Theme: the whole window, title bar included, changes at once; close
 and reopen: the choice comes back, checked in the menu.
 
-### Slice 23a — Grain processor (decision 35)
+### Slice 23a — Grain processor (decision 35; done, approved 2026-12-27)
 
 Four settings. **Amount:** the most a pixel can move, as a percentage of the black-to-white range (any finite number;
 default 20). **Size:** the width of one grain as a percentage of the image's shorter side, never less than a pixel
