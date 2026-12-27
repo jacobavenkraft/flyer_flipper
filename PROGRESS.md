@@ -2574,3 +2574,23 @@ From the Future enhancements list; the user asked for it to be fixed so it isn't
   overwritten by that save, so the cause can't be confirmed; most likely the steps really differed from it.
   The user then checked "Warp flyers", whose file still holds `hasEffect`: loaded, restarted, not edited.
   Approved.
+
+## Small fix after Slice 22 — a gap at the thumbnail grid's edge (BUILT 2026-12-26, awaiting the user's check)
+
+From the Future enhancements list ("Breathing room at the thumbnail grid's edge"). Thumbnails that scrolling cuts
+off were sliced flush against the window edge and the splitter.
+- **`ThumbnailGridView.axaml`:** a style gives the scroller's `ScrollContentPresenter` (`PART_ContentPresenter`)
+  an 8 px margin, so the clipped, scrolling area ends 8 px inside the grid on every side. The rows control lost
+  its own 8 px margin, so unscrolled the cells sit exactly where they did (first cell's outline at 14, 14).
+  Fluent's scrollbars overlay the content, so they stay at the very edge, over the gap.
+- **`ThumbnailGridViewModel.GridMargin` removed:** the gap is outside the scrolling content now, so
+  `Scroller.Viewport` and the offset already leave it out; the per-row count, the visible range and the
+  keep-the-first-item offset use the viewport directly.
+- Checked in rendered frames (temporary Skia headless, reverted), both layouts, scrolled so a row/column is
+  cut: it now ends 8 px short of the splitter and of the window edge.
+- Tests: `LargeFolderGridTests.TheVisibleArea_Ends8pxInsideTheGrid_AndAtRestTheFirstCellIsWhereItWas` (both
+  layouts); the other grid tests drop `GridMargin`, and `ReturningToTheGrid_ScrollsAFarImageIntoView` now measures
+  from the visible area rather than the scroller's edge. Suite **883/883** on Windows and WSL; win-x64 AOT
+  publish clean.
+- Lesson: perl multi-line edits silently miss in CRLF files (`ThumbnailGridView.axaml`, `LargeFolderGridTests.cs`);
+  check each scripted edit landed (here, a test count that didn't go up gave it away).

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Templates;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
@@ -72,8 +73,36 @@ public class LargeFolderGridTests
         Assert.Equal(ThumbnailGridViewModel.CellHeight, below.Y - origin.Y, 0.5);
         var scroller = Scroller(window);
         Assert.Equal(
-            (int)((scroller.Viewport.Width - (2 * ThumbnailGridViewModel.GridMargin)) / ThumbnailGridViewModel.CellWidth),
+            (int)(scroller.Viewport.Width / ThumbnailGridViewModel.CellWidth),
             perRow);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheVisibleArea_Ends8pxInsideTheGrid_AndAtRestTheFirstCellIsWhereItWas(bool vertical)
+    {
+        var app = new AppHarness();
+        using var _ = app;
+        if (!vertical)
+        {
+            app.Layout.Toggle();
+        }
+
+        var window = app.ShowWindow();
+        await app.LoadFolderAsync(Images);
+        Dispatcher.UIThread.RunJobs();
+        var grid = window.GetVisualDescendants().OfType<ThumbnailGridView>().Single();
+        var presenter = Scroller(window).GetVisualDescendants().OfType<ScrollContentPresenter>().First();
+
+        // A cut-off cell is clipped by the presenter, so it stops 8 px short of every edge of the grid.
+        Assert.Equal(new Point(8, 8), presenter.TranslatePoint(default, grid)!.Value);
+        Assert.Equal(grid.Bounds.Width - 16, presenter.Bounds.Width, 0.5);
+        Assert.Equal(grid.Bounds.Height - 16, presenter.Bounds.Height, 0.5);
+        Assert.True(presenter.ClipToBounds);
+
+        // Unscrolled, the first cell's outline is where it was before: the 8 px gap plus its own 6 px margin.
+        Assert.Equal(new Point(14, 14), Cell(window, 0)!.TranslatePoint(default, grid)!.Value);
     }
 
     [AvaloniaFact]
@@ -83,7 +112,7 @@ public class LargeFolderGridTests
         using var _ = app;
         var perRow = app.Grid.ItemsPerRow;
 
-        ScrollTo(Scroller(window), ThumbnailGridViewModel.GridMargin + (50 * ThumbnailGridViewModel.CellHeight));
+        ScrollTo(Scroller(window), 50 * ThumbnailGridViewModel.CellHeight);
 
         Assert.Equal(50 * perRow, app.Grid.VisibleRange.First);
         Assert.NotNull(Cell(window, 50 * perRow));
@@ -95,7 +124,7 @@ public class LargeFolderGridTests
     {
         var (app, window) = await OpenAsync();
         using var _ = app;
-        ScrollTo(Scroller(window), ThumbnailGridViewModel.GridMargin + (60 * ThumbnailGridViewModel.CellHeight));
+        ScrollTo(Scroller(window), 60 * ThumbnailGridViewModel.CellHeight);
         var anchor = app.Grid.VisibleRange.First;
         var before = app.Grid.ItemsPerRow;
 
@@ -127,7 +156,7 @@ public class LargeFolderGridTests
         Assert.Equal(ThumbnailGridViewModel.CellHeight, below.Y - origin.Y, 0.5);
         Assert.Equal(ThumbnailGridViewModel.CellWidth, right.X - origin.X, 0.5);
 
-        ScrollTo(Scroller(window), ThumbnailGridViewModel.GridMargin + (40 * ThumbnailGridViewModel.CellWidth), vertical: false);
+        ScrollTo(Scroller(window), 40 * ThumbnailGridViewModel.CellWidth, vertical: false);
         Assert.Equal(40 * perColumn, app.Grid.VisibleRange.First);
         Assert.NotNull(Cell(window, 40 * perColumn));
     }
@@ -177,7 +206,7 @@ public class LargeFolderGridTests
         var perRow = app.Grid.ItemsPerRow;
         var before = Cells(window).ToHashSet();
 
-        ScrollTo(Scroller(window), ThumbnailGridViewModel.GridMargin + (300 * ThumbnailGridViewModel.CellHeight));
+        ScrollTo(Scroller(window), 300 * ThumbnailGridViewModel.CellHeight);
 
         var after = Cells(window);
         Assert.NotEmpty(after);
@@ -220,7 +249,9 @@ public class LargeFolderGridTests
 
         var scroller = Scroller(window);
         var cell = Cell(window, 1500)!;
-        var top = cell.TranslatePoint(default, scroller)!.Value.Y;
+        // Measured from the visible area, which is inset 8 px inside the scroller.
+        var visible = scroller.GetVisualDescendants().OfType<ScrollContentPresenter>().First();
+        var top = cell.TranslatePoint(default, visible)!.Value.Y;
         Assert.InRange(top, -0.5, scroller.Viewport.Height - cell.Bounds.Height + 0.5);
         Assert.InRange(1500, app.Grid.VisibleRange.First, app.Grid.VisibleRange.Last);
     }

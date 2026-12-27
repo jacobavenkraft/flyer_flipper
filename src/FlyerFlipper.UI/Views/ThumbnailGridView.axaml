@@ -25,6 +25,15 @@
     <Style Selector="Border.thumbnail.current">
       <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}"/>
     </Style>
+    <!--
+      The visible area ends 8 px inside the grid's edges, so a thumbnail that scrolling cuts off stops a little short
+      of the window edge or the splitter instead of being sliced flush against it (Future enhancements, done
+      2026-12-26). It is outside the scrolling content, so the scroll offset and the viewport ThumbnailGridViewModel
+      works from already leave it out; the scrollbars stay at the very edge, over the gap.
+    -->
+    <Style Selector="ScrollViewer#Scroller /template/ ScrollContentPresenter#PART_ContentPresenter">
+      <Setter Property="Margin" Value="8"/>
+    </Style>
   </UserControl.Styles>
 
   <Panel>
@@ -33,11 +42,12 @@
                   VerticalScrollBarVisibility="{Binding VerticalScrollBarVisibility}">
       <!--
         Virtualized by whole rows (decision 30a): the view model groups the items into rows that fit the
-        viewport, and only rows on screen get controls. Margin and cell size must match the constants in
-        ThumbnailGridViewModel (GridMargin, CellWidth, CellHeight), which work out what is visible.
+        viewport, and only rows on screen get controls. The cell size must match the constants in
+        ThumbnailGridViewModel (CellWidth, CellHeight), which work out what is visible. No margin of its own: the
+        8 px gap at the edges is the scroll presenter's (above), outside the scrolling content.
       -->
       <!-- Each row is a panel that keeps its cells when it is reused for another row (decision 30i). -->
-      <local:ThumbnailRowsControl x:Name="Thumbnails" ItemsSource="{Binding Rows}" Margin="8">
+      <local:ThumbnailRowsControl x:Name="Thumbnails" ItemsSource="{Binding Rows}">
         <local:ThumbnailRowsControl.ItemsPanel>
           <ItemsPanelTemplate>
             <VirtualizingStackPanel x:DataType="vm:ThumbnailGridViewModel"

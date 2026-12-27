@@ -23,9 +23,6 @@ public sealed partial class ThumbnailGridViewModel : ObservableObject, IDisposab
     /// <inheritdoc cref="CellWidth"/>
     public const double CellHeight = 212;
 
-    /// <summary>The margin around the whole grid (ThumbnailGridView.axaml).</summary>
-    public const double GridMargin = 8;
-
     private readonly IImageStore<Bitmap> _store;
     private readonly ILayoutModeService _layoutMode;
     private readonly IViewportModeService _viewport;
@@ -119,7 +116,7 @@ public sealed partial class ThumbnailGridViewModel : ObservableObject, IDisposab
             if (anchor > 0)
             {
                 // Keep the item that was first on screen first; the view applies this after its next layout.
-                var across = GridMargin + (RowOf(anchor) * RowExtent);
+                var across = RowOf(anchor) * RowExtent;
                 _offset = IsVertical ? new Vector(_offset.X, across) : new Vector(across, _offset.Y);
                 ScrollOffsetRequested?.Invoke(this, across);
             }
@@ -135,7 +132,7 @@ public sealed partial class ThumbnailGridViewModel : ObservableObject, IDisposab
 
     private int FitPerRow()
     {
-        var along = (IsVertical ? _viewportSize.Width : _viewportSize.Height) - (2 * GridMargin);
+        var along = IsVertical ? _viewportSize.Width : _viewportSize.Height;
         var cell = IsVertical ? CellWidth : CellHeight;
         return Math.Max(1, (int)Math.Floor(along / cell));
     }
@@ -149,7 +146,7 @@ public sealed partial class ThumbnailGridViewModel : ObservableObject, IDisposab
             return;
         }
 
-        var start = (IsVertical ? _offset.Y : _offset.X) - GridMargin;
+        var start = IsVertical ? _offset.Y : _offset.X;
         var length = IsVertical ? _viewportSize.Height : _viewportSize.Width;
         var rows = (count + ItemsPerRow - 1) / ItemsPerRow;
         var firstRow = Math.Clamp((int)Math.Floor(Math.Max(0, start) / RowExtent), 0, rows - 1);
