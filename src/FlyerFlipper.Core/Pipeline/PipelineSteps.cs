@@ -6,22 +6,24 @@ namespace FlyerFlipper.Core.Pipeline;
 
 /// <summary>
 /// The user's pipeline: an ordered list of steps (decision 32a). It starts as the default pipeline, one
-/// step per registered type in <see cref="IProcessorType.DefaultOrder"/>, all off, and is replaced from
-/// settings at startup. Lives on the UI thread; the pipeline takes a snapshot of it to process with.
+/// step per type id it is given, all off, and is replaced from settings at startup. Lives on the UI thread; the pipeline takes a snapshot of it to process with.
 /// </summary>
 public sealed class PipelineSteps : IDisposable
 {
     private const string LegacyEnabledProperty = "enabled";
 
     private readonly Dictionary<string, IProcessorType> _types;
+    private readonly string[] _defaultTypeIds;
     private PipelineStep[] _steps;
 
-    public PipelineSteps(IEnumerable<IProcessorType> types)
+    /// <param name="types">The types steps can be made of.</param>
+    /// <param name="defaultTypeIds">The default pipeline: a step of each of these types, in this order. All must be registered.</param>
+    public PipelineSteps(IEnumerable<IProcessorType> types, IEnumerable<string> defaultTypeIds)
     {
         ArgumentNullException.ThrowIfNull(types);
+        ArgumentNullException.ThrowIfNull(defaultTypeIds);
 
-        // OrderBy is stable, so equal orders keep registration order.
-        Types = types.OrderBy(static t => t.DefaultOrder).ToArray();
+        Types = [.. types];
         _types = new Dictionary<string, IProcessorType>(StringComparer.Ordinal);
         foreach (var type in Types)
         {
@@ -31,11 +33,17 @@ public sealed class PipelineSteps : IDisposable
             }
         }
 
-        _steps = [.. Types.Select(static t => new PipelineStep(Guid.NewGuid(), t, t.CreateInstance(), isEnabled: false))];
+        _defaultTypeIds = [.. defaultTypeIds];
+        if (Array.Find(_defaultTypeIds, id => !_types.ContainsKey(id)) is { } unknown)
+        {
+            throw new ArgumentException($"The default pipeline names '{unknown}', which is not registered.", nameof(defaultTypeIds));
+        }
+
+        _steps = [.. _defaultTypeIds.Select(id => new PipelineStep(Guid.NewGuid(), _types[id], _types[id].CreateInstance(), isEnabled: false))];
         Subscribe(_steps);
     }
 
-    /// <summary>The registered processor types, in default order.</summary>
+    /// <summary>The registered processor types, in the order they were registered.</summary>
     public IReadOnlyList<IProcessorType> Types { get; }
 
     /// <summary>The steps, in processing order. Replaced as a whole (a new array), never changed in place.</summary>
@@ -109,23 +117,18 @@ public sealed class PipelineSteps : IDisposable
 
     /// <summary>
     /// Replaces the steps from a settings file written before version 2, where each processor had one set
-    /// of settings keyed by its type id, with on/off inside them: one step per registered type in default
-    /// order, then entries for types no longer registered, kept as unavailable steps.
+    /// of settings keyed by its type id, with on/off inside them: the default pipeline, then a step for
+    /// any other type in the file. One that is no longer registered is kept as an unavailable step.
     /// </summary>
     public void LoadLegacy(IReadOnlyDictionary<string, JsonElement>? processors)
     {
         processors ??= new Dictionary<string, JsonElement>();
         var ids = new HashSet<Guid>();
         var steps = new List<PipelineStep>();
-        foreach (var type in Types)
+        foreach (var typeId in _defaultTypeIds.Concat(processors.Keys.Except(_defaultTypeIds).Order(StringComparer.Ordinal)))
         {
-            var options = processors.TryGetValue(type.TypeId, out var saved) ? saved : default;
-            steps.Add(CreateStep(NewId(ids), type.TypeId, LegacyEnabled(options), options));
-        }
-
-        foreach (var (typeId, options) in processors.Where(p => !_types.ContainsKey(p.Key)).OrderBy(static p => p.Key, StringComparer.Ordinal))
-        {
-            steps.Add(new PipelineStep(NewId(ids), typeId, LegacyEnabled(options), options));
+            var options = processors.TryGetValue(typeId, out var saved) ? saved : default;
+            steps.Add(CreateStep(NewId(ids), typeId, LegacyEnabled(options), options));
         }
 
         Replace([.. steps]);

@@ -16,7 +16,7 @@ public sealed class PresetsViewModelTests : IDisposable
         public void ShowError(string message) => Errors.Add(message);
     }
 
-    private readonly PipelineSteps _steps = new(BuiltInProcessorTypes.Create());
+    private readonly PipelineSteps _steps = new(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
     private readonly InMemoryPresetStore _store = new();
     private readonly PipelinePresets _presets;
     private readonly StubPresetNameDialog _names = new();

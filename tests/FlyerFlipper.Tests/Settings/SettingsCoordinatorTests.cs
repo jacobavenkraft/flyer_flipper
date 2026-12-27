@@ -77,7 +77,7 @@ public class SettingsCoordinatorTests
             Catalog = new ImageCatalog(_source.Object);
             Viewport = new ViewportModeService(Catalog);
             ImageSource = new ImageSourceViewModel(Catalog, new StubFolderPicker());
-            Steps = new PipelineSteps(BuiltInProcessorTypes.Create().Where(t => t.TypeId is ProcessorTypeIds.Grayscale or ProcessorTypeIds.Resize));
+            Steps = new PipelineSteps(BuiltInProcessorTypes.Create(), [ProcessorTypeIds.Grayscale, ProcessorTypeIds.Resize]);
             PipelineList = new PipelineListViewModel(Steps, [new TypeOnlyProvider(ProcessorTypeIds.Grayscale), new TypeOnlyProvider(ProcessorTypeIds.Resize)], Layout);
             Presets = new PipelinePresets(Steps, PresetStore);
             Coordinator = new SettingsCoordinator(
@@ -296,7 +296,7 @@ public class SettingsCoordinatorTests
     // ---- Pipeline steps (decision 32, Slice 18a) --------------------------------------------------
 
     [Fact]
-    public void AFreshStart_HasOneStepPerType_InDefaultOrder_AllOff() => SingleThreadedContext.Run(async () =>
+    public void AFreshStart_HasTheDefaultPipeline_AllOff() => SingleThreadedContext.Run(async () =>
     {
         using var f = new Fixture(new AppSettings());
         await f.StartAsync();

@@ -10,7 +10,7 @@ namespace FlyerFlipper.Tests.Pipeline;
 
 public class PipelinePresetsTests : IDisposable
 {
-    private readonly PipelineSteps _steps = new(BuiltInProcessorTypes.Create());
+    private readonly PipelineSteps _steps = new(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
     private readonly InMemoryPresetStore _store = new();
     private readonly PipelinePresets _presets;
     private int _currentChanges;

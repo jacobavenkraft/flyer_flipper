@@ -139,16 +139,11 @@ public class InvertProcessorTests
     }
 
     [Fact]
-    public void SettingsId_IsStable_AndDefaultOrderSitsBetweenChannelMapAndGrayscale()
+    public void SettingsId_IsStable()
     {
         using var processor = Invert();
 
         Assert.Equal("flyerflipper.invert", processor.SettingsId);
-
-        // Pins the shipped default, not a constraint: inverting the channels the user chose, and
-        // letting grayscale weigh the inverted result.
-        Assert.True(ProcessorOrder.ChannelMap < ProcessorOrder.Invert);
-        Assert.True(ProcessorOrder.Invert < ProcessorOrder.Grayscale);
     }
 
     [Fact]

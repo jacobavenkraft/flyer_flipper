@@ -141,7 +141,7 @@ public sealed partial class PipelineListViewModel : ObservableObject, IDisposabl
 
     public bool HasItems => _items.Length > 0;
 
-    /// <summary>The Add menu: every type with a settings view, in default order (decision 32f).</summary>
+    /// <summary>The Add menu: every type with a settings view, in registration order (decision 32f).</summary>
     public IReadOnlyList<AddStepOption> AddOptions { get; }
 
     /// <summary>The selected row, or null when there is none.</summary>

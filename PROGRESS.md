@@ -1,6 +1,6 @@
 # Flyer Flipper — Progress log
 
-Last updated: 2026-12-26
+Last updated: 2026-12-27
 
 This is a session-resume checkpoint. Read this first (then `PLAN.md`) to pick up where we left off.
 
@@ -49,6 +49,7 @@ publish clean.
 **Slice 20 (keyboard navigation in the grid, decision 34): DONE — committed (`6bd33c9`, hover change `41a2eac`) and approved by the user 2026-12-26.** Suite at **851/851** on Windows and Linux (WSL). See the Slice 20 section at the end.
 **Slice 21 (remember the controls panel size, amends decision 31e): DONE — approved by the user 2026-12-26 (commit `a1b64b0`).** Suite at **866/866** (after the drag-end change for smooth dragging); win-x64 AOT publish clean. See the Slice 21 section at the end.
 **Slice 22 (choose the theme from the View menu, amends decision 18): DONE — approved by the user 2026-12-26 (commit `9531fed`).** Suite at **879/879** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 22 section at the end.
+**Slice 23a (Grain processor, decision 35): BUILT — awaiting the user's check; not committed.** Suite at **917/917** on Windows and Linux (WSL); win-x64 AOT publish clean. Next after approval: 23b (glitch bands), 23c (block displacement), then palette remap (its decisions are recorded in PLAN.md's Future enhancements). See the Slice 23a section at the end.
 **Old open items closed (user, 2026-12-19)** — every leftover unticked box from Slices 7–13 is ticked, each with its reason. One change came out of it, **approved by the user 2026-12-26**: the main window is no longer hidden while its position is restored **on Windows** (`WindowPlacementTracker`: `hideWhileRestoring` = `!OperatingSystem.IsWindows()`). Windows honours the pre-show position, so the ~150 ms hide only delayed the window; Linux keeps it, and the user confirmed the Linux startup jump is gone. The restore check still runs everywhere. Dialogs were already shown at once on Windows. Suite **841/841** on Windows and WSL. *Manual check:* on Windows the window appears at once in its saved place (and maximized when saved so), with no blank moment.
 **Raised once the Slice 18 series was finished (user, 2026-12-12) — both settled:** thumbnails by the 2026-12-13 investigation (as designed; cap settable in `settings.json`), export by Slice 19 (parallel Export All). See PLAN.md "After Slice 18":
 1. **Thumbnails processed far beyond what is visible.** At startup, and again every time the processors change, 1800+ thumbnails seem to be processed, though the grid is virtualized. Expected: only the visible page, plus perhaps a page or two above and below.
@@ -2617,3 +2618,25 @@ From the Future enhancements list ("Clamp a restored window to the screen it lan
   back as 0, 0, 3840 × 2112 (the monitor's working area).
 - Also corrected the stale "To investigate once the Slice 18 series is finished … not yet looked into" note near
   the top: both items were settled (2026-12-13 investigation; Slice 19).
+
+## Slice 23a — Grain processor (BUILT 2026-12-27 — awaiting the user's check, not committed)
+
+PLAN.md decision 35 and its Slice 23a section. The user picked all three noise kinds, noise before palette remap.
+- **Core:** `GrainOptions`, `ProcessorTypeIds.Grain`. Grain is in the Add menu only: a grid test showed an eighth default
+  step making the controls panel taller and pushing the second thumbnail row off screen.
+- **Default pipeline as a list (user's design review, 2026-12-27):** `DefaultPipeline.TypeIds` (Core) says which types a
+  fresh install starts with, and in what order; `PipelineSteps` takes it as a second argument, also uses it for version 1
+  upgrades, and throws if it names an unregistered type. `IProcessorType.DefaultOrder` and `ProcessorOrder` are gone;
+  the Add menu follows `BuiltInProcessorTypes`. To add a processor type: id, options, processor, JSON context,
+  `BuiltInProcessorTypes`, control provider, `AddBuiltInProcessorControls`; touch `DefaultPipeline` only if it belongs in the starting list.
+- **Imaging:** `GrainProcessor`, and `SeededNoise`, the shared repeatable generator for 23b and 23c: random bits from
+  (seed, file name, x, y), independent of order and thread. `GrainProcessorTests.ThePatternIsFixedForever` pins its output.
+- **UI:** `GrainControlProvider`, `GrainSettingsViewModel`, `GrainSettingsView`.
+- **Control providers registered in DI (user's design review, 2026-12-27):** the static `BuiltInProcessorControls` list is
+  gone. `AddFlyerFlipperUi` calls `AddBuiltInProcessorControls`, which registers each provider; `AppHarness` uses the same
+  method (the test project now references `Microsoft.Extensions.DependencyInjection`), and
+  `ProcessorControlRegistrationTests` checks that every built-in type has a provider. The user prefers DI registration
+  lists to new static list classes.
+- About 0.3 s for a 12-megapixel image at one-pixel grain (0.4 s coloured, 0.1 s with larger grains).
+- Tests: 30 new, 3 pairwise default-order tests removed (one test pins the whole list). win-x64 AOT publish clean. From Git Bash the publish needs
+  `C:\Program Files (x86)\Microsoft Visual Studio\Installer` on `PATH` (for `vswhere.exe`), or the link step fails.

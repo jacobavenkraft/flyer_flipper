@@ -117,15 +117,4 @@ public class GeometryProcessorSettingsTests
         Assert.Equal(hasEffect, options.HasEffect);
         Assert.Equal(swaps, options.SwapsDimensions);
     }
-
-    [Fact]
-    public void DefaultOrder_PutsGeometryBeforeResize()
-    {
-        // Pins the shipped default, not a constraint: any order is legitimate and reordering the
-        // pipeline is a planned enhancement. This default resizes last so the box applies to the
-        // final orientation, rather than being undone by a later quarter turn swapping the sides.
-        Assert.True(ProcessorOrder.Flip < ProcessorOrder.Resize);
-        Assert.True(ProcessorOrder.Rotate < ProcessorOrder.Resize);
-        Assert.True(ProcessorOrder.Flip < ProcessorOrder.Rotate);
-    }
 }

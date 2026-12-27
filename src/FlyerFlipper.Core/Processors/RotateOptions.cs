@@ -19,7 +19,7 @@ public enum RotationAngle
 /// </summary>
 /// <remarks>
 /// A 90° or 270° turn swaps the image's width and height, which is why the default pipeline order puts
-/// this before the resize processor — see <see cref="ProcessorOrder"/>. That is only a default.
+/// this before the resize processor — see <see cref="DefaultPipeline"/>. That is only a default.
 /// <para>
 /// The angle is validated rather than merely typed. <c>System.Text.Json</c> happily deserializes any
 /// number into an enum, so a saved settings file reading <c>"angle": 42</c> would otherwise produce a

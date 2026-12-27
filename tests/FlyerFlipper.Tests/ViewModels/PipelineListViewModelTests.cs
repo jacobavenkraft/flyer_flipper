@@ -20,7 +20,7 @@ public class PipelineListViewModelTests
         public Control CreateControl(IProcessorSettings settings) => throw new NotSupportedException("Not needed without a window.");
     }
 
-    private static PipelineSteps Steps() => new(BuiltInProcessorTypes.Create());
+    private static PipelineSteps Steps() => new(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
 
     private static IProcessorControlProvider[] TypeOnlyProviders()
         => [.. BuiltInProcessorTypes.Create().Select(t => new TypeOnlyProvider(t.TypeId))];
@@ -293,7 +293,7 @@ public class PipelineListViewModelTests
     // ---- Add, duplicate, remove, rename (Slice 18d) ----------------------------------------------
 
     [Fact]
-    public void TheAddMenu_ListsEveryTypeWithASettingsView_InDefaultOrder()
+    public void TheAddMenu_ListsEveryTypeWithASettingsView_InRegistrationOrder()
     {
         using var steps = Steps();
         using var list = new PipelineListViewModel(steps, [new TypeOnlyProvider(ProcessorTypeIds.Warp), new TypeOnlyProvider(ProcessorTypeIds.Flip)], new LayoutModeService());

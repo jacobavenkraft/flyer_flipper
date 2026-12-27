@@ -12,9 +12,6 @@ public interface IProcessorType
     /// <summary>The name shown to the user.</summary>
     string DisplayName { get; }
 
-    /// <summary>Where the type sits in the default pipeline (see <c>ProcessorOrder</c>).</summary>
-    int DefaultOrder { get; }
-
     /// <summary>A new processor with default options, and the settings it reads.</summary>
     ProcessorInstance CreateInstance();
 }
@@ -48,7 +45,6 @@ public sealed class ProcessorType<TOptions> : IProcessorType
     public ProcessorType(
         string typeId,
         string displayName,
-        int defaultOrder,
         Func<TOptions> defaults,
         Func<ProcessorSettings<TOptions>, IConfigurableImageProcessor> create)
     {
@@ -58,7 +54,6 @@ public sealed class ProcessorType<TOptions> : IProcessorType
         ArgumentNullException.ThrowIfNull(create);
         TypeId = typeId;
         DisplayName = displayName;
-        DefaultOrder = defaultOrder;
         _defaults = defaults;
         _create = create;
     }
@@ -66,8 +61,6 @@ public sealed class ProcessorType<TOptions> : IProcessorType
     public string TypeId { get; }
 
     public string DisplayName { get; }
-
-    public int DefaultOrder { get; }
 
     public ProcessorInstance CreateInstance()
     {

@@ -140,13 +140,4 @@ public class WarpSettingsTests
     {
         Assert.Equal(100, new WarpOptions().RadiusPercent);
     }
-
-    [Fact]
-    public void DefaultOrder_PutsWarpAfterRotateAndBeforeResize()
-    {
-        // Pins the shipped default, not a constraint. Warping before the resize keeps its offsets
-        // measured in the image's own full-size pixels.
-        Assert.True(ProcessorOrder.Rotate < ProcessorOrder.Warp);
-        Assert.True(ProcessorOrder.Warp < ProcessorOrder.Resize);
-    }
 }

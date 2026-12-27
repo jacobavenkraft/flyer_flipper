@@ -14,10 +14,12 @@ using FlyerFlipper.Core.Store;
 using FlyerFlipper.Core.Viewport;
 using FlyerFlipper.Imaging;
 using FlyerFlipper.Imaging.Processors;
+using FlyerFlipper.UI.DependencyInjection;
 using FlyerFlipper.UI.Imaging;
 using FlyerFlipper.UI.Processors;
 using FlyerFlipper.UI.ViewModels;
 using FlyerFlipper.UI.Views;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Moq;
 using FlyerFlipper.Tests.TestSupport;
@@ -33,6 +35,7 @@ internal sealed class AppHarness : IDisposable
     public static readonly string Folder = TestPaths.Folder("flyers");
 
     private readonly Mock<IImageSource> _source = new();
+    private readonly ServiceProvider _controls = new ServiceCollection().AddBuiltInProcessorControls().BuildServiceProvider();
     private IReadOnlyList<ImageReference> _images = [];
 
     /// <param name="presetStore">Where presets are kept; in memory unless a test needs real files.</param>
@@ -45,13 +48,13 @@ internal sealed class AppHarness : IDisposable
         Catalog = new ImageCatalog(_source.Object);
         Layout = new LayoutModeService();
         Viewport = new ViewportModeService(Catalog);
-        Steps = new PipelineSteps(BuiltInProcessorTypes.Create());
+        Steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
         Pipeline = new ImageProcessingPipeline(Steps, []);
         Store = new ImageStore<Bitmap>(Catalog, Viewport, Loader, Pipeline, new SkiaThumbnailService(), new AvaloniaBitmapFactory());
         ImageSource = new ImageSourceViewModel(Catalog, FolderPicker);
         Grid = new ThumbnailGridViewModel(Store, Layout, Viewport);
         Single = new SingleImageViewModel(Viewport, Store);
-        PipelineList = new PipelineListViewModel(Steps, BuiltInProcessorControls.Create(), Layout);
+        PipelineList = new PipelineListViewModel(Steps, _controls.GetServices<IProcessorControlProvider>(), Layout);
         Writer = new ProcessedImageWriter(Loader, Pipeline, new SkiaImageEncoder());
         SaveImage = new SaveImageViewModel(Viewport, Writer, SaveFilePicker, Choices, Export, Time);
         PresetStore = presetStore ?? new InMemoryPresetStore();
@@ -84,6 +87,9 @@ internal sealed class AppHarness : IDisposable
     public ProcessorSettings<RotateOptions> RotateSettings => SettingsOf<RotateOptions>(ProcessorTypeIds.Rotate);
 
     public ProcessorSettings<WarpOptions> WarpSettings => SettingsOf<WarpOptions>(ProcessorTypeIds.Warp);
+
+    /// <summary>Not in the default pipeline: add a step first.</summary>
+    public ProcessorSettings<GrainOptions> GrainSettings => SettingsOf<GrainOptions>(ProcessorTypeIds.Grain);
 
     /// <summary>The first step of the type; looked up each time, as loading settings replaces the steps.</summary>
     public PipelineStep StepOf(string typeId) => Steps.Steps.First(s => s.TypeId == typeId);
@@ -189,6 +195,7 @@ internal sealed class AppHarness : IDisposable
         PipelineList.Dispose();
         Pipeline.Dispose();
         Steps.Dispose();
+        _controls.Dispose();
     }
 
     private ProcessorSettings<T> SettingsOf<T>(string typeId)

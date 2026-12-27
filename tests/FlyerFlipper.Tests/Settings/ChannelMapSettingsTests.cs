@@ -78,13 +78,4 @@ public class ChannelMapSettingsTests
 
         Assert.Equal(2, raised);
     }
-
-    [Fact]
-    public void DefaultOrder_PutsChannelMapBeforeGrayscale()
-    {
-        // Pins the shipped default, not a constraint. This way round the two compose: rearranging
-        // channels changes the resulting luma. After grayscale every channel is equal, so a channel
-        // map would do nothing at all.
-        Assert.True(ProcessorOrder.ChannelMap < ProcessorOrder.Grayscale);
-    }
 }

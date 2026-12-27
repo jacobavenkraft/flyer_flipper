@@ -45,7 +45,7 @@ public class PipelineListUiTests
 
         var list = StepList(window);
 
-        // The shipped default order (ProcessorOrder), before any move.
+        // The shipped default order (DefaultPipeline), before any move.
         Assert.Equal(["Channels", "Invert", "Grayscale", "Flip", "Rotate", "Warp", "Resize"], app.PipelineList.Items.Select(i => i.Name));
         Assert.Equal(7, list.ItemCount);
         Assert.All(list.GetVisualDescendants().OfType<CheckBox>(), c => Assert.False(c.IsChecked));
@@ -368,7 +368,7 @@ public class PipelineListUiTests
         menu.ShowAt(add);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(["Channels", "Invert", "Grayscale", "Flip", "Rotate", "Warp", "Resize"], menu.Items.Cast<FlyerFlipper.UI.ViewModels.AddStepOption>().Select(o => o.Name));
+        Assert.Equal(["Channels", "Invert", "Grayscale", "Flip", "Rotate", "Warp", "Resize", "Grain"], menu.Items.Cast<FlyerFlipper.UI.ViewModels.AddStepOption>().Select(o => o.Name));
         menu.Items.Cast<FlyerFlipper.UI.ViewModels.AddStepOption>().Single(o => o.Name == "Grayscale").Command.Execute(null);
         menu.Hide();
         Dispatcher.UIThread.RunJobs();
@@ -474,6 +474,42 @@ public class PipelineListUiTests
         Assert.False(oneEighty.IsChecked);
         Assert.True(window.GetVisualDescendants().OfType<RadioButton>()
             .Single(r => Equals(r.Content, "90° clockwise")).IsChecked);
+    }
+
+    [AvaloniaFact]
+    public void GrainInputs_ApplyOnCommit_AndFollowRestoredSettings()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        app.PipelineList.AddOptions.Single(o => o.Name == "Grain").Command.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Type("AmountInput", "35");
+        Type("SizeInput", "0.25");
+        Type("SeedInput", "-12");
+        var colored = window.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Name == "ColoredCheckBox");
+        colored.IsChecked = true;
+
+        Assert.Equal(new GrainOptions(35, 0.25, true, -12), app.GrainSettings.Current);
+
+        app.GrainSettings.Update(new GrainOptions(10, 2, false, 99));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal((10m, 2m, 99m), (Input("AmountInput").Value, Input("SizeInput").Value, Input("SeedInput").Value));
+        Assert.False(colored.IsChecked);
+
+        NumericUpDown Input(string name)
+            => window.GetVisualDescendants().OfType<NumericUpDown>().Single(n => n.Name == name);
+
+        void Type(string name, string text)
+        {
+            var box = Input(name).GetVisualDescendants().OfType<TextBox>().Single();
+            box.Focus();
+            box.SelectAll();
+            window.KeyTextInput(text);
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+        }
     }
 
     [AvaloniaFact]

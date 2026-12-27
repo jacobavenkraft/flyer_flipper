@@ -2,6 +2,7 @@ using Avalonia.Media.Imaging;
 using FlyerFlipper.Core.Settings;
 using FlyerFlipper.Core.Store;
 using FlyerFlipper.UI.Imaging;
+using FlyerFlipper.UI.Processors;
 using FlyerFlipper.UI.Settings;
 using FlyerFlipper.UI.ViewModels;
 using FlyerFlipper.UI.Views;
@@ -29,6 +30,7 @@ public static class UiServiceCollectionExtensions
         services.AddSingleton<ThumbnailGridViewModel>();
         services.AddSingleton<SingleImageViewModel>();
         services.AddSingleton<PipelineListViewModel>();
+        services.AddBuiltInProcessorControls();
         services.AddSingleton<SaveImageViewModel>();
         services.AddSingleton<IStatusMessages>(static sp => sp.GetRequiredService<SaveImageViewModel>());
 
@@ -47,6 +49,23 @@ public static class UiServiceCollectionExtensions
         services.AddSingleton<SettingsCoordinator>();
         services.AddSingleton<MainWindowViewModel>();
         services.AddSingleton<MainWindow>();
+        return services;
+    }
+
+    /// <summary>
+    /// The settings-control provider of each built-in processor type (decision 32a). The order doesn't matter: they are
+    /// looked up by type id. A type without one can't be added from the Add menu.
+    /// </summary>
+    public static IServiceCollection AddBuiltInProcessorControls(this IServiceCollection services)
+    {
+        services.AddSingleton<IProcessorControlProvider, ChannelMapControlProvider>();
+        services.AddSingleton<IProcessorControlProvider, InvertControlProvider>();
+        services.AddSingleton<IProcessorControlProvider, GrayscaleControlProvider>();
+        services.AddSingleton<IProcessorControlProvider, FlipControlProvider>();
+        services.AddSingleton<IProcessorControlProvider, RotateControlProvider>();
+        services.AddSingleton<IProcessorControlProvider, WarpControlProvider>();
+        services.AddSingleton<IProcessorControlProvider, ResizeControlProvider>();
+        services.AddSingleton<IProcessorControlProvider, GrainControlProvider>();
         return services;
     }
 }

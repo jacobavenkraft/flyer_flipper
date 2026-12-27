@@ -19,4 +19,6 @@ public static class ProcessorTypeIds
     public const string Warp = "flyerflipper.warp";
 
     public const string Resize = "flyerflipper.resize";
+
+    public const string Grain = "flyerflipper.grain";
 }
