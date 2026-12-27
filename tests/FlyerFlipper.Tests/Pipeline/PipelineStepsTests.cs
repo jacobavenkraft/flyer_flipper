@@ -32,6 +32,7 @@ public class PipelineStepsTests
                 ("flyerflipper.channelmap", "Channels"), ("flyerflipper.invert", "Invert"), ("flyerflipper.grayscale", "Grayscale"),
                 ("flyerflipper.flip", "Flip"), ("flyerflipper.rotate", "Rotate"), ("flyerflipper.warp", "Warp"),
                 ("flyerflipper.resize", "Resize"), ("flyerflipper.grain", "Grain"),
+                ("flyerflipper.glitchbands", "Glitch bands"),
             ],
             types.Select(t => (t.TypeId, t.DisplayName)));
 

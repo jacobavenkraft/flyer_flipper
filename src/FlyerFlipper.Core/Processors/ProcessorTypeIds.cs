@@ -21,4 +21,6 @@ public static class ProcessorTypeIds
     public const string Resize = "flyerflipper.resize";
 
     public const string Grain = "flyerflipper.grain";
+
+    public const string GlitchBands = "flyerflipper.glitchbands";
 }

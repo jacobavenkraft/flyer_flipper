@@ -90,6 +90,8 @@ internal sealed class AppHarness : IDisposable
     /// <summary>Not in the default pipeline: add a step first.</summary>
     public ProcessorSettings<GrainOptions> GrainSettings => SettingsOf<GrainOptions>(ProcessorTypeIds.Grain);
 
+    public ProcessorSettings<GlitchBandsOptions> GlitchBandsSettings => SettingsOf<GlitchBandsOptions>(ProcessorTypeIds.GlitchBands);
+
     /// <summary>The first step of the type; looked up each time, as loading settings replaces the steps.</summary>
     public PipelineStep StepOf(string typeId) => Steps.Steps.First(s => s.TypeId == typeId);
 

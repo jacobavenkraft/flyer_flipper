@@ -538,7 +538,19 @@ because a thumbnail has far fewer pixels; a larger Size does carry over.
 *Manual check (STOP — wait for user):* add Grain with **+**; try Amount 20, 100 and 300, Size 0 and 1, both colour
 settings and several seeds; export an image and compare it with the preview; restart and see the step come back.
 
-### Slice 23b — Glitch bands processor (decision 35; not started)
+### Slice 23b — Glitch bands processor (decision 35)
+
+Random strips of the image shift along their length, with red and blue pulled apart. Settings: **Orientation**
+(horizontal strips move left and right, vertical ones up and down; default horizontal; the user's addition),
+**Coverage** (roughly how much of the image is glitched; default 30%), **Band size** (typical strip size across the
+image, varying at random from a quarter to one and three quarters of it, never under a pixel; default 4%), **Shift**
+(the furthest a strip moves either way; default 10%), **Colour split** (how far red and blue each move from green;
+default 1%) and **Seed** (default 1). Sizes are percentages of the image: Band size across the strips, Shift and Colour
+split along them. *Decided by the user 2026-12-27:* a shifted strip wraps around, and the colour split applies only
+inside the glitched strips (Coverage 100 with Shift 0 splits the whole image).
+*Manual check (STOP — wait for user):* add Glitch bands with **+**; try both orientations, Coverage 30 and 100, Band
+size 0, 4 and 20, larger shifts and splits, several seeds; compare the grid's thumbnails with the single view, and an
+export with the preview; restart and see the step come back.
 
 ### Slice 23c — Block displacement processor (decision 35; not started)
 

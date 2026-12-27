@@ -66,6 +66,7 @@ public static class UiServiceCollectionExtensions
         services.AddSingleton<IProcessorControlProvider, WarpControlProvider>();
         services.AddSingleton<IProcessorControlProvider, ResizeControlProvider>();
         services.AddSingleton<IProcessorControlProvider, GrainControlProvider>();
+        services.AddSingleton<IProcessorControlProvider, GlitchBandsControlProvider>();
         return services;
     }
 }

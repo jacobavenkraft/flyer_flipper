@@ -15,6 +15,7 @@ namespace FlyerFlipper.Imaging.Processors;
 [JsonSerializable(typeof(RotateOptions))]
 [JsonSerializable(typeof(WarpOptions))]
 [JsonSerializable(typeof(GrainOptions))]
+[JsonSerializable(typeof(GlitchBandsOptions))]
 internal sealed partial class ProcessorOptionsJsonContext : JsonSerializerContext
 {
 }

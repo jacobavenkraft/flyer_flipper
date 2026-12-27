@@ -1,0 +1,75 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:FlyerFlipper.UI.ViewModels.Processors"
+             x:Class="FlyerFlipper.UI.Views.Processors.GlitchBandsSettingsView"
+             x:DataType="vm:GlitchBandsSettingsViewModel">
+
+  <UserControl.Styles>
+    <Style Selector="TextBlock.label">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="MinWidth" Value="76"/>
+    </Style>
+    <Style Selector="TextBlock.unit">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Opacity" Value="0.7"/>
+      <Setter Property="FontSize" Value="12"/>
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Spacing="6">
+    <StackPanel Orientation="Horizontal" Spacing="6">
+      <TextBlock Classes="label" Text="Orientation"/>
+      <ComboBox x:Name="OrientationInput" Width="130"
+                ItemsSource="{Binding Orientations}" SelectedItem="{Binding Orientation}"/>
+    </StackPanel>
+
+    <StackPanel Orientation="Horizontal" Spacing="6">
+      <TextBlock Classes="label" Text="Coverage"/>
+      <NumericUpDown x:Name="CoverageInput"
+                     Value="{Binding CoveragePercent, UpdateSourceTrigger=LostFocus}"
+                     Minimum="{Binding PercentMinimum}" Maximum="{Binding PercentMaximum}"
+                     Increment="5" FormatString="0.#" Width="130"/>
+      <TextBlock Classes="unit" Text="% of the image"/>
+    </StackPanel>
+
+    <StackPanel Orientation="Horizontal" Spacing="6">
+      <TextBlock Classes="label" Text="Band size"/>
+      <NumericUpDown x:Name="BandSizeInput"
+                     Value="{Binding BandSizePercent, UpdateSourceTrigger=LostFocus}"
+                     Minimum="{Binding PercentMinimum}" Maximum="{Binding PercentMaximum}"
+                     Increment="1" FormatString="0.##" Width="130"/>
+      <TextBlock Classes="unit" Text="% (0 = one pixel)"/>
+    </StackPanel>
+
+    <StackPanel Orientation="Horizontal" Spacing="6">
+      <TextBlock Classes="label" Text="Shift"/>
+      <NumericUpDown x:Name="ShiftInput"
+                     Value="{Binding ShiftPercent, UpdateSourceTrigger=LostFocus}"
+                     Minimum="{Binding ShiftMinimum}" Maximum="{Binding ShiftMaximum}"
+                     Increment="1" FormatString="0.##" Width="130"/>
+      <TextBlock Classes="unit" Text="% at most"/>
+    </StackPanel>
+
+    <StackPanel Orientation="Horizontal" Spacing="6">
+      <TextBlock Classes="label" Text="Colour split"/>
+      <NumericUpDown x:Name="ColorSplitInput"
+                     Value="{Binding ColorSplitPercent, UpdateSourceTrigger=LostFocus}"
+                     Minimum="{Binding ShiftMinimum}" Maximum="{Binding ShiftMaximum}"
+                     Increment="0.1" FormatString="0.##" Width="130"/>
+      <TextBlock Classes="unit" Text="%"/>
+    </StackPanel>
+
+    <StackPanel Orientation="Horizontal" Spacing="6">
+      <TextBlock Classes="label" Text="Seed"/>
+      <NumericUpDown x:Name="SeedInput"
+                     Value="{Binding Seed, UpdateSourceTrigger=LostFocus}"
+                     Minimum="{Binding SeedMinimum}" Maximum="{Binding SeedMaximum}"
+                     Increment="1" FormatString="0" Width="130"/>
+      <TextBlock Classes="unit" Text="picks the pattern"/>
+    </StackPanel>
+
+    <TextBlock Text="Shifts random strips of the image: horizontal strips move left and right, vertical ones up and down. Red and blue are pulled apart inside those strips. Sizes are percentages of the image."
+               Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
+  </StackPanel>
+
+</UserControl>

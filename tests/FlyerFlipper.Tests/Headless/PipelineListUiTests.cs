@@ -368,7 +368,7 @@ public class PipelineListUiTests
         menu.ShowAt(add);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(["Channels", "Invert", "Grayscale", "Flip", "Rotate", "Warp", "Resize", "Grain"], menu.Items.Cast<FlyerFlipper.UI.ViewModels.AddStepOption>().Select(o => o.Name));
+        Assert.Equal(["Channels", "Invert", "Grayscale", "Flip", "Rotate", "Warp", "Resize", "Grain", "Glitch bands"], menu.Items.Cast<FlyerFlipper.UI.ViewModels.AddStepOption>().Select(o => o.Name));
         menu.Items.Cast<FlyerFlipper.UI.ViewModels.AddStepOption>().Single(o => o.Name == "Grayscale").Command.Execute(null);
         menu.Hide();
         Dispatcher.UIThread.RunJobs();
@@ -497,6 +497,46 @@ public class PipelineListUiTests
 
         Assert.Equal((10m, 2m, 99m), (Input("AmountInput").Value, Input("SizeInput").Value, Input("SeedInput").Value));
         Assert.False(colored.IsChecked);
+
+        NumericUpDown Input(string name)
+            => window.GetVisualDescendants().OfType<NumericUpDown>().Single(n => n.Name == name);
+
+        void Type(string name, string text)
+        {
+            var box = Input(name).GetVisualDescendants().OfType<TextBox>().Single();
+            box.Focus();
+            box.SelectAll();
+            window.KeyTextInput(text);
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void GlitchBandsInputs_ApplyOnCommit_AndFollowRestoredSettings()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        app.PipelineList.AddOptions.Single(o => o.Name == "Glitch bands").Command.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Type("CoverageInput", "45");
+        Type("BandSizeInput", "2.5");
+        Type("ShiftInput", "-15");
+        Type("ColorSplitInput", "0.3");
+        Type("SeedInput", "12");
+        var orientation = window.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "OrientationInput");
+        orientation.SelectedItem = BandOrientation.Vertical;
+
+        Assert.Equal(new GlitchBandsOptions(45, 2.5, -15, 0.3, BandOrientation.Vertical, 12), app.GlitchBandsSettings.Current);
+
+        app.GlitchBandsSettings.Update(new GlitchBandsOptions(10, 2, 3, 4, BandOrientation.Horizontal, 99));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(
+            new decimal?[] { 10, 2, 3, 4, 99 },
+            new[] { "CoverageInput", "BandSizeInput", "ShiftInput", "ColorSplitInput", "SeedInput" }.Select(n => Input(n).Value));
+        Assert.Equal(BandOrientation.Horizontal, orientation.SelectedItem);
 
         NumericUpDown Input(string name)
             => window.GetVisualDescendants().OfType<NumericUpDown>().Single(n => n.Name == name);

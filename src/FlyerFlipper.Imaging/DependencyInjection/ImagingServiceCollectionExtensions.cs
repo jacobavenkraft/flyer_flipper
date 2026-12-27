@@ -31,6 +31,7 @@ public static class ImagingServiceCollectionExtensions
         services.AddProcessorType<WarpOptions>(ProcessorTypeIds.Warp, "Warp", static () => new(), static s => new WarpProcessor(s));
         services.AddProcessorType<ResizeOptions>(ProcessorTypeIds.Resize, "Resize", static () => new(), static s => new ResizeProcessor(s));
         services.AddProcessorType<GrainOptions>(ProcessorTypeIds.Grain, "Grain", static () => new(), static s => new GrainProcessor(s));
+        services.AddProcessorType<GlitchBandsOptions>(ProcessorTypeIds.GlitchBands, "Glitch bands", static () => new(), static s => new GlitchBandsProcessor(s));
         return services;
     }
 
