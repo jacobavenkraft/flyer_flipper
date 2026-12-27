@@ -43,6 +43,64 @@ public class WindowPlacementRulesTests
     }
 
     [Fact]
+    public void ScreenUnderTitleBar_IsTheOneHoldingMostOfIt()
+    {
+        // Straddling the two monitors' shared edge at x = 0: 300 px of title bar on the left one, 700 on the primary.
+        var placement = new WindowPlacement(-300, 100, 1000, 700, IsMaximized: false);
+        var left = new ScreenArea(-1920, 0, 1920, 1040);
+
+        Assert.Equal(Primary, WindowPlacementRules.ScreenUnderTitleBar(placement, [left, Primary]));
+        Assert.Null(WindowPlacementRules.ScreenUnderTitleBar(new WindowPlacement(5000, 5000, 1000, 700, false), [left, Primary]));
+    }
+
+    [Fact]
+    public void FitToScreen_LeavesAWindowThatFits_AsItIs()
+    {
+        var placement = new WindowPlacement(100, 100, 1000, 700, IsMaximized: false);
+
+        Assert.Equal(placement, WindowPlacementRules.FitToScreen(placement, Primary, 600, 400));
+    }
+
+    [Fact]
+    public void FitToScreen_ShrinksATooBigWindow_ToTheWorkingArea_AndMovesItOnto()
+    {
+        // Saved on a bigger display: taller and wider than this 1920×1040 working area.
+        var placement = new WindowPlacement(200, 150, 2400, 1300, IsMaximized: true);
+
+        Assert.Equal(new WindowPlacement(0, 0, 1920, 1040, true), WindowPlacementRules.FitToScreen(placement, Primary, 600, 400));
+    }
+
+    [Fact]
+    public void FitToScreen_MovesAWindowHangingOffTheBottomRight_BackOn_KeepingItsSize()
+    {
+        var placement = new WindowPlacement(1500, 800, 1000, 700, IsMaximized: false);
+
+        Assert.Equal(new WindowPlacement(920, 340, 1000, 700, false), WindowPlacementRules.FitToScreen(placement, Primary, 600, 400));
+    }
+
+    [Fact]
+    public void FitToScreen_UsesTheScreensScaling_SizeInDips_PositionInPixels()
+    {
+        // 2560×1400 pixels at 150% is 1706.67×933.33 DIPs.
+        var placement = new WindowPlacement(-2400, 100, 2000, 1200, IsMaximized: false);
+
+        var fitted = WindowPlacementRules.FitToScreen(placement, LeftMonitor, 600, 400);
+
+        Assert.Equal(2560 / 1.5, fitted.Width, 3);
+        Assert.Equal(1400 / 1.5, fitted.Height, 3);
+        Assert.Equal((-2560, 0), (fitted.X, fitted.Y));
+    }
+
+    [Fact]
+    public void FitToScreen_OnAScreenSmallerThanTheMinimum_KeepsTheMinimum_AtTheTopLeft()
+    {
+        var tiny = new ScreenArea(0, 0, 500, 300);
+
+        Assert.Equal(new WindowPlacement(0, 0, 600, 400, false),
+            WindowPlacementRules.FitToScreen(new WindowPlacement(50, 50, 1000, 700, false), tiny, 600, 400));
+    }
+
+    [Fact]
     public void IsReachable_NoScreens_IsFalse()
     {
         Assert.False(WindowPlacementRules.IsReachable(new WindowPlacement(100, 100, 1000, 700, false), []));

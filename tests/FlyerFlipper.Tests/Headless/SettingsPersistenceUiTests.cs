@@ -148,6 +148,24 @@ public class SettingsPersistenceUiTests
     }
 
     [AvaloniaFact]
+    public void Tracker_ASavedSizeBiggerThanTheScreen_IsFittedToIt()
+    {
+        using var app = new AppHarness();
+        var window = new MainWindow(app.MainViewModel);
+        var screen = window.Screens!.Primary!;
+        var area = screen.WorkingArea;
+        var tracker = new WindowPlacementTracker((_, _) => { });
+
+        // Saved on a much bigger display, with its top-left on this one.
+        tracker.Attach(window, new WindowPlacement(area.X + 100, area.Y + 100, area.Width * 2, area.Height * 2, IsMaximized: false));
+
+        Assert.Equal(WindowStartupLocation.Manual, window.WindowStartupLocation);
+        Assert.Equal(area.Width / screen.Scaling, window.Width, 3);
+        Assert.Equal(area.Height / screen.Scaling, window.Height, 3);
+        Assert.Equal(new PixelPoint(area.X, area.Y), window.Position);
+    }
+
+    [AvaloniaFact]
     public void Tracker_TinySavedSize_IsRaisedToMinimum()
     {
         using var app = new AppHarness();

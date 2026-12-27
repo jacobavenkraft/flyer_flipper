@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using FlyerFlipper.Core.Settings;
 
@@ -141,24 +142,36 @@ public sealed class WindowPlacementTracker : IWindowPlacementSource
     /// <summary>Applies <paramref name="saved"/>, returning the position assigned, or null if the window was centred.</summary>
     private static PixelPoint? Apply(Window window, WindowPlacement saved)
     {
-        var width = Math.Max(saved.Width, Math.Max(window.MinWidth, WindowPlacementRules.MinWidth));
-        var height = Math.Max(saved.Height, Math.Max(window.MinHeight, WindowPlacementRules.MinHeight));
+        var minWidth = Math.Max(window.MinWidth, WindowPlacementRules.MinWidth);
+        var minHeight = Math.Max(window.MinHeight, WindowPlacementRules.MinHeight);
+        var width = Math.Max(saved.Width, minWidth);
+        var height = Math.Max(saved.Height, minHeight);
         var placement = saved with { Width = width, Height = height };
 
-        var screens = window.Screens?.All
-            .Select(static s => new ScreenArea(s.WorkingArea.X, s.WorkingArea.Y, s.WorkingArea.Width, s.WorkingArea.Height, s.Scaling))
-            .ToList() ?? [];
+        static ScreenArea AreaOf(Screen s)
+            => new(s.WorkingArea.X, s.WorkingArea.Y, s.WorkingArea.Width, s.WorkingArea.Height, s.Scaling);
+
+        var screens = window.Screens?.All.Select(AreaOf).ToList() ?? [];
 
         PixelPoint? target = null;
-        if (screens.Count > 0 && WindowPlacementRules.IsReachable(placement, screens))
+        if (WindowPlacementRules.ScreenUnderTitleBar(placement, screens) is { } screen)
         {
+            // Fit it to the screen it lands on: saved on a bigger (or less scaled) display, it could otherwise
+            // hang off the bottom or the right of this one.
+            placement = WindowPlacementRules.FitToScreen(placement, screen, minWidth, minHeight);
             target = new PixelPoint(placement.X, placement.Y);
             window.WindowStartupLocation = WindowStartupLocation.Manual;
             window.Position = target.Value;
         }
         else
         {
-            // The saved spot is off every current screen (e.g. a monitor was unplugged): keep the size, center it.
+            // The saved spot is off every current screen (e.g. a monitor was unplugged): center it, on the primary
+            // screen where it opens, keeping the size unless that screen is too small for it.
+            if (window.Screens?.Primary is { } primary)
+            {
+                placement = WindowPlacementRules.FitToScreen(placement, AreaOf(primary), minWidth, minHeight);
+            }
+
             window.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         }
 

@@ -50,7 +50,7 @@ publish clean.
 **Slice 21 (remember the controls panel size, amends decision 31e): DONE — approved by the user 2026-12-26 (commit `a1b64b0`).** Suite at **866/866** (after the drag-end change for smooth dragging); win-x64 AOT publish clean. See the Slice 21 section at the end.
 **Slice 22 (choose the theme from the View menu, amends decision 18): DONE — approved by the user 2026-12-26 (commit `9531fed`).** Suite at **879/879** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 22 section at the end.
 **Old open items closed (user, 2026-12-19)** — every leftover unticked box from Slices 7–13 is ticked, each with its reason. One change came out of it, **approved by the user 2026-12-26**: the main window is no longer hidden while its position is restored **on Windows** (`WindowPlacementTracker`: `hideWhileRestoring` = `!OperatingSystem.IsWindows()`). Windows honours the pre-show position, so the ~150 ms hide only delayed the window; Linux keeps it, and the user confirmed the Linux startup jump is gone. The restore check still runs everywhere. Dialogs were already shown at once on Windows. Suite **841/841** on Windows and WSL. *Manual check:* on Windows the window appears at once in its saved place (and maximized when saved so), with no blank moment.
-**To investigate once the Slice 18 series is finished (user, 2026-12-12)** — not yet looked into; see PLAN.md "After Slice 18":
+**Raised once the Slice 18 series was finished (user, 2026-12-12) — both settled:** thumbnails by the 2026-12-13 investigation (as designed; cap settable in `settings.json`), export by Slice 19 (parallel Export All). See PLAN.md "After Slice 18":
 1. **Thumbnails processed far beyond what is visible.** At startup, and again every time the processors change, 1800+ thumbnails seem to be processed, though the grid is virtualized. Expected: only the visible page, plus perhaps a page or two above and below.
 2. **Export does not look parallel.** In the debugger, image after image is processed on the same thread; expected several images processing on several threads at once.
 
@@ -2594,3 +2594,26 @@ off were sliced flush against the window edge and the splitter.
   publish clean.
 - Lesson: perl multi-line edits silently miss in CRLF files (`ThumbnailGridView.axaml`, `LargeFolderGridTests.cs`);
   check each scripted edit landed (here, a test count that didn't go up gave it away).
+
+## Small fix after Slice 22 — fit a restored window to its screen (BUILT 2026-12-26, awaiting the user's check)
+
+From the Future enhancements list ("Clamp a restored window to the screen it lands on"). A window saved on a bigger
+(or less scaled) display could reopen hanging off the bottom or right of a smaller one; only a minimum size and a
+"some title bar on some screen" check were applied.
+- **`WindowPlacementRules`** (Core): `ScreenUnderTitleBar(placement, screens)`, the screen holding the most of the
+  title-bar strip (same thresholds as before; `IsReachable` is now `ScreenUnderTitleBar(...) is not null`), and
+  `FitToScreen(placement, screen, minWidth, minHeight)`: shrink to the working area (DIPs = pixels ÷ scaling), never
+  below the minimum, then move it wholly onto the screen; a window that still can't fit is aligned top-left so the
+  title bar shows. The maximized flag is kept (restore-down bounds are fitted too). The app draws its own chrome
+  (decision 20), so the saved size is the whole window: no frame allowance.
+- **`WindowPlacementTracker.Apply`:** fits to the screen under the title bar before positioning. Off every screen,
+  it still centres, now also fitted to the primary screen's working area.
+- Behaviour change to note: a window the user deliberately left partly off-screen comes back wholly on it.
+- Tests: `WindowPlacementRulesTests` (6: screen choice when straddling two monitors; fits as is; too big → shrunk
+  and moved, maximized kept; hanging off the bottom-right → moved, size kept; 150% scaling; screen smaller than the
+  minimum); `SettingsPersistenceUiTests.Tracker_ASavedSizeBiggerThanTheScreen_IsFittedToIt`. Suite **890/890** on
+  Windows and WSL; win-x64 AOT publish clean.
+- Real AOT app on a **copy** of the user's settings with `"window": {x 300, y 200, 6000 × 4000}`: opened and saved
+  back as 0, 0, 3840 × 2112 (the monitor's working area).
+- Also corrected the stale "To investigate once the Slice 18 series is finished … not yet looked into" note near
+  the top: both items were settled (2026-12-13 investigation; Slice 19).

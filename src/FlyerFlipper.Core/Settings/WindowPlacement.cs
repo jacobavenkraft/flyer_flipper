@@ -84,6 +84,13 @@ public static class WindowPlacementRules
     /// see and drag it. Guards against restoring onto a monitor that has since been disconnected.
     /// </summary>
     public static bool IsReachable(WindowPlacement placement, IEnumerable<ScreenArea> screens)
+        => ScreenUnderTitleBar(placement, screens) is not null;
+
+    /// <summary>
+    /// The screen holding the most of the window's title bar, provided enough of it lies there to see and drag
+    /// (see <see cref="IsReachable"/>); null when no screen does.
+    /// </summary>
+    public static ScreenArea? ScreenUnderTitleBar(WindowPlacement placement, IEnumerable<ScreenArea> screens)
     {
         ArgumentNullException.ThrowIfNull(placement);
         ArgumentNullException.ThrowIfNull(screens);
@@ -91,9 +98,11 @@ public static class WindowPlacementRules
         if (!double.IsFinite(placement.Width) || !double.IsFinite(placement.Height)
             || placement.Width <= 0 || placement.Height <= 0)
         {
-            return false;
+            return null;
         }
 
+        ScreenArea? best = null;
+        var bestOverlap = 0;
         foreach (var screen in screens)
         {
             var widthPixels = (int)Math.Round(placement.Width * screen.Scaling);
@@ -101,13 +110,40 @@ public static class WindowPlacementRules
 
             var overlapX = Math.Min(placement.X + widthPixels, screen.X + screen.Width) - Math.Max(placement.X, screen.X);
             var overlapY = Math.Min(placement.Y + GrabHeightPixels, screen.Y + screen.Height) - Math.Max(placement.Y, screen.Y);
-            if (overlapX >= grabWidth && overlapY >= GrabHeightPixels)
+            if (overlapX >= grabWidth && overlapY >= GrabHeightPixels && overlapX > bestOverlap)
             {
-                return true;
+                best = screen;
+                bestOverlap = overlapX;
             }
         }
 
-        return false;
+        return best;
+    }
+
+    /// <summary>
+    /// <paramref name="placement"/> made to fit <paramref name="screen"/>'s working area: shrunk to it if bigger
+    /// (never below <paramref name="minWidth"/> × <paramref name="minHeight"/>), then moved so it lies wholly on it.
+    /// A window that still cannot fit (a screen smaller than the minimum) is aligned to the screen's top-left
+    /// corner, so its title bar stays visible. The maximized flag is kept: these are its restore-down bounds.
+    /// </summary>
+    /// <remarks>
+    /// The size is in device-independent pixels and the position in screen pixels, so the screen's scaling
+    /// converts between them. The window draws its own chrome (decision 20), so its size is its whole extent.
+    /// </remarks>
+    public static WindowPlacement FitToScreen(WindowPlacement placement, ScreenArea screen, double minWidth, double minHeight)
+    {
+        ArgumentNullException.ThrowIfNull(placement);
+
+        var scaling = screen.Scaling > 0 ? screen.Scaling : 1;
+        var width = Math.Max(minWidth, Math.Min(placement.Width, screen.Width / scaling));
+        var height = Math.Max(minHeight, Math.Min(placement.Height, screen.Height / scaling));
+        var widthPixels = (int)Math.Ceiling(width * scaling);
+        var heightPixels = (int)Math.Ceiling(height * scaling);
+
+        // Max before Min: when the window is bigger than the screen the two bounds cross, and the top-left wins.
+        var x = Math.Max(screen.X, Math.Min(placement.X, screen.X + screen.Width - widthPixels));
+        var y = Math.Max(screen.Y, Math.Min(placement.Y, screen.Y + screen.Height - heightPixels));
+        return placement with { X = x, Y = y, Width = width, Height = height };
     }
 
     /// <summary>
