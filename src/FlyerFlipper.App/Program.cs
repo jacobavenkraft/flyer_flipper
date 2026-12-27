@@ -1,4 +1,5 @@
 using Avalonia;
+using FlyerFlipper.Core.Appearance;
 using FlyerFlipper.Core.Application;
 using FlyerFlipper.Core.Export;
 using FlyerFlipper.Core.Layout;
@@ -26,6 +27,7 @@ internal static class Program
 
         builder.Services.AddSingleton<ILayoutModeService, LayoutModeService>();
         builder.Services.AddSingleton<ControlsPanelSizes>();
+        builder.Services.AddSingleton<ThemePreference>();
         builder.Services.AddSingleton<IImageCatalog, ImageCatalog>();
         builder.Services.AddSingleton<IViewportModeService, ViewportModeService>();
         builder.Services.AddSingleton<IProcessedImageWriter, ProcessedImageWriter>();

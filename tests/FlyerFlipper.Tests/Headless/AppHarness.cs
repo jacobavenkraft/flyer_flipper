@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Avalonia.Threading;
+using FlyerFlipper.Core.Appearance;
 using FlyerFlipper.Core.Application;
 using FlyerFlipper.Core.Export;
 using FlyerFlipper.Core.Imaging;
@@ -56,7 +57,7 @@ internal sealed class AppHarness : IDisposable
         PresetStore = presetStore ?? new InMemoryPresetStore();
         Presets = new PipelinePresets(Steps, PresetStore);
         PresetsViewModel = new PresetsViewModel(Presets, PresetNameDialog, Choices, SaveImage);
-        MainViewModel = new MainWindowViewModel(Layout, Viewport, Mock.Of<IApplicationShutdown>(), ImageSource, Grid, Single, PipelineList, SaveImage, PresetsViewModel, ExportDialog, PanelSizes);
+        MainViewModel = new MainWindowViewModel(Layout, Viewport, Mock.Of<IApplicationShutdown>(), ImageSource, Grid, Single, PipelineList, SaveImage, PresetsViewModel, ExportDialog, PanelSizes, Theme);
     }
 
     public PipelineSteps Steps { get; }
@@ -94,6 +95,8 @@ internal sealed class AppHarness : IDisposable
     public ImageCatalog Catalog { get; }
 
     public ControlsPanelSizes PanelSizes { get; } = new();
+
+    public ThemePreference Theme { get; } = new();
 
     public LayoutModeService Layout { get; }
 

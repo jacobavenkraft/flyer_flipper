@@ -1,7 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
-using Avalonia.Styling;
+using FlyerFlipper.Core.Appearance;
 using FlyerFlipper.UI.Settings;
 using FlyerFlipper.UI.Theming;
 using FlyerFlipper.UI.Views;
@@ -16,13 +16,6 @@ public partial class App : Avalonia.Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
-
-        // App.axaml asks for the OS theme. Where the OS has no answer (Linux without an XDG desktop portal, e.g.
-        // WSLg) Avalonia would quietly fall back to light; prefer dark there instead.
-        if (StartupTheme.Decide(StartupTheme.OperatingSystemReportsPreference()) == StartupThemeDecision.ForceDark)
-        {
-            RequestedThemeVariant = ThemeVariant.Dark;
-        }
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -34,6 +27,14 @@ public partial class App : Avalonia.Application
             var settings = Services.GetRequiredService<SettingsCoordinator>();
             var saved = settings.LoadAndApplyStartupState();
 
+            // The theme restored above (Slice 22), applied before the window exists, then on every change. System
+            // follows the OS, or is dark where the OS has no answer (Linux without an XDG desktop portal, e.g. WSLg),
+            // rather than Avalonia's light fallback (decision 18).
+            var theme = new ThemeApplier(
+                Services.GetRequiredService<ThemePreference>(),
+                variant => RequestedThemeVariant = variant,
+                StartupTheme.OperatingSystemReportsPreference());
+
             var window = Services.GetRequiredService<MainWindow>();
             Services.GetRequiredService<WindowPlacementTracker>().Attach(window, saved.Window);
 
@@ -44,7 +45,11 @@ public partial class App : Avalonia.Application
             }
 
             window.Opened += OnOpened;
-            desktop.Exit += (_, _) => settings.Flush();
+            desktop.Exit += (_, _) =>
+            {
+                settings.Flush();
+                theme.Dispose();
+            };
             desktop.MainWindow = window;
         }
 

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using FlyerFlipper.Core.Appearance;
 using FlyerFlipper.Core.Layout;
 using FlyerFlipper.Core.Export;
 using FlyerFlipper.Core.Settings;
@@ -138,6 +139,18 @@ public class JsonSettingsStoreTests : IDisposable
 
         new JsonSettingsStore(SettingsPath).Save(new AppSettings());
         Assert.DoesNotContain("controlsPanel", File.ReadAllText(SettingsPath));
+    }
+
+    [Fact]
+    public void TheTheme_IsWrittenByName_AndAFileWithoutOne_MeansSystem()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
+        File.WriteAllText(SettingsPath, """{ "version": 2 }""");
+        Assert.Equal(AppTheme.System, new JsonSettingsStore(SettingsPath).Load().Theme);
+
+        new JsonSettingsStore(SettingsPath).Save(new AppSettings { Theme = AppTheme.Dark });
+        Assert.Contains("\"theme\": \"Dark\"", File.ReadAllText(SettingsPath));
+        Assert.Equal(AppTheme.Dark, new JsonSettingsStore(SettingsPath).Load().Theme);
     }
 
     [Fact]

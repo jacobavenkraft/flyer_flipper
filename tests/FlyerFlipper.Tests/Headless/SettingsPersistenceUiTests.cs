@@ -211,7 +211,7 @@ public class SettingsPersistenceUiTests
             Store = new JsonSettingsStore(settingsPath);
             Tracker = new WindowPlacementTracker();
             Coordinator = new SettingsCoordinator(
-                Store, App.Catalog, App.Layout, App.Viewport, App.Steps, App.Presets, App.ImageSource, App.PipelineList, Tracker, App.Export, App.PanelSizes, TimeProvider.System);
+                Store, App.Catalog, App.Layout, App.Viewport, App.Steps, App.Presets, App.ImageSource, App.PipelineList, Tracker, App.Export, App.PanelSizes, App.Theme, TimeProvider.System);
         }
 
         public AppHarness App { get; }

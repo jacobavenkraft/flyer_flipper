@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using FlyerFlipper.Core.Appearance;
 using FlyerFlipper.Core.Export;
 using FlyerFlipper.Core.Layout;
 using FlyerFlipper.Core.Pipeline;
@@ -33,6 +34,7 @@ public sealed class SettingsCoordinator : IDisposable
     private readonly IWindowPlacementSource _windowPlacement;
     private readonly ExportPreferences _export;
     private readonly ControlsPanelSizes _panelSizes;
+    private readonly ThemePreference _theme;
     private readonly TimeProvider _timeProvider;
 
     private AppSettings _loaded = new();
@@ -53,6 +55,7 @@ public sealed class SettingsCoordinator : IDisposable
         IWindowPlacementSource windowPlacement,
         ExportPreferences export,
         ControlsPanelSizes panelSizes,
+        ThemePreference theme,
         TimeProvider timeProvider)
     {
         _store = store;
@@ -66,6 +69,7 @@ public sealed class SettingsCoordinator : IDisposable
         _windowPlacement = windowPlacement;
         _export = export;
         _panelSizes = panelSizes;
+        _theme = theme;
         _timeProvider = timeProvider;
     }
 
@@ -93,6 +97,8 @@ public sealed class SettingsCoordinator : IDisposable
         {
             _viewport.SetScaleMode(_loaded.ScaleMode);
         }
+
+        _theme.Set(_loaded.Theme); // a damaged value means System
 
         // Each step gets its own options; the coordinator never interprets them. A file written before
         // version 2 has no step list, only one entry per processor (decision 32h).
@@ -188,6 +194,7 @@ public sealed class SettingsCoordinator : IDisposable
                 ? _loaded.ViewedImagePath ?? _loaded.ViewedImageFileName
                 : _viewport.CurrentImage?.DisplayName,
             ScaleMode = _viewport.ScaleMode,
+            Theme = _theme.Theme,
             ActiveStepId = _pipelineList.SelectedStepId,
             Window = _windowPlacement.Current ?? _loaded.Window,
             ControlsPanel = PanelSizesToSave(),
@@ -259,6 +266,7 @@ public sealed class SettingsCoordinator : IDisposable
         _windowPlacement.Changed += OnChanged;
         _export.Changed += OnChanged;
         _panelSizes.Changed += OnChanged;
+        _theme.Changed += OnChanged;
         _imageSource.SettingsChanged += OnChanged;
         _pipelineList.PropertyChanged += OnPipelineListPropertyChanged;
         _steps.Changed += OnChanged;
@@ -349,6 +357,7 @@ public sealed class SettingsCoordinator : IDisposable
         _windowPlacement.Changed -= OnChanged;
         _export.Changed -= OnChanged;
         _panelSizes.Changed -= OnChanged;
+        _theme.Changed -= OnChanged;
         _imageSource.SettingsChanged -= OnChanged;
         _pipelineList.PropertyChanged -= OnPipelineListPropertyChanged;
         _steps.Changed -= OnChanged;

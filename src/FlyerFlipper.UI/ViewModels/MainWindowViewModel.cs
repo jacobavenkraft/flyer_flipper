@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Layout;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using FlyerFlipper.Core.Appearance;
 using FlyerFlipper.Core.Application;
 using FlyerFlipper.Core.Layout;
 using FlyerFlipper.Core.Viewport;
@@ -23,6 +24,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     // The size the user dragged the controls panel to, kept for each orientation (decision 31) and saved between
     // runs (Slice 21). NaN: its minimum.
     private readonly ControlsPanelSizes _panelSizes;
+    private readonly ThemePreference _theme;
     private LayoutOrientation _orientation;
 
     /// <summary>Vertical stacks the controls above the images; horizontal puts them on the left.</summary>
@@ -51,10 +53,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         SaveImageViewModel saveImage,
         PresetsViewModel presets,
         IExportDialog exportDialog,
-        ControlsPanelSizes panelSizes)
+        ControlsPanelSizes panelSizes,
+        ThemePreference theme)
     {
         _layoutMode = layoutMode;
         _panelSizes = panelSizes;
+        _theme = theme;
         _viewport = viewport;
         _shutdown = shutdown;
         _exportDialog = exportDialog;
@@ -70,6 +74,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _viewport.CurrentImageChanged += OnCurrentImageChanged;
         _viewport.ScaleModeChanged += OnScaleModeChanged;
         _panelSizes.Changed += OnPanelSizesChanged;
+        _theme.Changed += OnThemeChanged;
     }
 
     public ImageSourceViewModel ImageSource { get; }
@@ -96,6 +101,23 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public bool IsScaleStretchToFill => _viewport.ScaleMode == ViewportScaleMode.StretchToFill;
 
     public bool IsScaleActualSize => _viewport.ScaleMode == ViewportScaleMode.ActualSize;
+
+    public bool IsThemeSystem => _theme.Theme == AppTheme.System;
+
+    public bool IsThemeLight => _theme.Theme == AppTheme.Light;
+
+    public bool IsThemeDark => _theme.Theme == AppTheme.Dark;
+
+    /// <summary>View ▸ Theme (Slice 22).</summary>
+    [RelayCommand]
+    private void SetTheme(AppTheme theme) => _theme.Set(theme);
+
+    private void OnThemeChanged(object? sender, EventArgs e)
+    {
+        OnPropertyChanged(nameof(IsThemeSystem));
+        OnPropertyChanged(nameof(IsThemeLight));
+        OnPropertyChanged(nameof(IsThemeDark));
+    }
 
     [RelayCommand]
     private void SetScaleMode(ViewportScaleMode scaleMode) => _viewport.SetScaleMode(scaleMode);
@@ -176,5 +198,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _viewport.CurrentImageChanged -= OnCurrentImageChanged;
         _viewport.ScaleModeChanged -= OnScaleModeChanged;
         _panelSizes.Changed -= OnPanelSizesChanged;
+        _theme.Changed -= OnThemeChanged;
     }
 }

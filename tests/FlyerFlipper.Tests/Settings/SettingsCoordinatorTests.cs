@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Avalonia.Controls;
+using FlyerFlipper.Core.Appearance;
 using FlyerFlipper.Core.Export;
 using FlyerFlipper.Core.Layout;
 using FlyerFlipper.Core.Pipeline;
@@ -80,7 +81,7 @@ public class SettingsCoordinatorTests
             PipelineList = new PipelineListViewModel(Steps, [new TypeOnlyProvider(ProcessorTypeIds.Grayscale), new TypeOnlyProvider(ProcessorTypeIds.Resize)], Layout);
             Presets = new PipelinePresets(Steps, PresetStore);
             Coordinator = new SettingsCoordinator(
-                Store, Catalog, Layout, Viewport, Steps, Presets, ImageSource, PipelineList, Window, Export, PanelSizes, Time);
+                Store, Catalog, Layout, Viewport, Steps, Presets, ImageSource, PipelineList, Window, Export, PanelSizes, Theme, Time);
         }
 
         /// <summary>The query of the most recent load.</summary>
@@ -93,6 +94,8 @@ public class SettingsCoordinatorTests
         public LayoutModeService Layout { get; } = new();
 
         public ControlsPanelSizes PanelSizes { get; } = new();
+
+        public ThemePreference Theme { get; } = new();
 
         public ExportPreferences Export { get; } = new();
 
@@ -239,6 +242,32 @@ public class SettingsCoordinatorTests
         Assert.True(double.IsNaN(f.PanelSizes.Vertical));
         Assert.True(double.IsNaN(f.PanelSizes.Horizontal));
         Assert.Null(f.Coordinator.Capture().ControlsPanel);
+    });
+
+    // ---- Theme (Slice 22) ------------------------------------------------------------------------
+
+    [Fact]
+    public void TheTheme_IsRestored_AndSavedWhenChosen() => SingleThreadedContext.Run(async () =>
+    {
+        using var f = new Fixture(new AppSettings { Theme = AppTheme.Light });
+        await f.StartAsync();
+
+        Assert.Equal(AppTheme.Light, f.Theme.Theme);
+
+        f.Theme.Set(AppTheme.Dark);
+        await f.ElapseSaveDelayAsync();
+
+        Assert.Equal(AppTheme.Dark, Assert.Single(f.Store.Saves).Theme);
+    });
+
+    [Fact]
+    public void ADamagedTheme_InTheFile_MeansSystem() => SingleThreadedContext.Run(async () =>
+    {
+        using var f = new Fixture(new AppSettings { Theme = (AppTheme)42 });
+        await f.StartAsync();
+
+        Assert.Equal(AppTheme.System, f.Theme.Theme);
+        Assert.Equal(AppTheme.System, f.Coordinator.Capture().Theme);
     });
 
     // ---- Presets (decision 32i, Slice 18e) --------------------------------------------------------

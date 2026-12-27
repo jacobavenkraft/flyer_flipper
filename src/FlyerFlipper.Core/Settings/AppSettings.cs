@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using FlyerFlipper.Core.Appearance;
 using FlyerFlipper.Core.Export;
 using FlyerFlipper.Core.Layout;
 using FlyerFlipper.Core.Source;
@@ -37,6 +38,9 @@ public sealed record AppSettings
     public string? ViewedImageFileName { get; init; }
 
     public ViewportScaleMode ScaleMode { get; init; } = ViewportScaleMode.FitToWindow;
+
+    /// <summary>The theme chosen in View ▸ Theme (Slice 22). Missing in older files, which means <see cref="AppTheme.System"/>.</summary>
+    public AppTheme Theme { get; init; } = AppTheme.System;
 
     /// <summary>The selected step's id (decision 32g).</summary>
     public Guid? ActiveStepId { get; init; }

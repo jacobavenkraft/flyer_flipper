@@ -5,6 +5,7 @@
         xmlns:vm="using:FlyerFlipper.UI.ViewModels"
         xmlns:views="using:FlyerFlipper.UI.Views"
         xmlns:viewport="using:FlyerFlipper.Core.Viewport"
+        xmlns:appearance="using:FlyerFlipper.Core.Appearance"
         xmlns:controls="using:Avalonia.Controls"
         mc:Ignorable="d"
         x:Class="FlyerFlipper.UI.Views.MainWindow"
@@ -73,6 +74,21 @@
                     IsChecked="{Binding IsScaleActualSize, Mode=OneWay}"
                     Command="{Binding SetScaleModeCommand}"
                     CommandParameter="{x:Static viewport:ViewportScaleMode.ActualSize}"/>
+        </MenuItem>
+        <!-- Slice 22: follow the OS (dark where it has no preference, decision 18), or force light or dark. -->
+        <MenuItem x:Name="ThemeMenu" Header="T_heme">
+          <MenuItem Header="Follow _System" ToggleType="Radio" GroupName="Theme"
+                    IsChecked="{Binding IsThemeSystem, Mode=OneWay}"
+                    Command="{Binding SetThemeCommand}"
+                    CommandParameter="{x:Static appearance:AppTheme.System}"/>
+          <MenuItem Header="_Light" ToggleType="Radio" GroupName="Theme"
+                    IsChecked="{Binding IsThemeLight, Mode=OneWay}"
+                    Command="{Binding SetThemeCommand}"
+                    CommandParameter="{x:Static appearance:AppTheme.Light}"/>
+          <MenuItem Header="_Dark" ToggleType="Radio" GroupName="Theme"
+                    IsChecked="{Binding IsThemeDark, Mode=OneWay}"
+                    Command="{Binding SetThemeCommand}"
+                    CommandParameter="{x:Static appearance:AppTheme.Dark}"/>
         </MenuItem>
       </MenuItem>
       <MenuItem Header="_Help">
