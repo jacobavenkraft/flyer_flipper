@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace FlyerFlipper.Core.Processors;
 
 /// <summary>One of the three colour channels. Alpha is not remappable.</summary>
@@ -51,6 +53,7 @@ public sealed record ChannelMapOptions
     public ColorChannel Blue { get; }
 
     /// <summary>True when this would actually change the image — i.e. it is not the identity map.</summary>
+    [JsonIgnore] // derived, so not saved
     public bool HasEffect
         => Red != ColorChannel.Red || Green != ColorChannel.Green || Blue != ColorChannel.Blue;
 

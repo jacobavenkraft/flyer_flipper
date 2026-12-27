@@ -2552,3 +2552,19 @@ shape the plan already gave it, so no design questions were asked.
 - Real AOT app on a **copy** of the user's settings with `"theme": "Light"` added: read at startup, written back
   unchanged on exit.
 - Also repaired one old double-encoded `→` in PLAN.md (Future enhancements, keyboard navigation item).
+
+## Small fix after Slice 22 — stop saving derived option values (BUILT 2026-12-26, awaiting the user's check)
+
+From the Future enhancements list; the user asked for it to be fixed so it isn't lingering. `[JsonIgnore]` on
+`ChannelMapOptions.HasEffect`, `RotateOptions.HasEffect` / `SwapsDimensions` and `WarpOptions.HasEffect`, as
+`FlipOptions.HasEffect` already had. They were computed and never read back, so the only effect was clutter in
+`settings.json` and preset files that looked editable.
+- **Presets checked first:** the edited mark compares each step's options as raw JSON, so a preset file still
+  holding `"hasEffect": true` could have looked edited forever. It does not: `Load` compares with the steps as
+  captured, and `Restore` puts the preset file through each processor first (`PipelineSteps.Normalize`), which
+  drops the old values. A step whose type is not registered keeps its raw JSON, as designed.
+- Tests: `PipelineStepsTests.DerivedOptionValues_AreNotSaved_AndOnesInAnOlderFile_AreDropped` (fails without the
+  fix), `PipelinePresetsTests.APresetWrittenWithDerivedValues_IsNotAnEdit_OnLoadOrAfterARestart`. Suite
+  **881/881** on Windows; win-x64 AOT publish clean.
+- Real AOT app on a **copy** of the user's settings: its 2 `hasEffect` entries were gone after one run. The
+  real file and saved presets lose theirs the next time each is saved; nothing needs doing by hand.

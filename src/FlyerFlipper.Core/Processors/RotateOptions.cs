@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace FlyerFlipper.Core.Processors;
 
 /// <summary>Quarter-turn rotations, measured clockwise. Arbitrary angles are out of scope.</summary>
@@ -39,8 +41,10 @@ public sealed record RotateOptions
     public RotationAngle Angle { get; }
 
     /// <summary>True when this would actually change the image.</summary>
+    [JsonIgnore] // derived, so not saved
     public bool HasEffect => Angle != RotationAngle.None;
 
     /// <summary>True when applying it swaps the image's width and height.</summary>
+    [JsonIgnore] // derived, so not saved
     public bool SwapsDimensions => HasEffect && Angle is RotationAngle.Clockwise90 or RotationAngle.Clockwise270;
 }

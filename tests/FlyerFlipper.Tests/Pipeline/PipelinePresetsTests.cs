@@ -201,6 +201,25 @@ public class PipelinePresetsTests : IDisposable
         Assert.False(restarted.IsModified);
     }
 
+    [Fact]
+    public void APresetWrittenWithDerivedValues_IsNotAnEdit_OnLoadOrAfterARestart()
+    {
+        // Older versions saved computed values (hasEffect, swapsDimensions) in each step's options; they are no longer written.
+        _store.Presets["Turned"] =
+        [
+            new PipelineStepSettings(Guid.NewGuid(), ProcessorTypeIds.Rotate, true, Json("""{"angle":"Clockwise90","hasEffect":true,"swapsDimensions":true}""")),
+            new PipelineStepSettings(Guid.NewGuid(), ProcessorTypeIds.ChannelMap, true, Json("""{"red":"Blue","green":"Green","blue":"Red","hasEffect":true}""")),
+            new PipelineStepSettings(Guid.NewGuid(), ProcessorTypeIds.Warp, true, Json("""{"intensityDegrees":90,"hasEffect":true}""")),
+        ];
+
+        _presets.Load("Turned");
+        Assert.False(_presets.IsModified);
+
+        using var restarted = new PipelinePresets(_steps, _store);
+        restarted.Restore("Turned");
+        Assert.False(restarted.IsModified);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("Gone")]

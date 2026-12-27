@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace FlyerFlipper.Core.Processors;
 
 /// <summary>
@@ -76,6 +78,7 @@ public sealed record WarpOptions
     public int IntensityDegrees { get; }
 
     /// <summary>True when this would actually change the image.</summary>
+    [JsonIgnore] // derived, so not saved
     public bool HasEffect => IntensityDegrees != 0;
 
     /// <summary>

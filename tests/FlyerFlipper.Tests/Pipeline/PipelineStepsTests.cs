@@ -186,6 +186,35 @@ public class PipelineStepsTests
     }
 
     [Fact]
+    public void DerivedOptionValues_AreNotSaved_AndOnesInAnOlderFile_AreDropped()
+    {
+        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create());
+        // As written before the derived values were left out: every one of them in the file.
+        IReadOnlyList<PipelineStepSettings> older =
+        [
+            new(Guid.NewGuid(), ProcessorTypeIds.ChannelMap, true, Json("""{"red":"Blue","green":"Green","blue":"Red","hasEffect":true}""")),
+            new(Guid.NewGuid(), ProcessorTypeIds.Rotate, true, Json("""{"angle":"Clockwise90","hasEffect":true,"swapsDimensions":true}""")),
+            new(Guid.NewGuid(), ProcessorTypeIds.Warp, true, Json("""{"intensityDegrees":90,"hasEffect":true}""")),
+            new(Guid.NewGuid(), ProcessorTypeIds.Flip, true, Json("""{"mirrorHorizontally":true,"hasEffect":true}""")),
+        ];
+
+        var normalized = steps.Normalize(older);
+        steps.Load(older);
+        var captured = steps.Capture();
+
+        foreach (var options in normalized.Concat(captured).Select(s => s.Options))
+        {
+            Assert.False(options.TryGetProperty("hasEffect", out _), options.GetRawText());
+            Assert.False(options.TryGetProperty("swapsDimensions", out _), options.GetRawText());
+        }
+
+        Assert.Equal("Clockwise90", captured[1].Options.GetProperty("angle").GetString()); // the real options survive
+        // The presets' edited mark compares a preset, normalized, with the captured steps: an older preset still matches.
+        Assert.Equal(captured.Select(s => s.Type), normalized.Select(s => s.Type));
+        Assert.All(normalized.Zip(captured), p => Assert.True(JsonElement.DeepEquals(p.First.Options, p.Second.Options)));
+    }
+
+    [Fact]
     public void AStepOfAnUnknownType_IsKeptButUnavailable_AndItsOnOffAndOptionsSurvive()
     {
         using var steps = new PipelineSteps(BuiltInProcessorTypes.Create());
