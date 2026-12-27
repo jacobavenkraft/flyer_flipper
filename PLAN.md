@@ -522,6 +522,7 @@ Follow System. A Core `ThemePreference` (DI singleton) holds the choice, shared 
 `App` creates after the settings load and before the window exists, so there is no flash of the wrong theme. It sets
 `Application.RequestedThemeVariant`: Light and Dark are forced; Follow System is `Default` (ask the OS), or Dark where
 the OS has no answer (`StartupTheme`, unchanged). This replaces the startup-only check that was in `App.Initialize`.
+*Approved 2026-12-26 (commit `9531fed`).*
 *Manual check:* switch between the three in View ▸ Theme: the whole window, title bar included, changes at once; close
 and reopen: the choice comes back, checked in the menu.
 

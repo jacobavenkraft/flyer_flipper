@@ -48,7 +48,7 @@ publish clean.
 **Linux check of the current build (through Slice 19): approved by the user 2026-12-19.** `linux-x64` AOT publish inside WSL (`dotnet publish src/FlyerFlipper.App -r linux-x64 -c Release --artifacts-path /tmp/ff-linux`), run under WSLg. Publish clean apart from NuGet warning NU1903 (`Microsoft.DotNet.ILCompiler` 10.0.12, advisory GHSA-p3jp-9v83-76w9): WSL still has SDK 10.0.401, while Windows has 10.0.405, whose build shows no such warning; updating the WSL SDK (`dotnet-install.sh --channel 10.0`) is offered, not done.
 **Slice 20 (keyboard navigation in the grid, decision 34): DONE — committed (`6bd33c9`, hover change `41a2eac`) and approved by the user 2026-12-26.** Suite at **851/851** on Windows and Linux (WSL). See the Slice 20 section at the end.
 **Slice 21 (remember the controls panel size, amends decision 31e): DONE — approved by the user 2026-12-26 (commit `a1b64b0`).** Suite at **866/866** (after the drag-end change for smooth dragging); win-x64 AOT publish clean. See the Slice 21 section at the end.
-**Slice 22 (choose the theme from the View menu, amends decision 18): BUILT 2026-12-26 — awaiting the user's manual check.** Suite at **879/879** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 22 section at the end.
+**Slice 22 (choose the theme from the View menu, amends decision 18): DONE — approved by the user 2026-12-26 (commit `9531fed`).** Suite at **879/879** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 22 section at the end.
 **Old open items closed (user, 2026-12-19)** — every leftover unticked box from Slices 7–13 is ticked, each with its reason. One change came out of it, **approved by the user 2026-12-26**: the main window is no longer hidden while its position is restored **on Windows** (`WindowPlacementTracker`: `hideWhileRestoring` = `!OperatingSystem.IsWindows()`). Windows honours the pre-show position, so the ~150 ms hide only delayed the window; Linux keeps it, and the user confirmed the Linux startup jump is gone. The restore check still runs everywhere. Dialogs were already shown at once on Windows. Suite **841/841** on Windows and WSL. *Manual check:* on Windows the window appears at once in its saved place (and maximized when saved so), with no blank moment.
 **To investigate once the Slice 18 series is finished (user, 2026-12-12)** — not yet looked into; see PLAN.md "After Slice 18":
 1. **Thumbnails processed far beyond what is visible.** At startup, and again every time the processors change, 1800+ thumbnails seem to be processed, though the grid is virtualized. Expected: only the visible page, plus perhaps a page or two above and below.
@@ -2526,7 +2526,7 @@ The user picked it from the Future enhancements list. Built in the shape the pla
   `WhileDragging_ThePaneFollows_ButThePaneExtentIsOnlySet_WhenTheDragEnds`; test drag helpers now raise start,
   delta and completed. Suite **866/866** on Windows; win-x64 AOT publish clean.
 
-## Slice 22 — choose the theme from the View menu (BUILT 2026-12-26, awaiting manual check)
+## Slice 22 — choose the theme from the View menu (DONE — approved 2026-12-26, commit `9531fed`)
 
 The user asked for it (2026-12-26), from the Future enhancements item "User-selectable theme". Built in the
 shape the plan already gave it, so no design questions were asked.
