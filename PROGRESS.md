@@ -2595,7 +2595,7 @@ off were sliced flush against the window edge and the splitter.
 - Lesson: perl multi-line edits silently miss in CRLF files (`ThumbnailGridView.axaml`, `LargeFolderGridTests.cs`);
   check each scripted edit landed (here, a test count that didn't go up gave it away).
 
-## Small fix after Slice 22 — fit a restored window to its screen (BUILT 2026-12-26, awaiting the user's check)
+## Small fix after Slice 22 — fit a restored window to its screen (DONE — approved 2026-12-26, commit `977d3ad`)
 
 From the Future enhancements list ("Clamp a restored window to the screen it lands on"). A window saved on a bigger
 (or less scaled) display could reopen hanging off the bottom or right of a smaller one; only a minimum size and a
