@@ -2575,7 +2575,7 @@ From the Future enhancements list; the user asked for it to be fixed so it isn't
   The user then checked "Warp flyers", whose file still holds `hasEffect`: loaded, restarted, not edited.
   Approved.
 
-## Small fix after Slice 22 — a gap at the thumbnail grid's edge (BUILT 2026-12-26, awaiting the user's check)
+## Small fix after Slice 22 — a gap at the thumbnail grid's edge (DONE — approved 2026-12-26, commit `1df9b5f`)
 
 From the Future enhancements list ("Breathing room at the thumbnail grid's edge"). Thumbnails that scrolling cuts
 off were sliced flush against the window edge and the splitter.
