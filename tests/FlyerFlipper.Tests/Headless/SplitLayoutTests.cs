@@ -32,8 +32,37 @@ public class SplitLayoutTests
     private static void Drag(SplitLayout layout, double by)
     {
         var vector = layout.Orientation == Orientation.Vertical ? new Vector(0, by) : new Vector(by, 0);
+        layout.Splitter.RaiseEvent(new VectorEventArgs { RoutedEvent = Thumb.DragStartedEvent });
         layout.Splitter.RaiseEvent(new VectorEventArgs { RoutedEvent = Thumb.DragDeltaEvent, Vector = vector });
+        layout.Splitter.RaiseEvent(new VectorEventArgs { RoutedEvent = Thumb.DragCompletedEvent, Vector = vector });
         Dispatcher.UIThread.RunJobs();
+    }
+
+    [AvaloniaFact]
+    public void WhileDragging_ThePaneFollows_ButThePaneExtentIsOnlySet_WhenTheDragEnds()
+    {
+        var layout = Vertical();
+        Show(layout);
+        var changes = 0;
+        layout.PropertyChanged += (_, e) => changes += e.Property == SplitLayout.PaneExtentProperty ? 1 : 0;
+
+        layout.Splitter.RaiseEvent(new VectorEventArgs { RoutedEvent = Thumb.DragStartedEvent });
+        for (var i = 0; i < 5; i++)
+        {
+            layout.Splitter.RaiseEvent(new VectorEventArgs { RoutedEvent = Thumb.DragDeltaEvent, Vector = new Vector(0, 10) });
+            Dispatcher.UIThread.RunJobs();
+        }
+
+        Assert.Equal(170, layout.Pane!.Bounds.Height, 0.5);
+        Assert.True(double.IsNaN(layout.PaneExtent));
+        Assert.Equal(0, changes);
+
+        layout.Splitter.RaiseEvent(new VectorEventArgs { RoutedEvent = Thumb.DragCompletedEvent });
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(170, layout.PaneExtent, 0.5);
+        Assert.Equal(1, changes);
+        Assert.Equal(170, layout.Pane.Bounds.Height, 0.5);
     }
 
     [AvaloniaFact]
@@ -192,5 +221,46 @@ public class SplitLayoutTests
 
         app.Layout.Toggle();
         Assert.Equal(420, viewModel.ControlsExtent);
+
+        // Both are held where the settings can save them (Slice 21).
+        Assert.Equal((250d, 420d), (app.PanelSizes.Vertical, app.PanelSizes.Horizontal));
+    }
+
+    [AvaloniaFact]
+    public void ARestoredSize_IsShown_ForTheCurrentOrientationOnly()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        var workspace = Workspace(window);
+
+        var natural = workspace.Pane!.Bounds.Height;
+
+        app.PanelSizes.Set(LayoutOrientation.Horizontal, 500); // not the layout on screen
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(double.IsNaN(app.MainViewModel.ControlsExtent));
+        Assert.Equal(natural, workspace.Pane.Bounds.Height);
+
+        app.PanelSizes.Set(LayoutOrientation.Vertical, natural + 30);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(natural + 30, app.MainViewModel.ControlsExtent);
+        Assert.Equal(natural + 30, workspace.Pane.Bounds.Height);
+
+        app.Layout.Toggle();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(500, workspace.Pane.Bounds.Width);
+    }
+
+    [AvaloniaFact]
+    public void DraggingBackToTheMinimum_ForgetsTheSize()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        var workspace = Workspace(window);
+
+        Drag(workspace, 60);
+        Assert.False(double.IsNaN(app.PanelSizes.Vertical));
+
+        Drag(workspace, -500);
+        Assert.True(double.IsNaN(app.PanelSizes.Vertical));
     }
 }

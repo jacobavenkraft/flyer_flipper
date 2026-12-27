@@ -80,7 +80,7 @@ public class SettingsCoordinatorTests
             PipelineList = new PipelineListViewModel(Steps, [new TypeOnlyProvider(ProcessorTypeIds.Grayscale), new TypeOnlyProvider(ProcessorTypeIds.Resize)], Layout);
             Presets = new PipelinePresets(Steps, PresetStore);
             Coordinator = new SettingsCoordinator(
-                Store, Catalog, Layout, Viewport, Steps, Presets, ImageSource, PipelineList, Window, Export, Time);
+                Store, Catalog, Layout, Viewport, Steps, Presets, ImageSource, PipelineList, Window, Export, PanelSizes, Time);
         }
 
         /// <summary>The query of the most recent load.</summary>
@@ -91,6 +91,8 @@ public class SettingsCoordinatorTests
         public ImageCatalog Catalog { get; }
 
         public LayoutModeService Layout { get; } = new();
+
+        public ControlsPanelSizes PanelSizes { get; } = new();
 
         public ExportPreferences Export { get; } = new();
 
@@ -198,6 +200,45 @@ public class SettingsCoordinatorTests
             await plain.ElapseSaveDelayAsync();
             Assert.Equal(ExportParallelism.Default, plain.Store.Stored.Export?.MaxParallelImages);
         }
+    });
+
+    // ---- Controls panel size (Slice 21) -----------------------------------------------------------
+
+    [Fact]
+    public void ThePanelSizes_AreRestored_AndSavedRounded_WhenDragged() => SingleThreadedContext.Run(async () =>
+    {
+        using var f = new Fixture(new AppSettings { ControlsPanel = new ControlsPanelSettings { Vertical = 420, Horizontal = 360 } });
+        await f.StartAsync();
+
+        Assert.Equal((420d, 360d), (f.PanelSizes.Vertical, f.PanelSizes.Horizontal));
+
+        f.PanelSizes.Set(LayoutOrientation.Vertical, 455.6); // a drag lands on fractions
+        await f.ElapseSaveDelayAsync();
+
+        Assert.Equal(new ControlsPanelSettings { Vertical = 456, Horizontal = 360 }, Assert.Single(f.Store.Saves).ControlsPanel);
+    });
+
+    [Fact]
+    public void ThePanelSection_IsLeftOut_WhileBothAreAtTheirMinimum() => SingleThreadedContext.Run(async () =>
+    {
+        using var f = new Fixture(new AppSettings { ControlsPanel = new ControlsPanelSettings { Vertical = 420 } });
+        await f.StartAsync();
+
+        f.PanelSizes.Set(LayoutOrientation.Vertical, double.NaN); // dragged back to the minimum
+        await f.ElapseSaveDelayAsync();
+
+        Assert.Null(Assert.Single(f.Store.Saves).ControlsPanel);
+    });
+
+    [Fact]
+    public void ADamagedPanelSize_InTheFile_MeansTheMinimum() => SingleThreadedContext.Run(async () =>
+    {
+        using var f = new Fixture(new AppSettings { ControlsPanel = new ControlsPanelSettings { Vertical = -40, Horizontal = 1e9 } });
+        await f.StartAsync();
+
+        Assert.True(double.IsNaN(f.PanelSizes.Vertical));
+        Assert.True(double.IsNaN(f.PanelSizes.Horizontal));
+        Assert.Null(f.Coordinator.Capture().ControlsPanel);
     });
 
     // ---- Presets (decision 32i, Slice 18e) --------------------------------------------------------

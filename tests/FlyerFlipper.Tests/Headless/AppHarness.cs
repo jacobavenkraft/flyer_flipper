@@ -56,7 +56,7 @@ internal sealed class AppHarness : IDisposable
         PresetStore = presetStore ?? new InMemoryPresetStore();
         Presets = new PipelinePresets(Steps, PresetStore);
         PresetsViewModel = new PresetsViewModel(Presets, PresetNameDialog, Choices, SaveImage);
-        MainViewModel = new MainWindowViewModel(Layout, Viewport, Mock.Of<IApplicationShutdown>(), ImageSource, Grid, Single, PipelineList, SaveImage, PresetsViewModel, ExportDialog);
+        MainViewModel = new MainWindowViewModel(Layout, Viewport, Mock.Of<IApplicationShutdown>(), ImageSource, Grid, Single, PipelineList, SaveImage, PresetsViewModel, ExportDialog, PanelSizes);
     }
 
     public PipelineSteps Steps { get; }
@@ -92,6 +92,8 @@ internal sealed class AppHarness : IDisposable
     public PipelineListViewModel PipelineList { get; }
 
     public ImageCatalog Catalog { get; }
+
+    public ControlsPanelSizes PanelSizes { get; } = new();
 
     public LayoutModeService Layout { get; }
 

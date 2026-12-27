@@ -20,9 +20,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private readonly IApplicationShutdown _shutdown;
     private readonly IExportDialog _exportDialog;
 
-    // The size the user dragged the controls panel to (decision 31), kept for each orientation. NaN: its minimum.
-    private double _verticalControlsExtent = double.NaN;
-    private double _horizontalControlsExtent = double.NaN;
+    // The size the user dragged the controls panel to, kept for each orientation (decision 31) and saved between
+    // runs (Slice 21). NaN: its minimum.
+    private readonly ControlsPanelSizes _panelSizes;
     private LayoutOrientation _orientation;
 
     /// <summary>Vertical stacks the controls above the images; horizontal puts them on the left.</summary>
@@ -50,9 +50,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         PipelineListViewModel pipelineList,
         SaveImageViewModel saveImage,
         PresetsViewModel presets,
-        IExportDialog exportDialog)
+        IExportDialog exportDialog,
+        ControlsPanelSizes panelSizes)
     {
         _layoutMode = layoutMode;
+        _panelSizes = panelSizes;
         _viewport = viewport;
         _shutdown = shutdown;
         _exportDialog = exportDialog;
@@ -67,6 +69,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _viewport.ModeChanged += OnViewportModeChanged;
         _viewport.CurrentImageChanged += OnCurrentImageChanged;
         _viewport.ScaleModeChanged += OnScaleModeChanged;
+        _panelSizes.Changed += OnPanelSizesChanged;
     }
 
     public ImageSourceViewModel ImageSource { get; }
@@ -148,28 +151,23 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             ControlsOrientation = Orientation.Vertical;
             ControlsBorderThickness = new Thickness(0, 0, 0, 1);
             ControlsMinimum = double.NaN;
-            ControlsExtent = _verticalControlsExtent;
         }
         else
         {
             ControlsOrientation = Orientation.Horizontal;
             ControlsBorderThickness = new Thickness(0, 0, 1, 0);
             ControlsMinimum = HorizontalControlsMinimumWidth;
-            ControlsExtent = _horizontalControlsExtent;
         }
+
+        ControlsExtent = _panelSizes.For(orientation);
     }
 
-    partial void OnControlsExtentChanged(double value)
-    {
-        if (_orientation == LayoutOrientation.Vertical)
-        {
-            _verticalControlsExtent = value;
-        }
-        else
-        {
-            _horizontalControlsExtent = value;
-        }
-    }
+    // Dragging sets ControlsExtent through the binding; keep it for this orientation (and for saving).
+    partial void OnControlsExtentChanged(double value) => _panelSizes.Set(_orientation, value);
+
+    // The settings restored a size: show it if it is for the current orientation. A change that came from the drag
+    // above sets the value it already has, which changes nothing.
+    private void OnPanelSizesChanged(object? sender, EventArgs e) => ControlsExtent = _panelSizes.For(_orientation);
 
     public void Dispose()
     {
@@ -177,5 +175,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _viewport.ModeChanged -= OnViewportModeChanged;
         _viewport.CurrentImageChanged -= OnCurrentImageChanged;
         _viewport.ScaleModeChanged -= OnScaleModeChanged;
+        _panelSizes.Changed -= OnPanelSizesChanged;
     }
 }

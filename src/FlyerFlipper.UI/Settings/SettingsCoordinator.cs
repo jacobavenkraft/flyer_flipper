@@ -32,6 +32,7 @@ public sealed class SettingsCoordinator : IDisposable
     private readonly PipelineListViewModel _pipelineList;
     private readonly IWindowPlacementSource _windowPlacement;
     private readonly ExportPreferences _export;
+    private readonly ControlsPanelSizes _panelSizes;
     private readonly TimeProvider _timeProvider;
 
     private AppSettings _loaded = new();
@@ -51,6 +52,7 @@ public sealed class SettingsCoordinator : IDisposable
         PipelineListViewModel pipelineList,
         IWindowPlacementSource windowPlacement,
         ExportPreferences export,
+        ControlsPanelSizes panelSizes,
         TimeProvider timeProvider)
     {
         _store = store;
@@ -63,6 +65,7 @@ public sealed class SettingsCoordinator : IDisposable
         _pipelineList = pipelineList;
         _windowPlacement = windowPlacement;
         _export = export;
+        _panelSizes = panelSizes;
         _timeProvider = timeProvider;
     }
 
@@ -107,6 +110,8 @@ public sealed class SettingsCoordinator : IDisposable
 
         _export.Current = _loaded.Export ?? new ExportSettings();
         _imageSource.ApplySettings(_loaded.Source ?? new SourceSettings());
+        _panelSizes.Set(LayoutOrientation.Vertical, _loaded.ControlsPanel?.Vertical ?? double.NaN);
+        _panelSizes.Set(LayoutOrientation.Horizontal, _loaded.ControlsPanel?.Horizontal ?? double.NaN);
 
         if (_loaded.ActiveStepId is { } stepId)
         {
@@ -185,6 +190,7 @@ public sealed class SettingsCoordinator : IDisposable
             ScaleMode = _viewport.ScaleMode,
             ActiveStepId = _pipelineList.SelectedStepId,
             Window = _windowPlacement.Current ?? _loaded.Window,
+            ControlsPanel = PanelSizesToSave(),
             // The parallel count is always written with the value in effect, so it is there to find (decision 33a).
             Export = _export.Current with { MaxParallelImages = ExportParallelism.From(_export.Current.MaxParallelImages) },
             Source = _imageSource.Settings,
@@ -192,6 +198,19 @@ public sealed class SettingsCoordinator : IDisposable
             Preset = _presets.CurrentName,
             Thumbnails = ThumbnailsInEffect(),
         };
+    }
+
+    /// <summary>
+    /// The controls panel's dragged sizes (Slice 21), rounded to whole pixels; null while both are at their minimum,
+    /// so the section is only in the file once the panel has been resized.
+    /// </summary>
+    private ControlsPanelSettings? PanelSizesToSave()
+    {
+        static double? Saved(double size) => double.IsNaN(size) ? null : Math.Round(size);
+
+        var vertical = Saved(_panelSizes.Vertical);
+        var horizontal = Saved(_panelSizes.Horizontal);
+        return vertical is null && horizontal is null ? null : new ControlsPanelSettings { Vertical = vertical, Horizontal = horizontal };
     }
 
     /// <summary>
@@ -239,6 +258,7 @@ public sealed class SettingsCoordinator : IDisposable
         _viewport.ScaleModeChanged += OnScaleModeChanged;
         _windowPlacement.Changed += OnChanged;
         _export.Changed += OnChanged;
+        _panelSizes.Changed += OnChanged;
         _imageSource.SettingsChanged += OnChanged;
         _pipelineList.PropertyChanged += OnPipelineListPropertyChanged;
         _steps.Changed += OnChanged;
@@ -328,6 +348,7 @@ public sealed class SettingsCoordinator : IDisposable
         _viewport.ScaleModeChanged -= OnScaleModeChanged;
         _windowPlacement.Changed -= OnChanged;
         _export.Changed -= OnChanged;
+        _panelSizes.Changed -= OnChanged;
         _imageSource.SettingsChanged -= OnChanged;
         _pipelineList.PropertyChanged -= OnPipelineListPropertyChanged;
         _steps.Changed -= OnChanged;

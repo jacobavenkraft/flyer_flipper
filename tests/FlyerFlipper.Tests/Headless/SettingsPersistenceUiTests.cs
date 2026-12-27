@@ -11,6 +11,7 @@ using FlyerFlipper.Core.Viewport;
 using FlyerFlipper.Infrastructure.Settings;
 using FlyerFlipper.Tests.TestSupport;
 using FlyerFlipper.UI.Settings;
+using FlyerFlipper.UI.ViewModels;
 using FlyerFlipper.UI.Views;
 
 namespace FlyerFlipper.Tests.Headless;
@@ -210,7 +211,7 @@ public class SettingsPersistenceUiTests
             Store = new JsonSettingsStore(settingsPath);
             Tracker = new WindowPlacementTracker();
             Coordinator = new SettingsCoordinator(
-                Store, App.Catalog, App.Layout, App.Viewport, App.Steps, App.Presets, App.ImageSource, App.PipelineList, Tracker, App.Export, TimeProvider.System);
+                Store, App.Catalog, App.Layout, App.Viewport, App.Steps, App.Presets, App.ImageSource, App.PipelineList, Tracker, App.Export, App.PanelSizes, TimeProvider.System);
         }
 
         public AppHarness App { get; }
@@ -299,6 +300,47 @@ public class SettingsPersistenceUiTests
             .GetVisualDescendants().OfType<CheckBox>().Single().IsChecked);
         Assert.Equal(500, second.Window.GetVisualDescendants().OfType<NumericUpDown>().Single(n => n.Name == "MaxWidthInput").Value);
         second.Exit();
+    }
+
+    [AvaloniaFact]
+    public async Task Relaunch_RestoresTheControlsPanelSize_ForEachLayout()
+    {
+        // Slice 21: dragged with the real splitter in both layouts, then a new session over the same file.
+        using var temp = new TempDirectory();
+        var settingsPath = Path.Combine(temp.Path, "settings.json");
+        double verticalHeight;
+
+        using (var first = new Session(settingsPath, imageCount: 3))
+        {
+            await first.StartAsync();
+            var workspace = first.Window!.GetVisualDescendants().OfType<SplitLayout>().Single();
+            DragSplitter(workspace, new Vector(0, 50));
+            verticalHeight = workspace.Pane!.Bounds.Height;
+
+            first.App.Layout.Toggle();
+            Dispatcher.UIThread.RunJobs();
+            DragSplitter(workspace, new Vector(120, 0));
+            Assert.Equal(MainWindowViewModel.HorizontalControlsMinimumWidth + 120, workspace.Pane.Bounds.Width);
+            first.Exit();
+        }
+
+        using var second = new Session(settingsPath, imageCount: 3);
+        await second.StartAsync();
+        var restored = second.Window!.GetVisualDescendants().OfType<SplitLayout>().Single();
+
+        Assert.Equal(MainWindowViewModel.HorizontalControlsMinimumWidth + 120, restored.Pane!.Bounds.Width); // the layout left on screen
+        second.App.Layout.Toggle();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(verticalHeight, restored.Pane.Bounds.Height, 0.5);
+        second.Exit();
+    }
+
+    private static void DragSplitter(SplitLayout layout, Vector by)
+    {
+        layout.Splitter.RaiseEvent(new Avalonia.Input.VectorEventArgs { RoutedEvent = Avalonia.Controls.Primitives.Thumb.DragStartedEvent });
+        layout.Splitter.RaiseEvent(new Avalonia.Input.VectorEventArgs { RoutedEvent = Avalonia.Controls.Primitives.Thumb.DragDeltaEvent, Vector = by });
+        layout.Splitter.RaiseEvent(new Avalonia.Input.VectorEventArgs { RoutedEvent = Avalonia.Controls.Primitives.Thumb.DragCompletedEvent, Vector = by });
+        Dispatcher.UIThread.RunJobs();
     }
 
     /// <summary>Upgrading to the step list (decision 32h) keeps every processor's settings and on/off, and the selected tab.</summary>

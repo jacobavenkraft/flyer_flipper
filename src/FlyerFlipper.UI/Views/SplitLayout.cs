@@ -48,6 +48,11 @@ public sealed class SplitLayout : Control
     private double _maximum = double.PositiveInfinity;
     private double _paneSize;
 
+    // While the splitter is being dragged the pane follows this, and PaneExtent (bound, so saved) is only set
+    // once the drag ends: one change per drag rather than one per mouse move.
+    private bool _dragging;
+    private double _dragExtent = double.NaN;
+
     static SplitLayout()
     {
         AffectsMeasure<SplitLayout>(OrientationProperty, PaneMinimumProperty, PaneExtentProperty, ContentMinimumProperty);
@@ -61,7 +66,9 @@ public sealed class SplitLayout : Control
             Focusable = false,
             Template = new FuncControlTemplate<Thumb>((_, _) => new Border { Background = Brushes.Transparent }),
         };
+        _splitter.DragStarted += OnSplitterDragStarted;
         _splitter.DragDelta += OnSplitterDragged;
+        _splitter.DragCompleted += OnSplitterDragCompleted;
         VisualChildren.Add(_splitter);
         LogicalChildren.Add(_splitter);
         UpdateCursor();
@@ -195,7 +202,8 @@ public sealed class SplitLayout : Control
         _maximum = double.IsInfinity(space)
             ? double.PositiveInfinity
             : Math.Max(_minimum, space - SplitterThickness - ContentMinimum);
-        var wanted = double.IsNaN(PaneExtent) ? _minimum : PaneExtent;
+        var extent = _dragging ? _dragExtent : PaneExtent;
+        var wanted = double.IsNaN(extent) ? _minimum : extent;
         return Math.Clamp(wanted, _minimum, _maximum);
     }
 
@@ -203,7 +211,34 @@ public sealed class SplitLayout : Control
     {
         // The thumb moves with the pane, so each delta is measured from where the splitter now is.
         var size = Math.Clamp(_paneSize + (IsVertical ? e.Vector.Y : e.Vector.X), _minimum, _maximum);
-        PaneExtent = size <= _minimum ? double.NaN : size;
+        _dragExtent = size <= _minimum ? double.NaN : size;
+        if (!_dragging)
+        {
+            PaneExtent = _dragExtent; // a delta with no drag start: nothing to wait for
+        }
+
+        InvalidateMeasure();
+        e.Handled = true;
+    }
+
+    private void OnSplitterDragStarted(object? sender, VectorEventArgs e)
+    {
+        _dragging = true;
+        _dragExtent = PaneExtent;
+        e.Handled = true;
+    }
+
+    // Raised on mouse up, and also when the mouse capture is lost, so a drag never stays open.
+    private void OnSplitterDragCompleted(object? sender, VectorEventArgs e)
+    {
+        if (!_dragging)
+        {
+            return;
+        }
+
+        _dragging = false;
+        PaneExtent = _dragExtent;
+        InvalidateMeasure();
         e.Handled = true;
     }
 

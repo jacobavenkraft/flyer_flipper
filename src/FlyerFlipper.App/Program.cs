@@ -25,6 +25,7 @@ internal static class Program
         var builder = Host.CreateApplicationBuilder(args);
 
         builder.Services.AddSingleton<ILayoutModeService, LayoutModeService>();
+        builder.Services.AddSingleton<ControlsPanelSizes>();
         builder.Services.AddSingleton<IImageCatalog, ImageCatalog>();
         builder.Services.AddSingleton<IViewportModeService, ViewportModeService>();
         builder.Services.AddSingleton<IProcessedImageWriter, ProcessedImageWriter>();

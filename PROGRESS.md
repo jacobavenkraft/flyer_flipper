@@ -47,6 +47,7 @@ publish clean.
 **Slice 19 (parallel Export All, decision 33): DONE — committed (`3086c83`) and approved by the user 2026-12-19.** The user found it much faster. Suite at **839/839** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 19 section at the end.
 **Linux check of the current build (through Slice 19): approved by the user 2026-12-19.** `linux-x64` AOT publish inside WSL (`dotnet publish src/FlyerFlipper.App -r linux-x64 -c Release --artifacts-path /tmp/ff-linux`), run under WSLg. Publish clean apart from NuGet warning NU1903 (`Microsoft.DotNet.ILCompiler` 10.0.12, advisory GHSA-p3jp-9v83-76w9): WSL still has SDK 10.0.401, while Windows has 10.0.405, whose build shows no such warning; updating the WSL SDK (`dotnet-install.sh --channel 10.0`) is offered, not done.
 **Slice 20 (keyboard navigation in the grid, decision 34): DONE — committed (`6bd33c9`, hover change `41a2eac`) and approved by the user 2026-12-26.** Suite at **851/851** on Windows and Linux (WSL). See the Slice 20 section at the end.
+**Slice 21 (remember the controls panel size, amends decision 31e): BUILT 2026-12-26 — awaiting the user's manual check.** Suite at **866/866** (after the drag-end change for smooth dragging); win-x64 AOT publish clean. See the Slice 21 section at the end.
 **Old open items closed (user, 2026-12-19)** — every leftover unticked box from Slices 7–13 is ticked, each with its reason. One change came out of it, **approved by the user 2026-12-26**: the main window is no longer hidden while its position is restored **on Windows** (`WindowPlacementTracker`: `hideWhileRestoring` = `!OperatingSystem.IsWindows()`). Windows honours the pre-show position, so the ~150 ms hide only delayed the window; Linux keeps it, and the user confirmed the Linux startup jump is gone. The restore check still runs everywhere. Dialogs were already shown at once on Windows. Suite **841/841** on Windows and WSL. *Manual check:* on Windows the window appears at once in its saved place (and maximized when saved so), with no blank moment.
 **To investigate once the Slice 18 series is finished (user, 2026-12-12)** — not yet looked into; see PLAN.md "After Slice 18":
 1. **Thumbnails processed far beyond what is visible.** At startup, and again every time the processors change, 1800+ thumbnails seem to be processed, though the grid is virtualized. Expected: only the visible page, plus perhaps a page or two above and below.
@@ -2492,3 +2493,34 @@ Enter opens.
   (a local value would beat the hover style); it stays non-null so the whole cell is hit-testable. Checked in
   rendered frames, light and dark. Test: `Hover_TintsTheCell_WithoutAnOutline_SoItNeverLooksSelected`. Suite
   **851/851** on Windows and WSL.
+## Slice 21 — remember the controls panel size between runs (BUILT 2026-12-26, awaiting manual check)
+
+The user picked it from the Future enhancements list. Built in the shape the plan already gave it (decision
+31e's "kept for the session" becomes "saved"), so no design questions were asked.
+- **`ControlsPanelSizes`** (Core/Layout, DI singleton): `Vertical`, `Horizontal`, `For(orientation)`,
+  `Set(orientation, size)`, `Changed`. NaN = the minimum; anything not above zero, not finite, or past
+  `MaxSize` (100,000) becomes NaN. `Changed` only on a real change (compared with `Equals`, so NaN = NaN).
+- **`MainWindowViewModel`** takes it (last constructor parameter) in place of its two private extent fields:
+  `ApplyOrientation` shows `For(orientation)`; a drag (`OnControlsExtentChanged`) calls `Set`; `Changed` shows the
+  current orientation's size, which is how a restored size reaches the window.
+- **`ControlsPanelSettings`** (`Vertical`, `Horizontal`, both `double?`, left out when null) as
+  `AppSettings.ControlsPanel` (left out when null). **`SettingsCoordinator`** takes the service (before
+  `TimeProvider`), sets both sizes in phase 1, captures them rounded to whole pixels (null while both are at the
+  minimum) and subscribes to `Changed`.
+- Tests: `ControlsPanelSizesTests` (defaults, per-layout, unusable sizes, `Changed`); `SplitLayoutTests` (sizes
+  held in the service; a restored size shown for the current orientation only; dragging back to the minimum
+  forgets it); `SettingsCoordinatorTests` (restored, saved rounded after a drag, section left out at the minimum,
+  damaged sizes → minimum); `JsonSettingsStoreTests` (reads and writes `controlsPanel`, leaving out a missing
+  size); `SettingsPersistenceUiTests.Relaunch_RestoresTheControlsPanelSize_ForEachLayout` (real splitter drags
+  in both layouts, new session over the same file). Suite **865/865** on Windows and WSL; win-x64 AOT publish
+  clean.
+- Real AOT app on a **copy** of the user's settings: a hand-added `"controlsPanel": { "vertical": 520,
+  "horizontal": 410 }` was read at startup and written back out (in the app's own formatting) on exit.
+- **First check (2026-12-26): restore works, but dragging was jerky** (worse while images loaded) where an
+  older Linux build was smooth. Each mouse move set `PaneExtent` → the bound `ControlsExtent` → the service's
+  `Changed` → a restarted save countdown (a cancelled `Task.Delay` and a new token per move). At the user's
+  suggestion, **`SplitLayout` now commits on drag end**: `DragStarted` starts a private drag size that the pane
+  follows; `DragCompleted` (mouse up, or capture lost) sets `PaneExtent` once. A delta with no start (none in
+  practice) still sets it straight away. Test:
+  `WhileDragging_ThePaneFollows_ButThePaneExtentIsOnlySet_WhenTheDragEnds`; test drag helpers now raise start,
+  delta and completed. Suite **866/866** on Windows; win-x64 AOT publish clean.

@@ -47,6 +47,10 @@ public sealed record AppSettings
 
     public WindowPlacement? Window { get; init; }
 
+    /// <summary>The controls panel's dragged size per layout (Slice 21). Null in older files, or while both are at their minimum.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ControlsPanelSettings? ControlsPanel { get; init; }
+
     /// <summary>Export folder, format and quality (decision 28g). Null in files written before Slice 14b.</summary>
     public ExportSettings? Export { get; init; }
 

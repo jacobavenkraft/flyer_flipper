@@ -122,6 +122,25 @@ public class JsonSettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void TheControlsPanelSection_IsReadAndWritten_LeavingOutAMissingSize()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
+        File.WriteAllText(SettingsPath, """{ "version": 2, "controlsPanel": { "vertical": 420 } }""");
+
+        var loaded = new JsonSettingsStore(SettingsPath).Load();
+        Assert.Equal(new ControlsPanelSettings { Vertical = 420 }, loaded.ControlsPanel);
+
+        new JsonSettingsStore(SettingsPath).Save(loaded with { ControlsPanel = new ControlsPanelSettings { Horizontal = 360 } });
+        var written = File.ReadAllText(SettingsPath);
+        Assert.Contains("\"controlsPanel\"", written);
+        Assert.Contains("\"horizontal\": 360", written);
+        Assert.DoesNotContain("\"vertical\"", written);
+
+        new JsonSettingsStore(SettingsPath).Save(new AppSettings());
+        Assert.DoesNotContain("controlsPanel", File.ReadAllText(SettingsPath));
+    }
+
+    [Fact]
     public void Save_ReplacesPreviousFile()
     {
         var store = new JsonSettingsStore(SettingsPath);
