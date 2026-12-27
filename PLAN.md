@@ -538,7 +538,7 @@ because a thumbnail has far fewer pixels; a larger Size does carry over.
 *Manual check (STOP — wait for user):* add Grain with **+**; try Amount 20, 100 and 300, Size 0 and 1, both colour
 settings and several seeds; export an image and compare it with the preview; restart and see the step come back.
 
-### Slice 23b — Glitch bands processor (decision 35)
+### Slice 23b — Glitch bands processor (decision 35; done, approved 2026-12-27)
 
 Random strips of the image shift along their length, with red and blue pulled apart. Settings: **Orientation**
 (horizontal strips move left and right, vertical ones up and down; default horizontal; the user's addition),
