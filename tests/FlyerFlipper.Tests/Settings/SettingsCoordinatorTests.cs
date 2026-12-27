@@ -10,7 +10,6 @@ using FlyerFlipper.Core.Settings;
 using FlyerFlipper.Core.Source;
 using FlyerFlipper.Core.Store;
 using FlyerFlipper.Core.Viewport;
-using FlyerFlipper.Imaging.Processors;
 using FlyerFlipper.Tests.TestSupport;
 using FlyerFlipper.UI.Processors;
 using FlyerFlipper.UI.Settings;
@@ -77,7 +76,7 @@ public class SettingsCoordinatorTests
             Catalog = new ImageCatalog(_source.Object);
             Viewport = new ViewportModeService(Catalog);
             ImageSource = new ImageSourceViewModel(Catalog, new StubFolderPicker());
-            Steps = new PipelineSteps(BuiltInProcessorTypes.Create(), [ProcessorTypeIds.Grayscale, ProcessorTypeIds.Resize]);
+            Steps = new PipelineSteps(RegisteredProcessorTypes.Create(), [ProcessorTypeIds.Grayscale, ProcessorTypeIds.Resize]);
             PipelineList = new PipelineListViewModel(Steps, [new TypeOnlyProvider(ProcessorTypeIds.Grayscale), new TypeOnlyProvider(ProcessorTypeIds.Resize)], Layout);
             Presets = new PipelinePresets(Steps, PresetStore);
             Coordinator = new SettingsCoordinator(

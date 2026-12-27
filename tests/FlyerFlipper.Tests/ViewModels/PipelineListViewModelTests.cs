@@ -4,7 +4,7 @@ using FlyerFlipper.Core.Layout;
 using FlyerFlipper.Core.Pipeline;
 using FlyerFlipper.Core.Processors;
 using FlyerFlipper.Core.Settings;
-using FlyerFlipper.Imaging.Processors;
+using FlyerFlipper.Tests.TestSupport;
 using FlyerFlipper.UI.Processors;
 using FlyerFlipper.UI.ViewModels;
 
@@ -20,10 +20,10 @@ public class PipelineListViewModelTests
         public Control CreateControl(IProcessorSettings settings) => throw new NotSupportedException("Not needed without a window.");
     }
 
-    private static PipelineSteps Steps() => new(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+    private static PipelineSteps Steps() => new(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
 
     private static IProcessorControlProvider[] TypeOnlyProviders()
-        => [.. BuiltInProcessorTypes.Create().Select(t => new TypeOnlyProvider(t.TypeId))];
+        => [.. RegisteredProcessorTypes.Create().Select(t => new TypeOnlyProvider(t.TypeId))];
 
     [Fact]
     public void StepsWithoutAProvider_OrUnavailable_GetNoRow()

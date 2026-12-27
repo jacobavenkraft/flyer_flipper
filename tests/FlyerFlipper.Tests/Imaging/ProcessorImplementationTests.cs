@@ -125,7 +125,7 @@ public class ProcessorImplementationTests
     [Fact]
     public void TheDefaultPipeline_RunsGrayscaleBeforeResize()
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
         var grayscale = steps.Steps.Single(s => s.TypeId == ProcessorTypeIds.Grayscale);
         var resize = steps.Steps.Single(s => s.TypeId == ProcessorTypeIds.Resize);
         ((ProcessorSettings<ResizeOptions>)resize.Instance!.Settings).Update(new ResizeOptions(10, 10));

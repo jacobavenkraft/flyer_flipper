@@ -3,14 +3,13 @@ using FlyerFlipper.Core.Pipeline;
 using FlyerFlipper.Core.Presets;
 using FlyerFlipper.Core.Processors;
 using FlyerFlipper.Core.Settings;
-using FlyerFlipper.Imaging.Processors;
 using FlyerFlipper.Tests.TestSupport;
 
 namespace FlyerFlipper.Tests.Pipeline;
 
 public class PipelinePresetsTests : IDisposable
 {
-    private readonly PipelineSteps _steps = new(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+    private readonly PipelineSteps _steps = new(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
     private readonly InMemoryPresetStore _store = new();
     private readonly PipelinePresets _presets;
     private int _currentChanges;

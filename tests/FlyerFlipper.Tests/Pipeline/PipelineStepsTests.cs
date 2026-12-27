@@ -25,7 +25,7 @@ public class PipelineStepsTests
     [Fact]
     public void TheBuiltInTypes_KeepTheirIdsNamesAndMenuOrder()
     {
-        var types = BuiltInProcessorTypes.Create();
+        var types = RegisteredProcessorTypes.Create();
 
         Assert.Equal(
             [
@@ -57,19 +57,19 @@ public class PipelineStepsTests
     [Fact]
     public void ATypeRegisteredTwice_IsRejected()
     {
-        var types = BuiltInProcessorTypes.Create();
+        var types = RegisteredProcessorTypes.Create();
 
         Assert.Throws<ArgumentException>(() => new PipelineSteps([.. types, types[0]], DefaultPipeline.TypeIds));
     }
 
     [Fact]
     public void ADefaultPipeline_NamingAnUnregisteredType_IsRejected()
-        => Assert.Throws<ArgumentException>(() => new PipelineSteps(BuiltInProcessorTypes.Create(), ["nobody.nothing"]));
+        => Assert.Throws<ArgumentException>(() => new PipelineSteps(RegisteredProcessorTypes.Create(), ["nobody.nothing"]));
 
     [Fact]
     public void LoadingLegacySettings_KeepsARegisteredTypeOutsideTheDefaultPipeline()
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), [ProcessorTypeIds.Resize]);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), [ProcessorTypeIds.Resize]);
 
         steps.LoadLegacy(new Dictionary<string, JsonElement> { ["flyerflipper.flip"] = Json("""{"enabled":true,"horizontal":true}""") });
 
@@ -80,7 +80,7 @@ public class PipelineStepsTests
     [Fact]
     public void TheDefaultPipeline_IsTheOriginalSevenInDefaultOrder_AllOff_WithDistinctIds()
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create().Reverse(), DefaultPipeline.TypeIds);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create().Reverse(), DefaultPipeline.TypeIds);
 
         Assert.Equal(
             [ProcessorTypeIds.ChannelMap, ProcessorTypeIds.Invert, ProcessorTypeIds.Grayscale, ProcessorTypeIds.Flip,
@@ -93,7 +93,7 @@ public class PipelineStepsTests
     [Fact]
     public void Loading_ReplacesTheSteps_InTheSavedOrder_AndAllowsSeveralOfOneType()
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
         var old = steps.Steps;
         var raised = new List<string>();
         steps.StepsChanged += (_, _) => raised.Add("steps");
@@ -124,7 +124,7 @@ public class PipelineStepsTests
     [InlineData(true, "{}", true)]
     public void ASavedStepsOnOff_IsItsOwn_OrElseReadFromItsOptions(bool? enabled, string options, bool expected)
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
 
         steps.Load([new(Guid.NewGuid(), ProcessorTypeIds.Grayscale, enabled, Json(options))]);
 
@@ -134,7 +134,7 @@ public class PipelineStepsTests
     [Fact]
     public void TurningAStepOnOrOff_RaisesOutputChangedAndChanged_ButNotStepsChanged()
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
         var raised = new List<string>();
         steps.StepsChanged += (_, _) => raised.Add("steps");
         steps.OutputChanged += (_, _) => raised.Add("output");
@@ -151,7 +151,7 @@ public class PipelineStepsTests
     [Fact]
     public void EditingAStepThatIsOff_IsSaved_ButDoesNotChangeTheOutput()
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
         var output = 0;
         var changed = 0;
         steps.OutputChanged += (_, _) => output++;
@@ -169,7 +169,7 @@ public class PipelineStepsTests
     [Fact]
     public void StepsThatWereReplaced_NoLongerRaiseAnything()
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
         var oldResize = steps.Steps.Single(s => s.TypeId == ProcessorTypeIds.Resize);
         var oldSettings = SettingsOf<ResizeOptions>(oldResize);
         steps.LoadLegacy(null);
@@ -186,7 +186,7 @@ public class PipelineStepsTests
     [Fact]
     public void Capture_WritesEachStepsIdTypeOnOffAndOptions()
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
         var resize = steps.Steps.Single(s => s.TypeId == ProcessorTypeIds.Resize);
         resize.IsEnabled = true;
         SettingsOf<ResizeOptions>(resize).Update(new ResizeOptions(300, 200));
@@ -203,7 +203,7 @@ public class PipelineStepsTests
     [Fact]
     public void DerivedOptionValues_AreNotSaved_AndOnesInAnOlderFile_AreDropped()
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
         // As written before the derived values were left out: every one of them in the file.
         IReadOnlyList<PipelineStepSettings> older =
         [
@@ -232,7 +232,7 @@ public class PipelineStepsTests
     [Fact]
     public void AStepOfAnUnknownType_IsKeptButUnavailable_AndItsOnOffAndOptionsSurvive()
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
         var id = Guid.NewGuid();
 
         steps.Load([new PipelineStepSettings(id, "someplugin.sepia", true, Json("""{"strength":0.4}"""))]);
@@ -249,7 +249,7 @@ public class PipelineStepsTests
     [Fact]
     public void ASavedStepWithNoType_IsDropped()
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
 
         steps.Load([new PipelineStepSettings(Guid.NewGuid(), "", true, default), new PipelineStepSettings(Guid.NewGuid(), ProcessorTypeIds.Flip, null, default)]);
 
@@ -261,7 +261,7 @@ public class PipelineStepsTests
     [Fact]
     public void LoadingLegacySettings_KeepsEachTypesOptionsAndOnOff_InDefaultOrder()
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
 
         steps.LoadLegacy(new Dictionary<string, JsonElement>
         {
@@ -288,7 +288,7 @@ public class PipelineStepsTests
     [Fact]
     public void ThePipeline_RunsTheStepsThatAreOnInListOrder_ThenTheFixedStages()
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
         steps.Load(
         [
             new(Guid.NewGuid(), ProcessorTypeIds.Resize, true, default),
@@ -307,7 +307,7 @@ public class PipelineStepsTests
     [Fact]
     public void ThePipeline_FollowsTheSteps_AndReportsListAndOnOffChanges()
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
         using var pipeline = new ImageProcessingPipeline(steps, []);
         var changes = 0;
         pipeline.SettingsChanged += (_, _) => changes++;
@@ -329,7 +329,7 @@ public class PipelineStepsTests
     [Fact]
     public void ThePipeline_IgnoresEditsToAStepThatIsOff()
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
         using var pipeline = new ImageProcessingPipeline(steps, []);
         var changes = 0;
         pipeline.SettingsChanged += (_, _) => changes++;
@@ -347,7 +347,7 @@ public class PipelineStepsTests
     [Fact]
     public void Move_PutsTheStepAtTheIndex_KeepingEveryStepAsItIs()
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
         var before = steps.Steps.ToArray();
         var resize = before[^1];
         var settings = SettingsOf<ResizeOptions>(resize);
@@ -368,7 +368,7 @@ public class PipelineStepsTests
     [Fact]
     public void Move_OfAnUnknownStep_OrToWhereItIs_ChangesAndRaisesNothing()
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
         var order = TypesOf(steps);
         var raised = 0;
         steps.StepsChanged += (_, _) => raised++;
@@ -384,7 +384,7 @@ public class PipelineStepsTests
     [Fact]
     public void Move_OutOfRange_Throws()
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
 
         Assert.Throws<ArgumentOutOfRangeException>(() => steps.Move(steps.Steps[0].Id, steps.Steps.Count));
         Assert.Throws<ArgumentOutOfRangeException>(() => steps.Move(steps.Steps[0].Id, -1));
@@ -393,7 +393,7 @@ public class PipelineStepsTests
     [Fact]
     public void Move_ReprocessesOnlyWhenTheStepsThatRunChangeOrder()
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
         var (flip, rotate, resize) = (steps.Steps[3], steps.Steps[4], steps.Steps[6]);
         Assert.Equal((ProcessorTypeIds.Flip, ProcessorTypeIds.Rotate, ProcessorTypeIds.Resize), (flip.TypeId, rotate.TypeId, resize.TypeId));
         rotate.IsEnabled = true;
@@ -420,7 +420,7 @@ public class PipelineStepsTests
     [Fact]
     public void ThePipeline_FollowsAMove_AndTheOrderChangesTheResult()
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
         var rotate = steps.Steps.Single(s => s.TypeId == ProcessorTypeIds.Rotate);
         var resize = steps.Steps.Single(s => s.TypeId == ProcessorTypeIds.Resize);
         SettingsOf<RotateOptions>(rotate).Update(new RotateOptions(RotationAngle.Clockwise90));
@@ -453,7 +453,7 @@ public class PipelineStepsTests
     [Fact]
     public void Add_PutsANewStepOfTheTypeAtTheIndex_TurnedOn_WithDefaultOptions()
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
         steps.Load([]);
         var (listChanges, outputChanges, saves) = (0, 0, 0);
         steps.StepsChanged += (_, _) => listChanges++;
@@ -475,7 +475,7 @@ public class PipelineStepsTests
     [Fact]
     public void Add_OfAnUnknownType_OrOutOfRange_Throws()
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
 
         Assert.Throws<ArgumentException>(() => steps.Add("someplugin.sepia", 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => steps.Add(ProcessorTypeIds.Warp, steps.Steps.Count + 1));
@@ -485,7 +485,7 @@ public class PipelineStepsTests
     [Fact]
     public void NewStepsOfATypeAlreadyThere_AreNumbered_WithTheLowestFreeNumber()
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds); // has one Warp
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds); // has one Warp
 
         var warp2 = steps.Add(ProcessorTypeIds.Warp, 0);
         var warp3 = steps.Add(ProcessorTypeIds.Warp, 0);
@@ -502,7 +502,7 @@ public class PipelineStepsTests
     [Fact]
     public void Duplicate_CopiesTheStepJustAfterIt_AsAStepOfItsOwn()
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
         var warp = StepOf(steps, ProcessorTypeIds.Warp);
         SettingsOf<WarpOptions>(warp).Update(new WarpOptions(intensityDegrees: 45));
         warp.IsEnabled = true;
@@ -527,7 +527,7 @@ public class PipelineStepsTests
     [Fact]
     public void Duplicate_OfAStepThatIsOff_DoesNotReprocess_AndOfAnUnknownOrUnavailableStep_DoesNothing()
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
         var outputChanges = 0;
         steps.OutputChanged += (_, _) => outputChanges++;
 
@@ -543,7 +543,7 @@ public class PipelineStepsTests
     [Fact]
     public void Remove_TakesTheStepOut_AndStopsListeningToIt()
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
         var rotate = StepOf(steps, ProcessorTypeIds.Rotate);
         var count = steps.Steps.Count;
         var (outputChanges, saves) = (0, 0);
@@ -565,7 +565,7 @@ public class PipelineStepsTests
     [Fact]
     public void Remove_OfAStepThatRuns_Reprocesses_AndThePipelineDropsIt()
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
         var invert = StepOf(steps, ProcessorTypeIds.Invert);
         invert.IsEnabled = true;
         using var pipeline = new ImageProcessingPipeline(steps, []);
@@ -587,7 +587,7 @@ public class PipelineStepsTests
     [InlineData("Warp", null, "Warp")] // the type's own name is no label
     public void Label_IsTrimmed_AndBlankOrTheTypesNameMeansNone(string typed, string? label, string shown)
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
         var warp = StepOf(steps, ProcessorTypeIds.Warp);
         warp.Label = "Something";
 
@@ -600,7 +600,7 @@ public class PipelineStepsTests
     [Fact]
     public void Renaming_IsSaved_ButDoesNotReprocess()
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
         var warp = StepOf(steps, ProcessorTypeIds.Warp);
         warp.IsEnabled = true;
         var (outputChanges, saves, labelChanges) = (0, 0, 0);
@@ -617,7 +617,7 @@ public class PipelineStepsTests
     [Fact]
     public void Labels_AreSavedAndLoaded_AndAStepWithoutOneSavesNone()
     {
-        using var steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
         var copy = steps.Duplicate(StepOf(steps, ProcessorTypeIds.Warp).Id)!;
         StepOf(steps, ProcessorTypeIds.Resize).Label = "Shrink";
 
@@ -625,7 +625,7 @@ public class PipelineStepsTests
         Assert.Equal("Warp 2", saved.Single(s => s.Id == copy.Id).Label);
         Assert.Null(saved.Single(s => s.Type == ProcessorTypeIds.Invert).Label);
 
-        using var restored = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        using var restored = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
         restored.Load(saved);
 
         Assert.Equal(NamesOf(steps), NamesOf(restored));

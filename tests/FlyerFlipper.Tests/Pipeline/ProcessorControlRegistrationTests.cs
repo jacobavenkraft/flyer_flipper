@@ -1,4 +1,4 @@
-using FlyerFlipper.Imaging.Processors;
+using FlyerFlipper.Tests.TestSupport;
 using FlyerFlipper.UI.DependencyInjection;
 using FlyerFlipper.UI.Processors;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,7 +16,7 @@ public class ProcessorControlRegistrationTests
         var provided = services.GetServices<IProcessorControlProvider>().Select(p => p.TypeId);
 
         Assert.Equal(
-            BuiltInProcessorTypes.Create().Select(t => t.TypeId).Order(StringComparer.Ordinal),
+            RegisteredProcessorTypes.Create().Select(t => t.TypeId).Order(StringComparer.Ordinal),
             provided.Order(StringComparer.Ordinal));
     }
 }

@@ -13,7 +13,6 @@ using FlyerFlipper.Core.Processors;
 using FlyerFlipper.Core.Store;
 using FlyerFlipper.Core.Viewport;
 using FlyerFlipper.Imaging;
-using FlyerFlipper.Imaging.Processors;
 using FlyerFlipper.UI.DependencyInjection;
 using FlyerFlipper.UI.Imaging;
 using FlyerFlipper.UI.Processors;
@@ -48,7 +47,7 @@ internal sealed class AppHarness : IDisposable
         Catalog = new ImageCatalog(_source.Object);
         Layout = new LayoutModeService();
         Viewport = new ViewportModeService(Catalog);
-        Steps = new PipelineSteps(BuiltInProcessorTypes.Create(), DefaultPipeline.TypeIds);
+        Steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
         Pipeline = new ImageProcessingPipeline(Steps, []);
         Store = new ImageStore<Bitmap>(Catalog, Viewport, Loader, Pipeline, new SkiaThumbnailService(), new AvaloniaBitmapFactory());
         ImageSource = new ImageSourceViewModel(Catalog, FolderPicker);

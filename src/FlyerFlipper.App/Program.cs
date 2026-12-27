@@ -9,7 +9,6 @@ using FlyerFlipper.Core.Processors;
 using FlyerFlipper.Core.Source;
 using FlyerFlipper.Core.Viewport;
 using FlyerFlipper.Imaging.DependencyInjection;
-using FlyerFlipper.Imaging.Processors;
 using FlyerFlipper.Infrastructure.DependencyInjection;
 using FlyerFlipper.UI.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection;
@@ -38,14 +37,9 @@ internal static class Program
         builder.Services.AddFlyerFlipperImaging();
         builder.Services.AddFlyerFlipperUi();
 
-        // The pipeline is a list of steps (decision 32a): the registered processor types make each step's processor and
-        // settings, and AddFlyerFlipperUi registers their settings-control providers. Plain IImageProcessors are fixed
-        // stages run after the steps.
-        foreach (var type in BuiltInProcessorTypes.Create())
-        {
-            builder.Services.AddSingleton(type);
-        }
-
+        // The pipeline is a list of steps (decision 32a): the processor types (registered by AddFlyerFlipperImaging) make
+        // each step's processor and settings, and AddFlyerFlipperUi registers their settings-control providers. Plain
+        // IImageProcessors are fixed stages run after the steps.
         builder.Services.AddSingleton(static sp => new PipelineSteps(sp.GetServices<IProcessorType>(), DefaultPipeline.TypeIds));
         builder.Services.AddSingleton<PipelinePresets>();
         builder.Services.AddSingleton<IImageProcessingPipeline>(static sp => new ImageProcessingPipeline(
