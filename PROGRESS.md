@@ -2553,7 +2553,7 @@ shape the plan already gave it, so no design questions were asked.
   unchanged on exit.
 - Also repaired one old double-encoded `→` in PLAN.md (Future enhancements, keyboard navigation item).
 
-## Small fix after Slice 22 — stop saving derived option values (BUILT 2026-12-26, awaiting the user's check)
+## Small fix after Slice 22 — stop saving derived option values (DONE — approved 2026-12-26, commit `a90bcff`)
 
 From the Future enhancements list; the user asked for it to be fixed so it isn't lingering. `[JsonIgnore]` on
 `ChannelMapOptions.HasEffect`, `RotateOptions.HasEffect` / `SwapsDimensions` and `WarpOptions.HasEffect`, as
@@ -2568,3 +2568,9 @@ From the Future enhancements list; the user asked for it to be fixed so it isn't
   **881/881** on Windows; win-x64 AOT publish clean.
 - Real AOT app on a **copy** of the user's settings: its 2 `hasEffect` entries were gone after one run. The
   real file and saved presets lose theirs the next time each is saved; nothing needs doing by hand.
+- **User check (2026-12-26):** on first start after the fix, the current preset ("Channel Swap And Flip") showed
+  as edited; saving it cleared it. Not reproduced: a throwaway test running the startup path (steps loaded with
+  the old values, then `Restore`) over copies of both real preset files found no edit. The old preset file was
+  overwritten by that save, so the cause can't be confirmed; most likely the steps really differed from it.
+  The user then checked "Warp flyers", whose file still holds `hasEffect`: loaded, restarted, not edited.
+  Approved.
