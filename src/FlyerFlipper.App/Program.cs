@@ -9,6 +9,7 @@ using FlyerFlipper.Core.Processors;
 using FlyerFlipper.Core.Source;
 using FlyerFlipper.Core.Viewport;
 using FlyerFlipper.Imaging.DependencyInjection;
+using FlyerFlipper.Imaging.Processors;
 using FlyerFlipper.Infrastructure.DependencyInjection;
 using FlyerFlipper.UI.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection;
