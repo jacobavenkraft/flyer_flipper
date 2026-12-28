@@ -73,6 +73,7 @@ public static class UiServiceCollectionExtensions
         services.AddProcessorControl<GrainOptions>(ProcessorTypeIds.Grain, static s => new GrainSettingsView { DataContext = new GrainSettingsViewModel(s) });
         services.AddProcessorControl<GlitchBandsOptions>(ProcessorTypeIds.GlitchBands, static s => new GlitchBandsSettingsView { DataContext = new GlitchBandsSettingsViewModel(s) });
         services.AddProcessorControl<BlockDisplacementOptions>(ProcessorTypeIds.BlockDisplacement, static s => new BlockDisplacementSettingsView { DataContext = new BlockDisplacementSettingsViewModel(s) });
+        services.AddProcessorControl<PaletteRemapOptions>(ProcessorTypeIds.PaletteRemap, static s => new PaletteRemapSettingsView { DataContext = new PaletteRemapSettingsViewModel(s) });
         return services;
     }
 

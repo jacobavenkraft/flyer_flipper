@@ -33,6 +33,7 @@ public class PipelineStepsTests
                 ("flyerflipper.flip", "Flip"), ("flyerflipper.rotate", "Rotate"), ("flyerflipper.warp", "Warp"),
                 ("flyerflipper.resize", "Resize"), ("flyerflipper.grain", "Grain"),
                 ("flyerflipper.glitchbands", "Glitch bands"), ("flyerflipper.blockdisplacement", "Block displacement"),
+                ("flyerflipper.paletteremap", "Palette remap"),
             ],
             types.Select(t => (t.TypeId, t.DisplayName)));
 

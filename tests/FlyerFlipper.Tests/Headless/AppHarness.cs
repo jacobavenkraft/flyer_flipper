@@ -94,6 +94,8 @@ internal sealed class AppHarness : IDisposable
 
     public ProcessorSettings<BlockDisplacementOptions> BlockDisplacementSettings => SettingsOf<BlockDisplacementOptions>(ProcessorTypeIds.BlockDisplacement);
 
+    public ProcessorSettings<PaletteRemapOptions> PaletteRemapSettings => SettingsOf<PaletteRemapOptions>(ProcessorTypeIds.PaletteRemap);
+
     /// <summary>The first step of the type; looked up each time, as loading settings replaces the steps.</summary>
     public PipelineStep StepOf(string typeId) => Steps.Steps.First(s => s.TypeId == typeId);
 

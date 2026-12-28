@@ -33,6 +33,7 @@ public static class ImagingServiceCollectionExtensions
         services.AddProcessorType<GrainOptions>(ProcessorTypeIds.Grain, "Grain", static () => new(), static s => new GrainProcessor(s));
         services.AddProcessorType<GlitchBandsOptions>(ProcessorTypeIds.GlitchBands, "Glitch bands", static () => new(), static s => new GlitchBandsProcessor(s));
         services.AddProcessorType<BlockDisplacementOptions>(ProcessorTypeIds.BlockDisplacement, "Block displacement", static () => new(), static s => new BlockDisplacementProcessor(s));
+        services.AddProcessorType<PaletteRemapOptions>(ProcessorTypeIds.PaletteRemap, "Palette remap", static () => new(), static s => new PaletteRemapProcessor(s));
         return services;
     }
 

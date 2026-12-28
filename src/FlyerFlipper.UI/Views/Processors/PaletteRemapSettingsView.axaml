@@ -1,0 +1,81 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:FlyerFlipper.UI.ViewModels.Processors"
+             xmlns:proc="using:FlyerFlipper.Core.Processors"
+             x:Class="FlyerFlipper.UI.Views.Processors.PaletteRemapSettingsView"
+             x:DataType="vm:PaletteRemapSettingsViewModel"
+             x:Name="Root">
+
+  <UserControl.Styles>
+    <Style Selector="TextBlock.label">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="MinWidth" Value="76"/>
+    </Style>
+    <Style Selector="TextBlock.unit">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Opacity" Value="0.7"/>
+      <Setter Property="FontSize" Value="12"/>
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Spacing="6">
+    <!--
+      About four rows show; more scroll. The panel is as tall as its content in the vertical layout (decision 31b),
+      so a long list would otherwise push the images down.
+    -->
+    <ScrollViewer x:Name="ColorScroller" MaxHeight="148" HorizontalAlignment="Left">
+      <ItemsControl x:Name="ColorRows" ItemsSource="{Binding Colors}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:PaletteEntryViewModel">
+            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,4">
+              <ColorPicker Classes="source" Color="{Binding Source, Mode=TwoWay}"
+                           IsAlphaEnabled="False" IsAlphaVisible="False"
+                           ToolTip.Tip="A colour in the image"/>
+              <TextBlock Text="→" VerticalAlignment="Center"/>
+              <ColorPicker Classes="target" Color="{Binding Target, Mode=TwoWay}"
+                           IsAlphaEnabled="False" IsAlphaVisible="False"
+                           IsEnabled="{Binding !IsUnchanged}"
+                           ToolTip.Tip="What it becomes"/>
+              <CheckBox Classes="keep" Content="Keep" MinWidth="0" IsChecked="{Binding IsUnchanged}"
+                        ToolTip.Tip="Leave this colour as it is"/>
+              <Button Classes="remove" Padding="6" VerticalAlignment="Center"
+                      Command="{Binding #Root.((vm:PaletteRemapSettingsViewModel)DataContext).RemoveColorCommand}"
+                      CommandParameter="{Binding}"
+                      ToolTip.Tip="Remove this colour">
+                <PathIcon Width="12" Height="12" Data="M 0 5 H 12 V 7 H 0 Z"/>
+              </Button>
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+
+    <Button x:Name="AddColorButton" Content="Add colour" Command="{Binding AddColorCommand}"/>
+
+    <StackPanel Orientation="Horizontal" Spacing="6">
+      <TextBlock Classes="label" Text="Tolerance"/>
+      <NumericUpDown x:Name="ToleranceInput"
+                     Value="{Binding TolerancePercent, UpdateSourceTrigger=LostFocus}"
+                     Minimum="{Binding ToleranceMinimum}" Maximum="{Binding ToleranceMaximum}"
+                     Increment="1" FormatString="0.#" Width="130"/>
+      <TextBlock Classes="unit" Text="%"/>
+    </StackPanel>
+
+    <!-- One-way plus a command, as in RotateSettingsView. -->
+    <StackPanel Orientation="Horizontal" Spacing="12">
+      <TextBlock Classes="label" Text="Brightness"/>
+      <RadioButton GroupName="PaletteBrightness" Content="Match new colour"
+                   IsChecked="{Binding IsMatchNewColor, Mode=OneWay}"
+                   Command="{Binding SetBrightnessCommand}"
+                   CommandParameter="{x:Static proc:PaletteBrightness.MatchNewColor}"/>
+      <RadioButton GroupName="PaletteBrightness" Content="Keep original"
+                   IsChecked="{Binding IsKeepOriginal, Mode=OneWay}"
+                   Command="{Binding SetBrightnessCommand}"
+                   CommandParameter="{x:Static proc:PaletteBrightness.KeepOriginal}"/>
+    </StackPanel>
+
+    <TextBlock Text="Gives the image's main colours new ones; their shades and blends follow. Colours further from the list than the tolerance stay as they are."
+               Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
+  </StackPanel>
+
+</UserControl>

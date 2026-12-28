@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FlyerFlipper.Core.Processors;
@@ -368,7 +369,7 @@ public class PipelineListUiTests
         menu.ShowAt(add);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(["Channels", "Invert", "Grayscale", "Flip", "Rotate", "Warp", "Resize", "Grain", "Glitch bands", "Block displacement"], menu.Items.Cast<FlyerFlipper.UI.ViewModels.AddStepOption>().Select(o => o.Name));
+        Assert.Equal(["Channels", "Invert", "Grayscale", "Flip", "Rotate", "Warp", "Resize", "Grain", "Glitch bands", "Block displacement", "Palette remap"], menu.Items.Cast<FlyerFlipper.UI.ViewModels.AddStepOption>().Select(o => o.Name));
         menu.Items.Cast<FlyerFlipper.UI.ViewModels.AddStepOption>().Single(o => o.Name == "Grayscale").Command.Execute(null);
         menu.Hide();
         Dispatcher.UIThread.RunJobs();
@@ -587,6 +588,124 @@ public class PipelineListUiTests
             window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
             Dispatcher.UIThread.RunJobs();
         }
+    }
+
+    [AvaloniaFact]
+    public void PaletteRemapPanel_EditsTheColours_AndFollowsRestoredSettings()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        app.PipelineList.AddOptions.Single(o => o.Name == "Palette remap").Command.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        // Showing the colours in the pickers must not change them.
+        Assert.Equal(new PaletteRemapOptions(), app.PaletteRemapSettings.Current);
+        Assert.Equal(3, Pickers("source").Length);
+        Assert.Equal([true, false, false], Pickers("target").Select(p => p.IsEnabled));
+
+        // Picked colours apply after a moment, or at once together with any other change.
+        Pickers("source")[0].Color = Color.FromRgb(10, 20, 30);
+        Pickers("target")[0].Color = Color.FromRgb(40, 50, 60);
+        Assert.Equal(new PaletteRemapOptions(), app.PaletteRemapSettings.Current);
+        var keep = window.GetVisualDescendants().OfType<CheckBox>().Where(c => c.Classes.Contains("keep")).ToArray();
+        keep[1].IsChecked = false;
+        Pickers("target")[1].Color = Color.FromRgb(70, 80, 90);
+        Click(window.GetVisualDescendants().OfType<Button>().Last(b => b.Classes.Contains("remove")));
+        Assert.Equal(
+            [new(new RgbColor(10, 20, 30), new RgbColor(40, 50, 60)), new(new RgbColor(0, 0, 0), new RgbColor(70, 80, 90))],
+            app.PaletteRemapSettings.Current.Colors);
+
+        Click(window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "AddColorButton"));
+        Click(window.GetVisualDescendants().OfType<RadioButton>().Single(r => Equals(r.Content, "Keep original")));
+        Assert.Equal(new PaletteEntry(new RgbColor(128, 128, 128)), app.PaletteRemapSettings.Current.Colors[2]);
+        Assert.Equal(PaletteBrightness.KeepOriginal, app.PaletteRemapSettings.Current.Brightness);
+
+        app.PaletteRemapSettings.Update(new PaletteRemapOptions([new(new RgbColor(1, 2, 3))], 33));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(Color.FromRgb(1, 2, 3), Assert.Single(Pickers("source")).Color);
+        Assert.Equal(33, window.GetVisualDescendants().OfType<NumericUpDown>().Single(n => n.Name == "ToleranceInput").Value);
+        Assert.True(window.GetVisualDescendants().OfType<RadioButton>().Single(r => Equals(r.Content, "Match new colour")).IsChecked);
+
+        ColorPicker[] Pickers(string name)
+            => [.. window.GetVisualDescendants().OfType<ColorPicker>().Where(p => p.Classes.Contains(name))];
+
+        static void Click(Button button)
+        {
+            button.Command!.Execute(button.CommandParameter);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void AKeptColour_StillHasItsNewColour_AfterItsPanelIsMadeAgain()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        app.PipelineList.AddOptions.Single(o => o.Name == "Palette remap").Command.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        var yellow = Color.FromRgb(255, 216, 0);
+
+        Target().Color = yellow;
+        Keep().IsChecked = true;
+        var firstPicker = Target();
+        var step = app.PipelineList.SelectedStepId!.Value;
+        app.PipelineList.SelectByName("Grayscale");
+        Dispatcher.UIThread.RunJobs();
+        Assert.DoesNotContain(window.GetVisualDescendants(), v => v is ColorPicker);
+        app.PipelineList.SelectStep(step);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.NotSame(firstPicker, Target());
+        Assert.Equal((true, false, yellow), (Keep().IsChecked, Target().IsEnabled, Target().Color));
+        Assert.False(app.PaletteRemapSettings.Current.HasEffect);
+
+        Keep().IsChecked = false;
+        Assert.Equal(new PaletteEntry(new RgbColor(200, 16, 32), new RgbColor(255, 216, 0)), app.PaletteRemapSettings.Current.Colors[0]);
+
+        ColorPicker Target() => window.GetVisualDescendants().OfType<ColorPicker>().First(p => p.Classes.Contains("target"));
+        CheckBox Keep() => window.GetVisualDescendants().OfType<CheckBox>().First(c => c.Classes.Contains("keep"));
+    }
+
+    [AvaloniaFact]
+    public async Task APickedColour_AppliesByItselfAfterAMoment()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        app.PipelineList.AddOptions.Single(o => o.Name == "Palette remap").Command.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        var changes = 0;
+        app.PaletteRemapSettings.Changed += (_, _) => changes++;
+
+        // A drag through several colours is one change.
+        var picker = window.GetVisualDescendants().OfType<ColorPicker>().First(p => p.Classes.Contains("target"));
+        for (byte i = 1; i <= 5; i++)
+        {
+            picker.Color = Color.FromRgb(i, i, i);
+        }
+
+        for (var i = 0; i < 100 && changes == 0; i++)
+        {
+            await Task.Delay(50);
+        }
+
+        Assert.Equal(1, changes);
+        Assert.Equal(new RgbColor(5, 5, 5), app.PaletteRemapSettings.Current.Colors[0].Target);
+    }
+
+    [AvaloniaFact]
+    public void ALongPalette_ScrollsInsteadOfPushingTheImagesDown()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        app.PipelineList.AddOptions.Single(o => o.Name == "Palette remap").Command.Execute(null);
+        app.PaletteRemapSettings.Update(new PaletteRemapOptions([.. Enumerable.Range(0, 20).Select(i => new PaletteEntry(new RgbColor((byte)i, 0, 0)))]));
+        Dispatcher.UIThread.RunJobs();
+
+        var scroller = window.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "ColorScroller");
+
+        Assert.InRange(scroller.Bounds.Height, 100, 148);
+        Assert.True(scroller.Extent.Height > scroller.Viewport.Height);
     }
 
     [AvaloniaFact]

@@ -1,0 +1,121 @@
+using System.Text.Json.Serialization;
+
+namespace FlyerFlipper.Core.Processors;
+
+/// <summary>How a remapped colour gets its brightness (decision 36d).</summary>
+public enum PaletteBrightness
+{
+    /// <summary>As bright as the new colour, with the original's shading relative to it: red can become a bright yellow.</summary>
+    MatchNewColor,
+
+    /// <summary>As bright as it was: only hue and strength of colour change.</summary>
+    KeepOriginal,
+}
+
+/// <summary>One theme colour of the image and what it becomes.</summary>
+public sealed record PaletteEntry
+{
+    public PaletteEntry(RgbColor source, RgbColor? target = null, bool keep = false)
+    {
+        Source = source;
+        Target = target;
+        Keep = keep || target is null;
+    }
+
+    [JsonRequired]
+    public RgbColor Source { get; init; }
+
+    /// <summary>The new colour, remembered but not used while <see cref="Keep"/> is on. Null if none was picked.</summary>
+    public RgbColor? Target { get; }
+
+    /// <summary>
+    /// True to leave this colour as it is, which also protects it from its neighbours. Always true without a new colour.
+    /// </summary>
+    public bool Keep { get; }
+
+    /// <summary>True when this colour is given a different one.</summary>
+    [JsonIgnore] // derived, so not saved
+    public bool IsRemapped => !Keep && Target != Source;
+}
+
+/// <summary>
+/// Options for the palette remap processor: re-theme an image by giving its main colours new ones, keeping the
+/// shading (decision 36).
+/// </summary>
+public sealed record PaletteRemapOptions
+{
+    /// <summary>What a new step starts with: the red, black and white flyer, with its red made blue.</summary>
+    public static IReadOnlyList<PaletteEntry> DefaultColors { get; } = Array.AsReadOnly<PaletteEntry>(
+    [
+        new(new RgbColor(200, 16, 32), new RgbColor(24, 80, 208)),
+        new(new RgbColor(0, 0, 0)),
+        new(new RgbColor(255, 255, 255)),
+    ]);
+
+    public PaletteRemapOptions(
+        IReadOnlyList<PaletteEntry>? colors = null,
+        double tolerancePercent = 15,
+        PaletteBrightness brightness = PaletteBrightness.MatchNewColor)
+    {
+        if (!double.IsFinite(tolerancePercent) || tolerancePercent < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(tolerancePercent), tolerancePercent, "Must be a finite percentage, 0 or more.");
+        }
+
+        if (!Enum.IsDefined(brightness))
+        {
+            throw new ArgumentOutOfRangeException(nameof(brightness), brightness, "Unknown brightness setting.");
+        }
+
+        if (colors is not null && colors.Any(static c => c is null))
+        {
+            throw new ArgumentException("A colour is missing.", nameof(colors));
+        }
+
+        Colors = colors is null ? DefaultColors : Array.AsReadOnly(colors.ToArray());
+        TolerancePercent = tolerancePercent;
+        Brightness = brightness;
+    }
+
+    /// <summary>The theme colours, in the order the user listed them; the order changes nothing. Can be empty.</summary>
+    public IReadOnlyList<PaletteEntry> Colors { get; }
+
+    /// <summary>
+    /// How different a colour can be from the theme, its shades and its blends, and still be remapped, as a
+    /// percentage of the difference between black and white. The change fades out over the outer half; anything
+    /// further off stays as it is. At 0 nothing is remapped.
+    /// </summary>
+    public double TolerancePercent { get; }
+
+    public PaletteBrightness Brightness { get; }
+
+    /// <summary>True when this could actually change the image.</summary>
+    [JsonIgnore] // derived, so not saved
+    public bool HasEffect => TolerancePercent > 0 && Colors.Any(static c => c.IsRemapped);
+
+    /// <summary>
+    /// These options without the new colours that are not used, so that two sets with the same result are equal.
+    /// </summary>
+    public PaletteRemapOptions WithoutUnusedColors()
+        => new([.. Colors.Select(static c => c.IsRemapped ? c : new PaletteEntry(c.Source))], TolerancePercent, Brightness);
+
+    // A record compares its list by reference; settings need to know whether the colours really changed.
+    public bool Equals(PaletteRemapOptions? other)
+        => other is not null
+            && TolerancePercent.Equals(other.TolerancePercent)
+            && Brightness == other.Brightness
+            && Colors.SequenceEqual(other.Colors);
+
+    public override int GetHashCode()
+    {
+        var hash = new HashCode();
+        hash.Add(TolerancePercent);
+        hash.Add(Brightness);
+        foreach (var color in Colors)
+        {
+            hash.Add(color);
+        }
+
+        return hash.ToHashCode();
+    }
+}

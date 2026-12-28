@@ -25,4 +25,6 @@ public static class ProcessorTypeIds
     public const string GlitchBands = "flyerflipper.glitchbands";
 
     public const string BlockDisplacement = "flyerflipper.blockdisplacement";
+
+    public const string PaletteRemap = "flyerflipper.paletteremap";
 }
