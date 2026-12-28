@@ -54,7 +54,7 @@ publish clean.
 **Slice 23c (Block displacement processor, decision 35): APPROVED by the user 2026-12-27; committed (69ae3ee).** Suite at **978/978** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 23c section at the end.
 **Slice 24a (Palette remap with a fixed palette, decision 36): DONE — approved 2026-12-28** (commit `8239058`). See the Slice 24a section at the end.
 **Saving edits that change no output (fix before 24b): DONE** (commit `9515d7d`; the user went on to 24b).
-**Slice 24b (matching colours in the original image): BUILT — awaiting the user's check; not committed.** Next after approval: 24c. See the Slice 24b section at the end.
+**Slice 24b (matching colours in the original image): DONE — approved 2026-12-28** (commit `64ee096`). Next: 24c (design to be agreed first). See the Slice 24b section at the end.
 **Old open items closed (user, 2026-12-19)** — every leftover unticked box from Slices 7–13 is ticked, each with its reason. One change came out of it, **approved by the user 2026-12-26**: the main window is no longer hidden while its position is restored **on Windows** (`WindowPlacementTracker`: `hideWhileRestoring` = `!OperatingSystem.IsWindows()`). Windows honours the pre-show position, so the ~150 ms hide only delayed the window; Linux keeps it, and the user confirmed the Linux startup jump is gone. The restore check still runs everywhere. Dialogs were already shown at once on Windows. Suite **841/841** on Windows and WSL. *Manual check:* on Windows the window appears at once in its saved place (and maximized when saved so), with no blank moment.
 **Raised once the Slice 18 series was finished (user, 2026-12-12) — both settled:** thumbnails by the 2026-12-13 investigation (as designed; cap settable in `settings.json`), export by Slice 19 (parallel Export All). See PLAN.md "After Slice 18":
 1. **Thumbnails processed far beyond what is visible.** At startup, and again every time the processors change, 1800+ thumbnails seem to be processed, though the grid is virtualized. Expected: only the visible page, plus perhaps a page or two above and below.
@@ -2707,7 +2707,7 @@ PLAN.md decision 36 has the whole design (Slices 24a–24d) and its Slice 24a se
   The processor's `SettingsChanged` only decides whether images are made again. A new processor may therefore skip
   `SettingsChanged` freely. Palette remap does again: a kept row's new colour doesn't refresh the images.
 
-## Slice 24b — Matching colours in the original image (BUILT 2026-12-28 — awaiting the user's check, not committed)
+## Slice 24b — Matching colours in the original image (built and APPROVED 2026-12-28)
 
 PLAN.md's Slice 24b section has the rules.
 - **Core:** `IPixelMovingProcessor` (marker: the pipeline applies it to the original too) and `IOriginalImageProcessor`
