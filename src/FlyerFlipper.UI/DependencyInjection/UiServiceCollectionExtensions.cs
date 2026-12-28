@@ -1,11 +1,16 @@
+using Avalonia.Controls;
 using Avalonia.Media.Imaging;
+using FlyerFlipper.Core.Pipeline;
+using FlyerFlipper.Core.Processors;
 using FlyerFlipper.Core.Settings;
 using FlyerFlipper.Core.Store;
 using FlyerFlipper.UI.Imaging;
 using FlyerFlipper.UI.Processors;
 using FlyerFlipper.UI.Settings;
 using FlyerFlipper.UI.ViewModels;
+using FlyerFlipper.UI.ViewModels.Processors;
 using FlyerFlipper.UI.Views;
+using FlyerFlipper.UI.Views.Processors;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using FlyerFlipper.UI.Dialogs;
@@ -58,15 +63,20 @@ public static class UiServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddBuiltInProcessorControls(this IServiceCollection services)
     {
-        services.AddSingleton<IProcessorControlProvider, ChannelMapControlProvider>();
-        services.AddSingleton<IProcessorControlProvider, InvertControlProvider>();
-        services.AddSingleton<IProcessorControlProvider, GrayscaleControlProvider>();
-        services.AddSingleton<IProcessorControlProvider, FlipControlProvider>();
-        services.AddSingleton<IProcessorControlProvider, RotateControlProvider>();
-        services.AddSingleton<IProcessorControlProvider, WarpControlProvider>();
-        services.AddSingleton<IProcessorControlProvider, ResizeControlProvider>();
-        services.AddSingleton<IProcessorControlProvider, GrainControlProvider>();
-        services.AddSingleton<IProcessorControlProvider, GlitchBandsControlProvider>();
+        services.AddProcessorControl<ChannelMapOptions>(ProcessorTypeIds.ChannelMap, static s => new ChannelMapSettingsView { DataContext = new ChannelMapSettingsViewModel(s) });
+        services.AddProcessorControl<InvertOptions>(ProcessorTypeIds.Invert, static _ => new InvertSettingsView());
+        services.AddProcessorControl<GrayscaleOptions>(ProcessorTypeIds.Grayscale, static _ => new GrayscaleSettingsView());
+        services.AddProcessorControl<FlipOptions>(ProcessorTypeIds.Flip, static s => new FlipSettingsView { DataContext = new FlipSettingsViewModel(s) });
+        services.AddProcessorControl<RotateOptions>(ProcessorTypeIds.Rotate, static s => new RotateSettingsView { DataContext = new RotateSettingsViewModel(s) });
+        services.AddProcessorControl<WarpOptions>(ProcessorTypeIds.Warp, static s => new WarpSettingsView { DataContext = new WarpSettingsViewModel(s) });
+        services.AddProcessorControl<ResizeOptions>(ProcessorTypeIds.Resize, static s => new ResizeSettingsView { DataContext = new ResizeSettingsViewModel(s) });
+        services.AddProcessorControl<GrainOptions>(ProcessorTypeIds.Grain, static s => new GrainSettingsView { DataContext = new GrainSettingsViewModel(s) });
+        services.AddProcessorControl<GlitchBandsOptions>(ProcessorTypeIds.GlitchBands, static s => new GlitchBandsSettingsView { DataContext = new GlitchBandsSettingsViewModel(s) });
         return services;
     }
+
+    private static void AddProcessorControl<TOptions>(
+        this IServiceCollection services, string typeId, Func<ProcessorSettings<TOptions>, Control> create)
+        where TOptions : class
+        => services.AddSingleton<IProcessorControlProvider>(_ => new ProcessorControlProvider<TOptions>(typeId, create));
 }

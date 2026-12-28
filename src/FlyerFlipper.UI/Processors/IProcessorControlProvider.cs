@@ -20,20 +20,26 @@ public interface IProcessorControlProvider
     Control CreateControl(IProcessorSettings settings);
 }
 
-/// <summary>A provider for a type whose steps read a <see cref="ProcessorSettings{TOptions}"/>.</summary>
-public abstract class ProcessorControlProvider<TOptions> : IProcessorControlProvider
+/// <summary>
+/// A provider for a type whose steps read a <see cref="ProcessorSettings{TOptions}"/>. The factory it is
+/// registered with makes the control, so a processor doesn't need a provider class of its own.
+/// </summary>
+public sealed class ProcessorControlProvider<TOptions> : IProcessorControlProvider
     where TOptions : class
 {
-    protected ProcessorControlProvider(string typeId)
+    private readonly Func<ProcessorSettings<TOptions>, Control> _create;
+
+    public ProcessorControlProvider(string typeId, Func<ProcessorSettings<TOptions>, Control> create)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(typeId);
+        ArgumentNullException.ThrowIfNull(create);
         TypeId = typeId;
+        _create = create;
     }
 
     public string TypeId { get; }
 
     public Control CreateControl(IProcessorSettings settings)
-        => CreateControl(settings as ProcessorSettings<TOptions>
+        => _create(settings as ProcessorSettings<TOptions>
             ?? throw new ArgumentException($"'{TypeId}' controls need a {typeof(ProcessorSettings<TOptions>).Name}.", nameof(settings)));
-
-    protected abstract Control CreateControl(ProcessorSettings<TOptions> settings);
 }

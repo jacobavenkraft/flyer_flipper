@@ -2657,3 +2657,12 @@ PLAN.md decision 35 and its Slice 23b section (settings, and the user's decision
 - 12 megapixels: 40 ms with the defaults, 70 ms fully covered, 0.8 s for one-pixel vertical strips.
 - **Check before handing over a slice:** build the whole solution in Debug as well. The tests don't reference
   `FlyerFlipper.App`, and a Release publish skips its `#if DEBUG` code (this broke the user's build during 23a).
+
+## Control providers made by factories (user's design review, 2026-12-27; not committed)
+
+- The nine `XControlProvider` classes are gone. `ProcessorControlProvider<TOptions>` is now concrete and takes a factory;
+  `AddBuiltInProcessorControls` registers one per processor with `AddProcessorControl`, mirroring `AddProcessorType`.
+- To add a processor type now: id, options, processor, JSON context, view model and view, and one line each in
+  `AddBuiltInProcessorTypes` and `AddBuiltInProcessorControls`.
+- User's rule: never pass `IServiceProvider` into a factory class (anti-pattern). Only DI registration methods may use it:
+  if a control needs a service, the registration resolves it and passes the service itself.
