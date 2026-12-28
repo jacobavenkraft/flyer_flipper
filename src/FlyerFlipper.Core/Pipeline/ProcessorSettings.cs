@@ -13,6 +13,7 @@ public sealed class ProcessorSettings<TOptions> : IProcessorSettings
     where TOptions : class
 {
     private TOptions _current;
+    private EventHandler? _changed;
 
     public ProcessorSettings(TOptions initial)
     {
@@ -25,6 +26,13 @@ public sealed class ProcessorSettings<TOptions> : IProcessorSettings
     /// <summary>Raised (on the caller's thread) after <see cref="Current"/> changes.</summary>
     public event EventHandler<TOptions>? Changed;
 
+    /// <summary>The same, for those who don't know the options type. Raised after <see cref="Changed"/>.</summary>
+    event EventHandler? IProcessorSettings.Changed
+    {
+        add => _changed += value;
+        remove => _changed -= value;
+    }
+
     /// <summary>Replaces the options; does nothing (and raises nothing) if they are equal to the current ones.</summary>
     public void Update(TOptions options)
     {
@@ -36,6 +44,7 @@ public sealed class ProcessorSettings<TOptions> : IProcessorSettings
 
         Volatile.Write(ref _current, options);
         Changed?.Invoke(this, options);
+        _changed?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Serializes <see cref="Current"/> with source-generated (AOT-safe) metadata.</summary>

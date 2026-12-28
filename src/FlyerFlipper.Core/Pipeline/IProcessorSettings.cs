@@ -6,4 +6,9 @@ namespace FlyerFlipper.Core.Pipeline;
 /// </summary>
 public interface IProcessorSettings
 {
+    /// <summary>
+    /// Raised after every real change, also one that changes no output: whatever is raised here has to be saved.
+    /// Whether images must be made again is for the processor to say (<see cref="IConfigurableImageProcessor.SettingsChanged"/>).
+    /// </summary>
+    event EventHandler? Changed;
 }

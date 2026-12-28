@@ -231,7 +231,7 @@ public class PaletteRemapProcessorTests
     }
 
     [Fact]
-    public void SettingsChanged_IsRaisedForEveryRealChange_SoThatItIsSaved()
+    public void SettingsChanged_IsRaisedOnlyWhenTheOutputChanges()
     {
         var settings = new ProcessorSettings<PaletteRemapOptions>(new PaletteRemapOptions([]));
         using var processor = new PaletteRemapProcessor(settings);
@@ -239,13 +239,18 @@ public class PaletteRemapProcessorTests
         processor.SettingsChanged += (_, _) => raised++;
 
         settings.Update(Only(Red, null));
-        Assert.Equal(1, raised);
+        Assert.Equal(0, raised);
         settings.Update(Only(Red, Blue));
         settings.Update(Only(Red, Blue)); // equal, though another list
+        Assert.Equal(1, raised);
+        settings.Update(new PaletteRemapOptions([new(Red, Blue), new(Navy)]));
         Assert.Equal(2, raised);
-        settings.Update(new PaletteRemapOptions([new(Red, Blue, keep: true)]));
-        settings.Update(new PaletteRemapOptions([new(Red, Yellow, keep: true)]));
-        Assert.Equal(4, raised);
+        settings.Update(new PaletteRemapOptions([new(Red, Blue), new(Navy, Yellow, keep: true)])); // not used
+        Assert.Equal(2, raised);
+        settings.Update(new PaletteRemapOptions([new(Red, Blue, keep: true), new(Navy, Yellow, keep: true)]));
+        Assert.Equal(3, raised);
+        settings.Update(new PaletteRemapOptions([], 40)); // nothing is remapped, before or after
+        Assert.Equal(3, raised);
     }
 
     [Fact]

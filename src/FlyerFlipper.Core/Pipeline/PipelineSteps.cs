@@ -60,7 +60,7 @@ public sealed class PipelineSteps : IDisposable
 
     /// <summary>
     /// Raised when anything changes what would be saved: everything <see cref="OutputChanged"/> covers, and the
-    /// settings of a step that is off.
+    /// settings of a step that is off or has no effect.
     /// </summary>
     public event EventHandler? Changed;
 
@@ -336,7 +336,8 @@ public sealed class PipelineSteps : IDisposable
             step.LabelChanged += OnStepLabelChanged;
             if (step.Instance is { } instance)
             {
-                instance.Processor.SettingsChanged += OnStepSettingsChanged;
+                instance.Processor.SettingsChanged += OnStepOutputChanged;
+                instance.Settings.Changed += OnStepSettingsChanged;
             }
         }
     }
@@ -349,7 +350,8 @@ public sealed class PipelineSteps : IDisposable
             step.LabelChanged -= OnStepLabelChanged;
             if (step.Instance is { } instance)
             {
-                instance.Processor.SettingsChanged -= OnStepSettingsChanged;
+                instance.Processor.SettingsChanged -= OnStepOutputChanged;
+                instance.Settings.Changed -= OnStepSettingsChanged;
             }
         }
     }
@@ -362,14 +364,14 @@ public sealed class PipelineSteps : IDisposable
 
     private void OnStepLabelChanged(object? sender, EventArgs e) => Changed?.Invoke(this, EventArgs.Empty);
 
-    private void OnStepSettingsChanged(object? sender, EventArgs e)
+    private void OnStepSettingsChanged(object? sender, EventArgs e) => Changed?.Invoke(this, EventArgs.Empty);
+
+    private void OnStepOutputChanged(object? sender, EventArgs e)
     {
         if (Array.Find(_steps, s => ReferenceEquals(s.Instance?.Processor, sender)) is { IsEnabled: true })
         {
             OutputChanged?.Invoke(this, EventArgs.Empty);
         }
-
-        Changed?.Invoke(this, EventArgs.Empty);
     }
 
     public void Dispose()

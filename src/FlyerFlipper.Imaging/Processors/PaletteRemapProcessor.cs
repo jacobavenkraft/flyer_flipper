@@ -13,12 +13,14 @@ public sealed class PaletteRemapProcessor : IConfigurableImageProcessor, IDispos
 {
     private readonly ProcessorSettings<PaletteRemapOptions> _settings;
     private readonly Lock _mapLock = new();
+    private PaletteRemapOptions _lastSeen;
     private PaletteRemapOptions? _mapOptions;
     private PaletteMap? _map;
 
     public PaletteRemapProcessor(ProcessorSettings<PaletteRemapOptions> settings)
     {
         _settings = settings;
+        _lastSeen = settings.Current.WithoutUnusedColors();
         _settings.Changed += OnSettingsChanged;
     }
 
@@ -98,8 +100,17 @@ public sealed class PaletteRemapProcessor : IConfigurableImageProcessor, IDispos
         }
     }
 
-    // Every change, even one that changes no output (a kept colour, say): the settings are saved only when this is raised.
-    private void OnSettingsChanged(object? sender, PaletteRemapOptions e) => SettingsChanged?.Invoke(this, EventArgs.Empty);
+    private void OnSettingsChanged(object? sender, PaletteRemapOptions e)
+    {
+        // The new colour of a kept row isn't used, and while no colour is remapped nothing else matters either.
+        var used = e.WithoutUnusedColors();
+        var affectsOutput = (_lastSeen.HasEffect || used.HasEffect) && !used.Equals(_lastSeen);
+        _lastSeen = used;
+        if (affectsOutput)
+        {
+            SettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
 
     public void Dispose() => _settings.Changed -= OnSettingsChanged;
 }

@@ -169,6 +169,37 @@ public class PipelineStepsTests
     }
 
     [Fact]
+    public void EditingAStepThatHasNoEffect_IsSaved_ButDoesNotChangeTheOutput()
+    {
+        var red = new RgbColor(200, 16, 32);
+        Check(ProcessorTypeIds.Warp, new WarpOptions(intensityDegrees: 0), new WarpOptions(radiusPercent: 50, intensityDegrees: 0));
+        Check(ProcessorTypeIds.Grain, new GrainOptions(amountPercent: 0), new GrainOptions(amountPercent: 0, seed: 2));
+        Check(ProcessorTypeIds.GlitchBands, new GlitchBandsOptions(coveragePercent: 0), new GlitchBandsOptions(coveragePercent: 0, seed: 2));
+        Check(
+            ProcessorTypeIds.BlockDisplacement,
+            new BlockDisplacementOptions(coveragePercent: 0),
+            new BlockDisplacementOptions(coveragePercent: 0, seed: 2));
+        Check(ProcessorTypeIds.PaletteRemap, new PaletteRemapOptions([new(red)]), new PaletteRemapOptions([new(red, new RgbColor(1, 2, 3), keep: true)]));
+
+        static void Check<T>(string typeId, T withoutEffect, T edited)
+            where T : class
+        {
+            using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), [typeId]);
+            var step = Assert.Single(steps.Steps);
+            step.IsEnabled = true;
+            SettingsOf<T>(step).Update(withoutEffect);
+            var output = 0;
+            var changed = 0;
+            steps.OutputChanged += (_, _) => output++;
+            steps.Changed += (_, _) => changed++;
+
+            SettingsOf<T>(step).Update(edited);
+
+            Assert.Equal((typeId, 0, 1), (typeId, output, changed));
+        }
+    }
+
+    [Fact]
     public void StepsThatWereReplaced_NoLongerRaiseAnything()
     {
         using var steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);

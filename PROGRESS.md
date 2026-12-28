@@ -1,6 +1,6 @@
 # Flyer Flipper — Progress log
 
-Last updated: 2026-12-27
+Last updated: 2026-12-28
 
 This is a session-resume checkpoint. Read this first (then `PLAN.md`) to pick up where we left off.
 
@@ -52,7 +52,8 @@ publish clean.
 **Slice 23a (Grain processor, decision 35): APPROVED by the user 2026-12-27; committed (bdd5412, 2115386, 3b887d8).** Suite at **917/917** on Windows and Linux (WSL); win-x64 AOT publish clean. Next: 23b (glitch bands), 23c (block displacement), then palette remap (its decisions are recorded in PLAN.md's Future enhancements). See the Slice 23a section at the end.
 **Slice 23b (Glitch bands processor, decision 35): APPROVED by the user 2026-12-27; committed (67a914f).** Suite at **948/948** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 23b section at the end.
 **Slice 23c (Block displacement processor, decision 35): APPROVED by the user 2026-12-27; committed (69ae3ee).** Suite at **978/978** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 23c section at the end.
-**Slice 24a (Palette remap with a fixed palette, decision 36): BUILT — awaiting the user's check; not committed.** Suite at **1019/1019** on Windows and Linux (WSL); win-x64 AOT publish clean. Next after approval: 24b (matching against the original image). See the Slice 24a section at the end.
+**Slice 24a (Palette remap with a fixed palette, decision 36): DONE — approved 2026-12-28** (commit `8239058`). See the Slice 24a section at the end.
+**Saving edits that change no output (fix before 24b): BUILT — awaiting the user's check; not committed.** Next: 24b (matching against the original image).
 **Old open items closed (user, 2026-12-19)** — every leftover unticked box from Slices 7–13 is ticked, each with its reason. One change came out of it, **approved by the user 2026-12-26**: the main window is no longer hidden while its position is restored **on Windows** (`WindowPlacementTracker`: `hideWhileRestoring` = `!OperatingSystem.IsWindows()`). Windows honours the pre-show position, so the ~150 ms hide only delayed the window; Linux keeps it, and the user confirmed the Linux startup jump is gone. The restore check still runs everywhere. Dialogs were already shown at once on Windows. Suite **841/841** on Windows and WSL. *Manual check:* on Windows the window appears at once in its saved place (and maximized when saved so), with no blank moment.
 **Raised once the Slice 18 series was finished (user, 2026-12-12) — both settled:** thumbnails by the 2026-12-13 investigation (as designed; cap settable in `settings.json`), export by Slice 19 (parallel Export All). See PLAN.md "After Slice 18":
 1. **Thumbnails processed far beyond what is visible.** At startup, and again every time the processors change, 1800+ thumbnails seem to be processed, though the grid is virtualized. Expected: only the visible page, plus perhaps a page or two above and below.
@@ -2680,7 +2681,7 @@ PLAN.md's Slice 23c section has the settings and the user's decisions (copy, sca
 - `WrappedOffset` holds the wrap-around arithmetic shared with `GlitchBandsProcessor`.
 - 12 megapixels: 22 ms with the defaults, 38 ms at 300%; one-pixel blocks take 0.4 s at 20% and 4.7 s at 300%.
 
-## Slice 24a — Palette remap with a fixed palette (BUILT 2026-12-27 — awaiting the user's check, not committed)
+## Slice 24a — Palette remap with a fixed palette (built 2026-12-27, APPROVED 2026-12-28)
 
 PLAN.md decision 36 has the whole design (Slices 24a–24d) and its Slice 24a section the settings.
 - **Core:** `RgbColor` (saved as `#RRGGBB`), `PaletteEntry` (its own `Keep` value; no target also means keep), `PaletteRemapOptions` (compares
@@ -2695,6 +2696,12 @@ PLAN.md decision 36 has the whole design (Slices 24a–24d) and its Slice 24a se
 - 12 megapixels: about 0.2 s; about 50 ms once per change of settings (0.4 s with 12 colours).
 - **Keep remembers the new colour (user's check, 2026-12-28):** ticking **Keep** used to save the row without its new colour,
   so it was gone after selecting another step or restarting. `Keep` is now saved beside it. The map ignores unused colours.
-- **Settings are saved only when the processor raises `SettingsChanged`.** Palette remap raises it for every change. Warp,
-  Grain, Glitch bands and Block displacement skip it while they have no effect, so such an edit is only saved along with the
-  next other change. Not fixed; to be raised with the user.
+
+## Saving edits that change no output (built 2026-12-28 — awaiting the user's check, not committed)
+
+- **Bug:** `PipelineSteps.Changed` (save, preset edited mark) came from the processor's `SettingsChanged`, which Warp, Grain,
+  Glitch bands and Block displacement don't raise while they have no effect. Such an edit (a new seed at amount 0) was saved
+  only along with the next other change, so it could be lost on exit. A test reproduced it first.
+- **Fix:** `IProcessorSettings` has a `Changed` event, raised for every real change; `PipelineSteps.Changed` now comes from it.
+  The processor's `SettingsChanged` only decides whether images are made again. A new processor may therefore skip
+  `SettingsChanged` freely. Palette remap does again: a kept row's new colour doesn't refresh the images.
