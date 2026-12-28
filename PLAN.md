@@ -552,7 +552,7 @@ inside the glitched strips (Coverage 100 with Shift 0 splits the whole image).
 size 0, 4 and 20, larger shifts and splits, several seeds; compare the grid's thumbnails with the single view, and an
 export with the preview; restart and see the step come back.
 
-### Slice 23c — Block displacement processor (decision 35)
+### Slice 23c — Block displacement processor (decision 35; done, approved 2026-12-27)
 
 Random rectangles of the image show a piece of it from somewhere else. Settings: **Coverage** (the blocks' total area;
 default 20%), **Block width** and **Block height** (typical sizes, as percentages of the image's width and height,

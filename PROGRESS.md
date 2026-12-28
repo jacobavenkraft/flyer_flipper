@@ -51,7 +51,7 @@ publish clean.
 **Slice 22 (choose the theme from the View menu, amends decision 18): DONE — approved by the user 2026-12-26 (commit `9531fed`).** Suite at **879/879** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 22 section at the end.
 **Slice 23a (Grain processor, decision 35): APPROVED by the user 2026-12-27; committed (bdd5412, 2115386, 3b887d8).** Suite at **917/917** on Windows and Linux (WSL); win-x64 AOT publish clean. Next: 23b (glitch bands), 23c (block displacement), then palette remap (its decisions are recorded in PLAN.md's Future enhancements). See the Slice 23a section at the end.
 **Slice 23b (Glitch bands processor, decision 35): APPROVED by the user 2026-12-27; committed (67a914f).** Suite at **948/948** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 23b section at the end.
-**Slice 23c (Block displacement processor, decision 35): BUILT — committed (69ae3ee); awaiting the user's approval.** Suite at **978/978** on Windows and Linux (WSL); win-x64 AOT publish clean. Next after approval: palette remap, which needs a design discussion first (PLAN.md's Future enhancements). See the Slice 23c section at the end.
+**Slice 23c (Block displacement processor, decision 35): APPROVED by the user 2026-12-27; committed (69ae3ee).** Suite at **978/978** on Windows and Linux (WSL); win-x64 AOT publish clean. Next: palette remap, which needs a design discussion first (PLAN.md's Future enhancements). See the Slice 23c section at the end.
 **Old open items closed (user, 2026-12-19)** — every leftover unticked box from Slices 7–13 is ticked, each with its reason. One change came out of it, **approved by the user 2026-12-26**: the main window is no longer hidden while its position is restored **on Windows** (`WindowPlacementTracker`: `hideWhileRestoring` = `!OperatingSystem.IsWindows()`). Windows honours the pre-show position, so the ~150 ms hide only delayed the window; Linux keeps it, and the user confirmed the Linux startup jump is gone. The restore check still runs everywhere. Dialogs were already shown at once on Windows. Suite **841/841** on Windows and WSL. *Manual check:* on Windows the window appears at once in its saved place (and maximized when saved so), with no blank moment.
 **Raised once the Slice 18 series was finished (user, 2026-12-12) — both settled:** thumbnails by the 2026-12-13 investigation (as designed; cap settable in `settings.json`), export by Slice 19 (parallel Export All). See PLAN.md "After Slice 18":
 1. **Thumbnails processed far beyond what is visible.** At startup, and again every time the processors change, 1800+ thumbnails seem to be processed, though the grid is virtualized. Expected: only the visible page, plus perhaps a page or two above and below.
@@ -2668,7 +2668,7 @@ PLAN.md decision 35 and its Slice 23b section (settings, and the user's decision
 - User's rule: never pass `IServiceProvider` into a factory class (anti-pattern). Only DI registration methods may use it:
   if a control needs a service, the registration resolves it and passes the service itself.
 
-## Slice 23c — Block displacement processor (BUILT 2026-12-27 — committed, awaiting the user's approval)
+## Slice 23c — Block displacement processor (built and APPROVED 2026-12-27)
 
 PLAN.md's Slice 23c section has the settings and the user's decisions (copy, scatter, wrap).
 - `BlockDisplacementOptions`, `BlockDisplacementProcessor`, `BlockDisplacementSettingsViewModel`,
