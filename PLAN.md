@@ -552,7 +552,18 @@ inside the glitched strips (Coverage 100 with Shift 0 splits the whole image).
 size 0, 4 and 20, larger shifts and splits, several seeds; compare the grid's thumbnails with the single view, and an
 export with the preview; restart and see the step come back.
 
-### Slice 23c — Block displacement processor (decision 35; not started)
+### Slice 23c — Block displacement processor (decision 35)
+
+Random rectangles of the image show a piece of it from somewhere else. Settings: **Coverage** (the blocks' total area;
+default 20%), **Block width** and **Block height** (typical sizes, as percentages of the image's width and height,
+varying at random from a quarter to one and three quarters, never under a pixel; default 12% and 6%), **Distance** (the
+furthest the contents come from, on each axis; default 15%) and **Seed** (default 1). *Decided by the user 2026-12-27:*
+the piece is copied, so nothing leaves a hole; blocks are scattered and may overlap (so they hide less than the coverage:
+about 63% of the image at 100, 95% at 300), not on a grid; contents wrap around at the image's edges. No colour split:
+a Glitch bands step with Coverage 100 and Shift 0 adds one.
+*Manual check (STOP — wait for user):* add Block displacement with **+**; try Coverage 20, 100 and 300, wide, tall and
+tiny blocks, Distance 5 and 50, several seeds; compare thumbnails with the single view, and an export with the preview;
+restart and see the step come back.
 
 ---
 

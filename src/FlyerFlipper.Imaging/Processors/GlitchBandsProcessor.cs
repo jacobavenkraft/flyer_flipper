@@ -1,6 +1,7 @@
 using FlyerFlipper.Core.Imaging;
 using FlyerFlipper.Core.Pipeline;
 using FlyerFlipper.Core.Processors;
+using static FlyerFlipper.Imaging.Processors.WrappedOffset;
 
 namespace FlyerFlipper.Imaging.Processors;
 
@@ -106,11 +107,6 @@ public sealed class GlitchBandsProcessor : IConfigurableImageProcessor, IDisposa
 
         return bands;
     }
-
-    /// <summary>Whole turns are dropped first, so that no percentage is too large to convert.</summary>
-    private static int ToPixels(double share, int length) => (int)Math.Round(share % 1.0 * length);
-
-    private static int Wrap(int value, int length) => ((value % length) + length) % length;
 
     private static void ShiftSideways(
         ReadOnlySpan<byte> source, Span<byte> pixels, ImageBuffer buffer, List<Band> bands, CancellationToken cancellationToken)

@@ -368,7 +368,7 @@ public class PipelineListUiTests
         menu.ShowAt(add);
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(["Channels", "Invert", "Grayscale", "Flip", "Rotate", "Warp", "Resize", "Grain", "Glitch bands"], menu.Items.Cast<FlyerFlipper.UI.ViewModels.AddStepOption>().Select(o => o.Name));
+        Assert.Equal(["Channels", "Invert", "Grayscale", "Flip", "Rotate", "Warp", "Resize", "Grain", "Glitch bands", "Block displacement"], menu.Items.Cast<FlyerFlipper.UI.ViewModels.AddStepOption>().Select(o => o.Name));
         menu.Items.Cast<FlyerFlipper.UI.ViewModels.AddStepOption>().Single(o => o.Name == "Grayscale").Command.Execute(null);
         menu.Hide();
         Dispatcher.UIThread.RunJobs();
@@ -537,6 +537,43 @@ public class PipelineListUiTests
             new decimal?[] { 10, 2, 3, 4, 99 },
             new[] { "CoverageInput", "BandSizeInput", "ShiftInput", "ColorSplitInput", "SeedInput" }.Select(n => Input(n).Value));
         Assert.Equal(BandOrientation.Horizontal, orientation.SelectedItem);
+
+        NumericUpDown Input(string name)
+            => window.GetVisualDescendants().OfType<NumericUpDown>().Single(n => n.Name == name);
+
+        void Type(string name, string text)
+        {
+            var box = Input(name).GetVisualDescendants().OfType<TextBox>().Single();
+            box.Focus();
+            box.SelectAll();
+            window.KeyTextInput(text);
+            window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void BlockDisplacementInputs_ApplyOnCommit_AndFollowRestoredSettings()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        app.PipelineList.AddOptions.Single(o => o.Name == "Block displacement").Command.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        Type("CoverageInput", "150");
+        Type("BlockWidthInput", "2.5");
+        Type("BlockHeightInput", "8");
+        Type("DistanceInput", "40");
+        Type("SeedInput", "-12");
+
+        Assert.Equal(new BlockDisplacementOptions(150, 2.5, 8, 40, -12), app.BlockDisplacementSettings.Current);
+
+        app.BlockDisplacementSettings.Update(new BlockDisplacementOptions(10, 2, 3, 4, 99));
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(
+            new decimal?[] { 10, 2, 3, 4, 99 },
+            new[] { "CoverageInput", "BlockWidthInput", "BlockHeightInput", "DistanceInput", "SeedInput" }.Select(n => Input(n).Value));
 
         NumericUpDown Input(string name)
             => window.GetVisualDescendants().OfType<NumericUpDown>().Single(n => n.Name == name);

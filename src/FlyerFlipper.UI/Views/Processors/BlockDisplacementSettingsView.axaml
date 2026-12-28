@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:FlyerFlipper.UI.ViewModels.Processors"
+             x:Class="FlyerFlipper.UI.Views.Processors.BlockDisplacementSettingsView"
+             x:DataType="vm:BlockDisplacementSettingsViewModel">
+
+  <UserControl.Styles>
+    <Style Selector="TextBlock.label">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="MinWidth" Value="84"/>
+    </Style>
+    <Style Selector="TextBlock.unit">
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="Opacity" Value="0.7"/>
+      <Setter Property="FontSize" Value="12"/>
+    </Style>
+  </UserControl.Styles>
+
+  <StackPanel Spacing="6">
+    <StackPanel Orientation="Horizontal" Spacing="6">
+      <TextBlock Classes="label" Text="Coverage"/>
+      <NumericUpDown x:Name="CoverageInput"
+                     Value="{Binding CoveragePercent, UpdateSourceTrigger=LostFocus}"
+                     Minimum="{Binding PercentMinimum}" Maximum="{Binding CoverageMaximum}"
+                     Increment="5" FormatString="0.#" Width="130"/>
+      <TextBlock Classes="unit" Text="% of the image"/>
+    </StackPanel>
+
+    <StackPanel Orientation="Horizontal" Spacing="6">
+      <TextBlock Classes="label" Text="Block width"/>
+      <NumericUpDown x:Name="BlockWidthInput"
+                     Value="{Binding BlockWidthPercent, UpdateSourceTrigger=LostFocus}"
+                     Minimum="{Binding PercentMinimum}" Maximum="{Binding PercentMaximum}"
+                     Increment="1" FormatString="0.##" Width="130"/>
+      <TextBlock Classes="unit" Text="% (0 = one pixel)"/>
+    </StackPanel>
+
+    <StackPanel Orientation="Horizontal" Spacing="6">
+      <TextBlock Classes="label" Text="Block height"/>
+      <NumericUpDown x:Name="BlockHeightInput"
+                     Value="{Binding BlockHeightPercent, UpdateSourceTrigger=LostFocus}"
+                     Minimum="{Binding PercentMinimum}" Maximum="{Binding PercentMaximum}"
+                     Increment="1" FormatString="0.##" Width="130"/>
+      <TextBlock Classes="unit" Text="% (0 = one pixel)"/>
+    </StackPanel>
+
+    <StackPanel Orientation="Horizontal" Spacing="6">
+      <TextBlock Classes="label" Text="Distance"/>
+      <NumericUpDown x:Name="DistanceInput"
+                     Value="{Binding DistancePercent, UpdateSourceTrigger=LostFocus}"
+                     Minimum="{Binding PercentMinimum}" Maximum="{Binding PercentMaximum}"
+                     Increment="1" FormatString="0.##" Width="130"/>
+      <TextBlock Classes="unit" Text="% at most"/>
+    </StackPanel>
+
+    <StackPanel Orientation="Horizontal" Spacing="6">
+      <TextBlock Classes="label" Text="Seed"/>
+      <NumericUpDown x:Name="SeedInput"
+                     Value="{Binding Seed, UpdateSourceTrigger=LostFocus}"
+                     Minimum="{Binding SeedMinimum}" Maximum="{Binding SeedMaximum}"
+                     Increment="1" FormatString="0" Width="130"/>
+      <TextBlock Classes="unit" Text="picks the pattern"/>
+    </StackPanel>
+
+    <TextBlock Text="Fills random blocks with a piece of the image from somewhere else. Blocks can overlap, so covering nearly everything takes a coverage of about 300. Sizes are percentages of the image."
+               Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
+  </StackPanel>
+
+</UserControl>
