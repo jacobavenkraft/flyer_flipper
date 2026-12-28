@@ -222,6 +222,31 @@ public class PaletteRemapProcessorTests
     }
 
     [Fact]
+    public void AnOriginalOfAnotherSize_IsNotUsed()
+    {
+        var input = Row(Pixel(Red), Pixel(White)) with { Original = Row(Pixel(White)).Buffer };
+
+        var p = Run(Only(Red, Blue), input).Pixels.ToArray();
+
+        AssertNear(Blue, new RgbColor(p[2], p[1], p[0]));
+    }
+
+    [Fact]
+    public void MatchingInTheOriginal_KeepsTheImagesTransparency_AndRowPadding()
+    {
+        // Red in the original, green by now, half transparent; the original's rows are padded and the image's are not.
+        var original = new ImageBuffer(
+            new byte[] { 16, 8, 100, 128, 9, 9, 9, 9, 32, 16, 200, 255 }, 1, 2, 8, ImagePixelFormat.Bgra8888Premultiplied);
+        var image = new ImageBuffer(new byte[] { 0, 60, 0, 128, 0, 0, 0, 0 }, 1, 2, 4, ImagePixelFormat.Bgra8888Premultiplied);
+
+        var p = Run(Only(Red, Blue), Wrap(image) with { Original = original }).Pixels.ToArray();
+
+        Assert.Equal(128, p[3]);
+        AssertNear(new RgbColor(12, 40, 104), new RgbColor(p[2], p[1], p[0]));
+        Assert.Equal(new byte[4], p[4..]);
+    }
+
+    [Fact]
     public void Cancellation_IsObserved()
     {
         using var processor = new PaletteRemapProcessor(new ProcessorSettings<PaletteRemapOptions>(new PaletteRemapOptions()));

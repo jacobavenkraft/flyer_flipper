@@ -61,18 +61,33 @@
       <TextBlock Classes="unit" Text="%"/>
     </StackPanel>
 
-    <!-- One-way plus a command, as in RotateSettingsView. -->
-    <StackPanel Orientation="Horizontal" Spacing="12">
-      <TextBlock Classes="label" Text="Brightness"/>
-      <RadioButton GroupName="PaletteBrightness" Content="Match new colour"
+    <!-- One-way plus a command, as in RotateSettingsView. They wrap in the narrow side panel. -->
+    <WrapPanel>
+      <TextBlock Classes="label" Margin="0,0,12,0" Text="Brightness"/>
+      <RadioButton Margin="0,0,12,0" GroupName="PaletteBrightness" Content="Match new colour"
                    IsChecked="{Binding IsMatchNewColor, Mode=OneWay}"
                    Command="{Binding SetBrightnessCommand}"
                    CommandParameter="{x:Static proc:PaletteBrightness.MatchNewColor}"/>
-      <RadioButton GroupName="PaletteBrightness" Content="Keep original"
+      <RadioButton Margin="0,0,12,0" GroupName="PaletteBrightness" Content="Keep original"
                    IsChecked="{Binding IsKeepOriginal, Mode=OneWay}"
                    Command="{Binding SetBrightnessCommand}"
                    CommandParameter="{x:Static proc:PaletteBrightness.KeepOriginal}"/>
-    </StackPanel>
+    </WrapPanel>
+
+    <WrapPanel>
+      <TextBlock Classes="label" Margin="0,0,12,0" Text="Match colours in"
+                 ToolTip.Tip="Where to look for the colours to change"/>
+      <RadioButton Margin="0,0,12,0" GroupName="PaletteMatching" Content="Original image"
+                   IsChecked="{Binding IsMatchOriginalImage, Mode=OneWay}"
+                   Command="{Binding SetMatchColorsInCommand}"
+                   CommandParameter="{x:Static proc:PaletteMatching.OriginalImage}"
+                   ToolTip.Tip="Earlier steps can't change which colours are found. These get their new colour with the original's shading; the rest keeps what earlier steps did."/>
+      <RadioButton Margin="0,0,12,0" GroupName="PaletteMatching" Content="Image so far"
+                   IsChecked="{Binding IsMatchImageSoFar, Mode=OneWay}"
+                   Command="{Binding SetMatchColorsInCommand}"
+                   CommandParameter="{x:Static proc:PaletteMatching.ImageSoFar}"
+                   ToolTip.Tip="Look for the colours in what the steps above made of the image."/>
+    </WrapPanel>
 
     <TextBlock Text="Gives the image's main colours new ones; their shades and blends follow. Colours further from the list than the tolerance stay as they are."
                Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>

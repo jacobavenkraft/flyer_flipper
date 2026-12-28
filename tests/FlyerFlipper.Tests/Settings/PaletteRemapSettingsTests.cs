@@ -22,7 +22,7 @@ public class PaletteRemapSettingsTests
     [Fact]
     public void JsonRoundTrip()
     {
-        var options = new PaletteRemapOptions([new(Red, Blue), new(new RgbColor(1, 2, 3)), new(Blue, Red, keep: true)], 22.5, PaletteBrightness.KeepOriginal);
+        var options = new PaletteRemapOptions([new(Red, Blue), new(new RgbColor(1, 2, 3)), new(Blue, Red, keep: true)], 22.5, PaletteBrightness.KeepOriginal, PaletteMatching.ImageSoFar);
         using var from = new PaletteRemapProcessor(new ProcessorSettings<PaletteRemapOptions>(options));
         var target = new ProcessorSettings<PaletteRemapOptions>(new PaletteRemapOptions());
         using var to = new PaletteRemapProcessor(target);
@@ -31,7 +31,7 @@ public class PaletteRemapSettingsTests
         using var document = JsonDocument.Parse(json);
 
         Assert.Equal(
-            ["brightness", "colors", "tolerancePercent"],
+            ["brightness", "colors", "matchColorsIn", "tolerancePercent"],
             document.RootElement.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
         var colors = document.RootElement.GetProperty("colors");
         Assert.Equal(("#C81020", "#1850D0"), (colors[0].GetProperty("source").GetString(), colors[0].GetProperty("target").GetString()));
@@ -54,6 +54,7 @@ public class PaletteRemapSettingsTests
 
         Assert.Equal([new(Red, Blue), new(new RgbColor(0, 0, 0))], settings.Current.Colors);
         Assert.Equal([false, true], settings.Current.Colors.Select(c => c.Keep));
+        Assert.Equal(PaletteMatching.OriginalImage, settings.Current.MatchColorsIn); // nor did they have this one
     }
 
     [Fact]
@@ -75,6 +76,8 @@ public class PaletteRemapSettingsTests
     [InlineData("""{"tolerancePercent":-1}""")]
     [InlineData("""{"brightness":"Dazzling"}""")]
     [InlineData("""{"brightness":7}""")]
+    [InlineData("""{"matchColorsIn":"Elsewhere"}""")]
+    [InlineData("""{"matchColorsIn":7}""")]
     [InlineData("""{"colors":[null]}""")]
     [InlineData("""{"colors":[{"target":"#000000"}]}""")]
     [InlineData("""{"colors":[{"source":"red"}]}""")]

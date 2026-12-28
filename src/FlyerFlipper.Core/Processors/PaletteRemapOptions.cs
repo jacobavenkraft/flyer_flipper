@@ -12,6 +12,19 @@ public enum PaletteBrightness
     KeepOriginal,
 }
 
+/// <summary>Which version of the image decides what belongs to the theme (decision 36c).</summary>
+public enum PaletteMatching
+{
+    /// <summary>
+    /// The image before any step changed its colours. Theme colours get their new ones with the original's shading;
+    /// everything else keeps what the steps before this one made of it.
+    /// </summary>
+    OriginalImage,
+
+    /// <summary>The image as it reaches this step.</summary>
+    ImageSoFar,
+}
+
 /// <summary>One theme colour of the image and what it becomes.</summary>
 public sealed record PaletteEntry
 {
@@ -55,7 +68,8 @@ public sealed record PaletteRemapOptions
     public PaletteRemapOptions(
         IReadOnlyList<PaletteEntry>? colors = null,
         double tolerancePercent = 15,
-        PaletteBrightness brightness = PaletteBrightness.MatchNewColor)
+        PaletteBrightness brightness = PaletteBrightness.MatchNewColor,
+        PaletteMatching matchColorsIn = PaletteMatching.OriginalImage)
     {
         if (!double.IsFinite(tolerancePercent) || tolerancePercent < 0)
         {
@@ -67,6 +81,11 @@ public sealed record PaletteRemapOptions
             throw new ArgumentOutOfRangeException(nameof(brightness), brightness, "Unknown brightness setting.");
         }
 
+        if (!Enum.IsDefined(matchColorsIn))
+        {
+            throw new ArgumentOutOfRangeException(nameof(matchColorsIn), matchColorsIn, "Unknown matching setting.");
+        }
+
         if (colors is not null && colors.Any(static c => c is null))
         {
             throw new ArgumentException("A colour is missing.", nameof(colors));
@@ -75,6 +94,7 @@ public sealed record PaletteRemapOptions
         Colors = colors is null ? DefaultColors : Array.AsReadOnly(colors.ToArray());
         TolerancePercent = tolerancePercent;
         Brightness = brightness;
+        MatchColorsIn = matchColorsIn;
     }
 
     /// <summary>The theme colours, in the order the user listed them; the order changes nothing. Can be empty.</summary>
@@ -89,6 +109,8 @@ public sealed record PaletteRemapOptions
 
     public PaletteBrightness Brightness { get; }
 
+    public PaletteMatching MatchColorsIn { get; }
+
     /// <summary>True when this could actually change the image.</summary>
     [JsonIgnore] // derived, so not saved
     public bool HasEffect => TolerancePercent > 0 && Colors.Any(static c => c.IsRemapped);
@@ -97,13 +119,14 @@ public sealed record PaletteRemapOptions
     /// These options without the new colours that are not used, so that two sets with the same result are equal.
     /// </summary>
     public PaletteRemapOptions WithoutUnusedColors()
-        => new([.. Colors.Select(static c => c.IsRemapped ? c : new PaletteEntry(c.Source))], TolerancePercent, Brightness);
+        => new([.. Colors.Select(static c => c.IsRemapped ? c : new PaletteEntry(c.Source))], TolerancePercent, Brightness, MatchColorsIn);
 
     // A record compares its list by reference; settings need to know whether the colours really changed.
     public bool Equals(PaletteRemapOptions? other)
         => other is not null
             && TolerancePercent.Equals(other.TolerancePercent)
             && Brightness == other.Brightness
+            && MatchColorsIn == other.MatchColorsIn
             && Colors.SequenceEqual(other.Colors);
 
     public override int GetHashCode()
@@ -111,6 +134,7 @@ public sealed record PaletteRemapOptions
         var hash = new HashCode();
         hash.Add(TolerancePercent);
         hash.Add(Brightness);
+        hash.Add(MatchColorsIn);
         foreach (var color in Colors)
         {
             hash.Add(color);

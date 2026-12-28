@@ -576,14 +576,24 @@ follow it, brighter versions too.
 several colours sharing one new colour, Tolerance 5, 15 and 40, both Brightness settings; compare an export with the
 preview; restart and see the step come back; look at the panel in both layouts.
 
-### Slices 24b–24d — rest of the palette remap (decision 36; not started)
+### Slice 24b — Matching colours in the original image (decision 36c)
 
-- **24b:** the original image carried through the pipeline, and **Match colours in** (original image / image so far).
+**Match colours in** on the Palette remap panel: *Original image* (default, also for steps saved by 24a) or *Image so far*.
+The pipeline carries the original along up to the last step that needs it: steps that move pixels (Flip, Rotate, Warp,
+Resize, Glitch bands, Block displacement) are applied to it too, colour-only steps are not. Theme colours found in the
+original get their new colour with the original's shading. Everything else, **including kept colours**, keeps what earlier
+steps did. A blend of a remapped and a kept colour leans on the original only when it is mostly the remapped one.
+*Manual check (STOP — wait for user):* put Channels, Grayscale, Invert or Grain above Palette remap and switch **Match
+colours in** between both settings; add Warp or Glitch bands between them; try two Palette remap steps; compare an export
+with the preview; restart and see the setting come back; look at the panel in both layouts.
+
+### Slices 24c–24d — rest of the palette remap (decision 36; not started)
+
 - **24c:** **Detect from this image**, and the *detected per image* mode.
 - **24d:** **Scan images** and the *averaged across all images* mode, with ranges.
 
 *Implementation notes (mine):* detection and scanning look at whichever image **Match colours in** selects, on a small copy
-of a fixed size, so that a thumbnail and the full image agree. Steps saved by 24a have no **Match colours in** value.
+of a fixed size, so that a thumbnail and the full image agree.
 
 ---
 

@@ -9,7 +9,7 @@ namespace FlyerFlipper.Imaging.Processors;
 /// The buffers are <b>premultiplied</b>: a pixel's own colour is looked up without its alpha, and the change is
 /// scaled by the alpha. Alpha itself never changes.
 /// </remarks>
-public sealed class PaletteRemapProcessor : IConfigurableImageProcessor, IDisposable
+public sealed class PaletteRemapProcessor : IConfigurableImageProcessor, IOriginalImageProcessor, IDisposable
 {
     private readonly ProcessorSettings<PaletteRemapOptions> _settings;
     private readonly Lock _mapLock = new();
@@ -27,6 +27,8 @@ public sealed class PaletteRemapProcessor : IConfigurableImageProcessor, IDispos
     public string SettingsId => ProcessorTypeIds.PaletteRemap;
 
     public event EventHandler? SettingsChanged;
+
+    public bool NeedsOriginal => _settings.Current is { MatchColorsIn: PaletteMatching.OriginalImage, HasEffect: true };
 
     public string GetSettingsJson() => _settings.ToJson(ProcessorOptionsJsonContext.Default.PaletteRemapOptions);
 
@@ -55,6 +57,33 @@ public sealed class PaletteRemapProcessor : IConfigurableImageProcessor, IDispos
         var pixels = memory.Span;
         source.CopyTo(pixels);
 
+        if (OriginalToMatch(input, options) is { } original)
+        {
+            RemapByOriginal(original, pixels, buffer, map, cancellationToken);
+        }
+        else
+        {
+            RemapInPlace(pixels, buffer, map, cancellationToken);
+        }
+
+        return input with { Buffer = new ImageBuffer(memory, buffer.Width, buffer.Height, buffer.Stride, buffer.Format) };
+    }
+
+    /// <summary>
+    /// The original, when colours are matched there and it isn't what the image already is. An original of another
+    /// size can't be compared pixel by pixel; that takes a step whose settings changed while this image was being
+    /// processed (it is then made again), or one that moves pixels without saying so. The image so far then has to do.
+    /// </summary>
+    private static ImageBuffer? OriginalToMatch(ProcessedImage input, PaletteRemapOptions options)
+        => options.MatchColorsIn == PaletteMatching.OriginalImage
+            && input.Original is { } original
+            && !ReferenceEquals(original, input.Buffer)
+            && (original.Width, original.Height, original.Format) == (input.Buffer.Width, input.Buffer.Height, input.Buffer.Format)
+                ? original
+                : null;
+
+    private static void RemapInPlace(Span<byte> pixels, ImageBuffer buffer, PaletteMap map, CancellationToken cancellationToken)
+    {
         for (var y = 0; y < buffer.Height; y++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -76,14 +105,52 @@ public sealed class PaletteRemapProcessor : IConfigurableImageProcessor, IDispos
                 pixel[2] = Move(pixel[2], change.X, alpha);
             }
         }
+    }
 
-        return input with { Buffer = new ImageBuffer(memory, buffer.Width, buffer.Height, buffer.Stride, buffer.Format) };
+    /// <summary>
+    /// Takes each pixel back to the original as far as it belongs to what is remapped there, then moves it by what the
+    /// original's colour moves by. Where the image still is the original, this is the same as <see cref="RemapInPlace"/>.
+    /// </summary>
+    private static void RemapByOriginal(
+        ImageBuffer original, Span<byte> pixels, ImageBuffer buffer, PaletteMap map, CancellationToken cancellationToken)
+    {
+        var originals = original.Pixels.Span;
+        for (var y = 0; y < buffer.Height; y++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var row = pixels.Slice(y * buffer.Stride, buffer.Width * 4);
+            var originalRow = originals.Slice(y * original.Stride, buffer.Width * 4);
+            for (var x = 0; x < row.Length; x += 4)
+            {
+                var pixel = row.Slice(x, 4);
+                var from = originalRow.Slice(x, 4);
+                var (alpha, fromAlpha) = (pixel[3], from[3]);
+                if (alpha == 0 || fromAlpha == 0)
+                {
+                    continue;
+                }
+
+                var (red, green, blue) = fromAlpha == 255
+                    ? (from[2], from[1], from[0])
+                    : (Unscale(from[2], fromAlpha), Unscale(from[1], fromAlpha), Unscale(from[0], fromAlpha));
+                var change = map.ChangeOf(red, green, blue);
+                pixel[0] = MoveFrom(pixel[0], blue, change.Z, change.W, alpha);
+                pixel[1] = MoveFrom(pixel[1], green, change.Y, change.W, alpha);
+                pixel[2] = MoveFrom(pixel[2], red, change.X, change.W, alpha);
+            }
+        }
     }
 
     private static byte Unscale(byte value, byte alpha) => (byte)Math.Min(255, ((value * 255) + (alpha / 2)) / alpha);
 
     private static byte Move(byte value, float change, byte alpha)
         => (byte)Math.Clamp(value + (change * alpha / 255f) + 0.5f, 0, alpha);
+
+    private static byte MoveFrom(byte value, byte original, float change, float belongs, byte alpha)
+    {
+        var scale = alpha / 255f;
+        return (byte)Math.Clamp(value + (belongs * ((original * scale) - value)) + (change * scale) + 0.5f, 0, alpha);
+    }
 
     /// <summary>The map for these options, made once and shared by every image rendered with them.</summary>
     private PaletteMap GetMap(PaletteRemapOptions options)

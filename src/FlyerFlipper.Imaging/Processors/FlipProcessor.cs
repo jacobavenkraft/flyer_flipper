@@ -5,7 +5,7 @@ using SkiaSharp;
 namespace FlyerFlipper.Imaging.Processors;
 
 /// <summary>Mirrors images left-to-right and/or top-to-bottom.</summary>
-public sealed class FlipProcessor : IConfigurableImageProcessor, IDisposable
+public sealed class FlipProcessor : IConfigurableImageProcessor, IPixelMovingProcessor, IDisposable
 {
     private readonly ProcessorSettings<FlipOptions> _settings;
 

@@ -55,6 +55,9 @@ public sealed partial class PaletteRemapSettingsViewModel : ObservableObject, ID
     [ObservableProperty]
     private PaletteBrightness _brightness;
 
+    [ObservableProperty]
+    private PaletteMatching _matchColorsIn;
+
     public PaletteRemapSettingsViewModel(ProcessorSettings<PaletteRemapOptions> settings)
     {
         _settings = settings;
@@ -63,6 +66,7 @@ public sealed partial class PaletteRemapSettingsViewModel : ObservableObject, ID
         var current = settings.Current;
         _tolerancePercent = current.TolerancePercent;
         _brightness = current.Brightness;
+        _matchColorsIn = current.MatchColorsIn;
         ShowColors(current);
         _settings.Changed += OnSettingsChanged;
     }
@@ -78,8 +82,15 @@ public sealed partial class PaletteRemapSettingsViewModel : ObservableObject, ID
 
     public bool IsKeepOriginal => Brightness == PaletteBrightness.KeepOriginal;
 
+    public bool IsMatchOriginalImage => MatchColorsIn == PaletteMatching.OriginalImage;
+
+    public bool IsMatchImageSoFar => MatchColorsIn == PaletteMatching.ImageSoFar;
+
     [RelayCommand]
     private void SetBrightness(PaletteBrightness brightness) => Brightness = brightness;
+
+    [RelayCommand]
+    private void SetMatchColorsIn(PaletteMatching matching) => MatchColorsIn = matching;
 
     /// <summary>Adds a row that changes nothing until its colours are picked.</summary>
     [RelayCommand]
@@ -103,6 +114,13 @@ public sealed partial class PaletteRemapSettingsViewModel : ObservableObject, ID
     {
         OnPropertyChanged(nameof(IsMatchNewColor));
         OnPropertyChanged(nameof(IsKeepOriginal));
+        Apply();
+    }
+
+    partial void OnMatchColorsInChanged(PaletteMatching value)
+    {
+        OnPropertyChanged(nameof(IsMatchOriginalImage));
+        OnPropertyChanged(nameof(IsMatchImageSoFar));
         Apply();
     }
 
@@ -132,7 +150,7 @@ public sealed partial class PaletteRemapSettingsViewModel : ObservableObject, ID
         _applying = true; // the rows already show what is being applied
         try
         {
-            _settings.Update(new PaletteRemapOptions([.. Colors.Select(static c => c.ToEntry())], TolerancePercent, Brightness));
+            _settings.Update(new PaletteRemapOptions([.. Colors.Select(static c => c.ToEntry())], TolerancePercent, Brightness, MatchColorsIn));
         }
         finally
         {
@@ -154,6 +172,7 @@ public sealed partial class PaletteRemapSettingsViewModel : ObservableObject, ID
         {
             TolerancePercent = options.TolerancePercent;
             Brightness = options.Brightness;
+            MatchColorsIn = options.MatchColorsIn;
             ShowColors(options);
         }
         finally

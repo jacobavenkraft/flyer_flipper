@@ -58,15 +58,40 @@ public sealed class ImageProcessingPipeline : IImageProcessingPipeline, IDisposa
         // (decision 32b). Read once into a local; never index the field inside the loop.
         var processors = CurrentProcessors;
         var current = input;
-        foreach (var processor in processors)
+
+        // The original goes along up to the last step that needs it (decision 36c). It is the image's own buffer until
+        // a step changes colours, so it costs nothing before that.
+        var lastUser = Array.FindLastIndex(processors, static p => p is IOriginalImageProcessor { NeedsOriginal: true });
+        var original = input.Buffer;
+
+        for (var i = 0; i < processors.Length; i++)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            current = processor.Process(current, cancellationToken)
-                ?? throw new InvalidOperationException($"{processor.GetType().Name} returned no image.");
+            var processor = processors[i];
+            var before = current.Buffer;
+            var needsOriginal = i <= lastUser && processor is IOriginalImageProcessor;
+            current = Run(processor, needsOriginal ? current with { Original = original } : current, cancellationToken);
+            if (needsOriginal)
+            {
+                current = current with { Original = null };
+            }
+
+            if (i < lastUser && processor is IPixelMovingProcessor)
+            {
+                original = ReferenceEquals(original, before)
+                    ? current.Buffer
+                    : Run(processor, current with { Buffer = original }, cancellationToken).Buffer;
+            }
         }
 
         cancellationToken.ThrowIfCancellationRequested();
         return current;
+    }
+
+    private static ProcessedImage Run(IImageProcessor processor, ProcessedImage input, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return processor.Process(input, cancellationToken)
+            ?? throw new InvalidOperationException($"{processor.GetType().Name} returned no image.");
     }
 
     private IImageProcessor[] Snapshot()

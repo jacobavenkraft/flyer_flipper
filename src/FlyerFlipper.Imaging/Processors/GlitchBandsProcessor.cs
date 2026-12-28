@@ -14,7 +14,7 @@ namespace FlyerFlipper.Imaging.Processors;
 /// of different alpha. The output takes the largest of the three alphas: every colour is then still within its
 /// alpha, and the coloured fringes show beside a transparent area instead of vanishing.
 /// </remarks>
-public sealed class GlitchBandsProcessor : IConfigurableImageProcessor, IDisposable
+public sealed class GlitchBandsProcessor : IConfigurableImageProcessor, IPixelMovingProcessor, IDisposable
 {
     private readonly ProcessorSettings<GlitchBandsOptions> _settings;
     private GlitchBandsOptions _lastSeen;

@@ -5,7 +5,7 @@ using SkiaSharp;
 namespace FlyerFlipper.Imaging.Processors;
 
 /// <summary>Turns images by a quarter-turn multiple, clockwise.</summary>
-public sealed class RotateProcessor : IConfigurableImageProcessor, IDisposable
+public sealed class RotateProcessor : IConfigurableImageProcessor, IPixelMovingProcessor, IDisposable
 {
     private readonly ProcessorSettings<RotateOptions> _settings;
 

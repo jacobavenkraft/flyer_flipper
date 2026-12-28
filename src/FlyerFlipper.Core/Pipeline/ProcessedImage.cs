@@ -21,6 +21,13 @@ public sealed record ProcessedImage
 
     public IReadOnlyDictionary<string, string> Metadata { get; init; }
 
+    /// <summary>
+    /// The image as decoded, with only the steps so far that move pixels applied to it, so that it lines up with
+    /// <see cref="Buffer"/>. The same buffer while no step has changed any colours. Only set for a processor that asks
+    /// for it (<see cref="IOriginalImageProcessor"/>); null otherwise.
+    /// </summary>
+    public ImageBuffer? Original { get; init; }
+
     /// <summary>Starts a pipeline run from a decoded image, recording where it came from.</summary>
     public static ProcessedImage FromSource(SourceImage source)
     {

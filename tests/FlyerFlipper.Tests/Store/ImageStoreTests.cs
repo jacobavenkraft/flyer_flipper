@@ -263,7 +263,9 @@ public class ImageStoreTests
         await f.AllThumbnailsSettledAsync();
 
         f.Viewport.ShowSingle(1);
-        await SingleThreadedContext.WaitUntilAsync(() => f.Store.GetFullImage(1).State == ImageLoadState.Failed);
+        // Its neighbours load at the same time, and can finish after it.
+        await SingleThreadedContext.WaitUntilAsync(
+            () => f.Store.GetFullImage(1).State == ImageLoadState.Failed && f.Store.GetFullImage(2).State == ImageLoadState.Ready);
 
         Assert.Equal(ImageLoadState.Failed, f.Store.GetThumbnail(1).State);
         Assert.Contains("image01.png", f.Store.GetThumbnail(1).Error);
@@ -488,9 +490,10 @@ public class ImageStoreTests
 
         f.Loader.Open(images[1]);
         await SingleThreadedContext.WaitUntilAsync(() => f.Store.GetFullImage(1) is { State: ImageLoadState.Ready, Image.Width: 21 });
-        await f.AllThumbnailsSettledAsync();
         Assert.True(displayed.IsDisposed);
-        Assert.All(Enumerable.Range(0, 4), i => Assert.Equal(21, f.Store.GetThumbnail(i).Image!.Width));
+
+        // Old thumbnails stay ready until they are replaced, so wait for the new ones themselves.
+        await SingleThreadedContext.WaitUntilAsync(() => Enumerable.Range(0, 4).All(i => f.Store.GetThumbnail(i).Image?.Width == 21));
     });
 
     [Fact]

@@ -22,7 +22,7 @@ namespace FlyerFlipper.Imaging.Processors;
 /// bleed colour out of transparent pixels.
 /// </para>
 /// </remarks>
-public sealed class WarpProcessor : IConfigurableImageProcessor, IDisposable
+public sealed class WarpProcessor : IConfigurableImageProcessor, IPixelMovingProcessor, IDisposable
 {
     private readonly ProcessorSettings<WarpOptions> _settings;
     private WarpOptions _lastSeen;

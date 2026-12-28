@@ -6,7 +6,9 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using FlyerFlipper.Core.Layout;
 using FlyerFlipper.Core.Processors;
+using FlyerFlipper.UI.Views.Processors;
 
 namespace FlyerFlipper.Tests.Headless;
 
@@ -617,6 +619,8 @@ public class PipelineListUiTests
 
         Click(window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "AddColorButton"));
         Click(window.GetVisualDescendants().OfType<RadioButton>().Single(r => Equals(r.Content, "Keep original")));
+        Click(window.GetVisualDescendants().OfType<RadioButton>().Single(r => Equals(r.Content, "Image so far")));
+        Assert.Equal(PaletteMatching.ImageSoFar, app.PaletteRemapSettings.Current.MatchColorsIn);
         Assert.Equal(new PaletteEntry(new RgbColor(128, 128, 128)), app.PaletteRemapSettings.Current.Colors[2]);
         Assert.Equal(PaletteBrightness.KeepOriginal, app.PaletteRemapSettings.Current.Brightness);
 
@@ -626,6 +630,7 @@ public class PipelineListUiTests
         Assert.Equal(Color.FromRgb(1, 2, 3), Assert.Single(Pickers("source")).Color);
         Assert.Equal(33, window.GetVisualDescendants().OfType<NumericUpDown>().Single(n => n.Name == "ToleranceInput").Value);
         Assert.True(window.GetVisualDescendants().OfType<RadioButton>().Single(r => Equals(r.Content, "Match new colour")).IsChecked);
+        Assert.True(window.GetVisualDescendants().OfType<RadioButton>().Single(r => Equals(r.Content, "Original image")).IsChecked);
 
         ColorPicker[] Pickers(string name)
             => [.. window.GetVisualDescendants().OfType<ColorPicker>().Where(p => p.Classes.Contains(name))];
@@ -691,6 +696,21 @@ public class PipelineListUiTests
 
         Assert.Equal(1, changes);
         Assert.Equal(new RgbColor(5, 5, 5), app.PaletteRemapSettings.Current.Colors[0].Target);
+    }
+
+    [AvaloniaFact]
+    public void PaletteRemapOptions_AllFitInTheNarrowSidePanel()
+    {
+        using var app = new AppHarness();
+        app.Layout.SetOrientation(LayoutOrientation.Horizontal);
+        var window = app.ShowWindow();
+        app.PipelineList.AddOptions.Single(o => o.Name == "Palette remap").Command.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+
+        var view = window.GetVisualDescendants().OfType<PaletteRemapSettingsView>().Single();
+        var options = view.GetVisualDescendants().OfType<RadioButton>().ToArray();
+        Assert.Equal(4, options.Length);
+        Assert.All(options, o => Assert.InRange(o.TranslatePoint(new Point(o.Bounds.Width, 0), view)!.Value.X, 0, view.Bounds.Width));
     }
 
     [AvaloniaFact]

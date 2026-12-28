@@ -9,7 +9,7 @@ namespace FlyerFlipper.Imaging.Processors;
 /// Shrinks images to fit inside the configured maximum width × height, keeping aspect
 /// ratio. Images already inside the box pass through unchanged (never enlarged).
 /// </summary>
-public sealed class ResizeProcessor : IConfigurableImageProcessor, IDisposable
+public sealed class ResizeProcessor : IConfigurableImageProcessor, IPixelMovingProcessor, IDisposable
 {
     private readonly ProcessorSettings<ResizeOptions> _settings;
 

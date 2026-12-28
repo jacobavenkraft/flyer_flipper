@@ -10,7 +10,7 @@ namespace FlyerFlipper.Imaging.Processors;
 /// Blocks always copy from the input, never from each other, and the piece they copy stays where it was, so
 /// nothing leaves a hole. Whole pixels are copied, alpha included. Where blocks overlap, the later one shows.
 /// </remarks>
-public sealed class BlockDisplacementProcessor : IConfigurableImageProcessor, IDisposable
+public sealed class BlockDisplacementProcessor : IConfigurableImageProcessor, IPixelMovingProcessor, IDisposable
 {
     /// <summary>
     /// Blocks covering the image this many times over leave practically nothing uncovered (about one pixel in
