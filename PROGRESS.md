@@ -54,7 +54,8 @@ publish clean.
 **Slice 23c (Block displacement processor, decision 35): APPROVED by the user 2026-12-27; committed (69ae3ee).** Suite at **978/978** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 23c section at the end.
 **Slice 24a (Palette remap with a fixed palette, decision 36): DONE — approved 2026-12-28** (commit `8239058`). See the Slice 24a section at the end.
 **Saving edits that change no output (fix before 24b): DONE** (commit `9515d7d`; the user went on to 24b).
-**Slice 24b (matching colours in the original image): DONE — approved 2026-12-28** (commit `64ee096`). Next: 24c (design to be agreed first). See the Slice 24b section at the end.
+**Slice 24b (matching colours in the original image): DONE — approved 2026-12-28** (commit `64ee096`). See the Slice 24b section at the end.
+**Slice 24c (detecting colours, adjusting them per image): BUILT — awaiting the user's check; not committed.** Next after approval: 24d (last of the palette remap). See the Slice 24c section at the end.
 **Old open items closed (user, 2026-12-19)** — every leftover unticked box from Slices 7–13 is ticked, each with its reason. One change came out of it, **approved by the user 2026-12-26**: the main window is no longer hidden while its position is restored **on Windows** (`WindowPlacementTracker`: `hideWhileRestoring` = `!OperatingSystem.IsWindows()`). Windows honours the pre-show position, so the ~150 ms hide only delayed the window; Linux keeps it, and the user confirmed the Linux startup jump is gone. The restore check still runs everywhere. Dialogs were already shown at once on Windows. Suite **841/841** on Windows and WSL. *Manual check:* on Windows the window appears at once in its saved place (and maximized when saved so), with no blank moment.
 **Raised once the Slice 18 series was finished (user, 2026-12-12) — both settled:** thumbnails by the 2026-12-13 investigation (as designed; cap settable in `settings.json`), export by Slice 19 (parallel Export All). See PLAN.md "After Slice 18":
 1. **Thumbnails processed far beyond what is visible.** At startup, and again every time the processors change, 1800+ thumbnails seem to be processed, though the grid is virtualized. Expected: only the visible page, plus perhaps a page or two above and below.
@@ -2724,3 +2725,20 @@ PLAN.md's Slice 24b section has the rules.
 - The radio button rows wrap: in the 300 px side panel their second option was cut off (Brightness since 24a).
 - `ImageStoreTests.SettingsChange_InSingleMode_…` failed once: a race in the test, which waited for "ready" thumbnails while
   old ones stay ready until replaced. It now waits for the new ones. `DecodeFailure_…` had a similar race (a neighbour still loading), also fixed.
+
+## Slice 24c — Detecting colours, and adjusting them per image (BUILT 2026-12-28 — awaiting the user's check, not committed)
+
+PLAN.md's Slice 24c section has the rules the user agreed to.
+- **Core:** `IPaletteDetector` (`Detect`, and `Match`, which pairs listed with detected colours), used by both the button and
+  the per-image mode so that they agree. `ICurrentImagePalette` / `CurrentImagePalette` detects in the image being viewed,
+  run through the steps above the remap when **Match colours in** is *Image so far*. `PaletteSource` on the options.
+- **Imaging:** `PaletteDetector` averages the image down to 128 px, so thumbnails and full images agree (tested: within a
+  level or two), then repeatedly takes the most prominent colour and sets aside all it accounts for.
+  `PaletteMap.CreateFor` fills only the grid points one image needs, in pooled memory (no gen 2 collections).
+- **DI:** `AddProcessorType` and `AddProcessorControl` have an overload whose registration resolves a service and passes it
+  on; `IServiceProvider` stays inside the registration methods (the user's rule).
+- Per-image mode costs roughly 15 ms more per thumbnail and 70 ms more for a 12-megapixel image than *Fixed*.
+- **Older bug found while checking, fixed here:** in a folder with no more images than thumbnail workers, the grid could show
+  "loading" forever. The grid reports its visible range while the store resets, which starts a thumbnail pass; the store then
+  cancelled that pass and started another, which saw every image as already being made and quit. It now keeps the first pass
+  (`ImageStore.OnCatalogImagesChanged`). Seen in the real app by starting it with a saved folder of four images.

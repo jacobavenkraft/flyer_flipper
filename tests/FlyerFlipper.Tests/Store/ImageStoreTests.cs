@@ -253,6 +253,19 @@ public class ImageStoreTests
         Assert.Equal(1, f.Loader.Started(images[5]));
     });
 
+    /// <summary>As the grid does. With no more images than workers, all are under way before the store starts its own pass.</summary>
+    [Fact]
+    public void ASmallFolder_WhoseVisibleRangeIsReportedDuringTheReset_GetsItsThumbnails() => SingleThreadedContext.Run(async () =>
+    {
+        using var f = new Fixture(maxConcurrentThumbnails: 4);
+        f.Store.ImagesReset += (_, _) => f.Store.SetVisibleRange(0, 1);
+
+        await f.LoadFolderAsync(2);
+        await f.AllThumbnailsSettledAsync();
+
+        Assert.All(Enumerable.Range(0, 2), i => Assert.Equal(ImageLoadState.Ready, f.Store.GetThumbnail(i).State));
+    });
+
     [Fact]
     public void DecodeFailure_MarksThumbnailAndFullImageFailed() => SingleThreadedContext.Run(async () =>
     {

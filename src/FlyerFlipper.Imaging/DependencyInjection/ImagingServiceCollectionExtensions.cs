@@ -23,6 +23,7 @@ public static class ImagingServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddBuiltInProcessorTypes(this IServiceCollection services)
     {
+        services.AddSingleton<IPaletteDetector, PaletteDetector>();
         services.AddProcessorType<ChannelMapOptions>(ProcessorTypeIds.ChannelMap, "Channels", static () => new(), static s => new ChannelMapProcessor(s));
         services.AddProcessorType<InvertOptions>(ProcessorTypeIds.Invert, "Invert", static () => new(), static s => new InvertProcessor(s));
         services.AddProcessorType<GrayscaleOptions>(ProcessorTypeIds.Grayscale, "Grayscale", static () => new(), static s => new GrayscaleProcessor(s));
@@ -33,7 +34,11 @@ public static class ImagingServiceCollectionExtensions
         services.AddProcessorType<GrainOptions>(ProcessorTypeIds.Grain, "Grain", static () => new(), static s => new GrainProcessor(s));
         services.AddProcessorType<GlitchBandsOptions>(ProcessorTypeIds.GlitchBands, "Glitch bands", static () => new(), static s => new GlitchBandsProcessor(s));
         services.AddProcessorType<BlockDisplacementOptions>(ProcessorTypeIds.BlockDisplacement, "Block displacement", static () => new(), static s => new BlockDisplacementProcessor(s));
-        services.AddProcessorType<PaletteRemapOptions>(ProcessorTypeIds.PaletteRemap, "Palette remap", static () => new(), static s => new PaletteRemapProcessor(s));
+        services.AddProcessorType<PaletteRemapOptions>(ProcessorTypeIds.PaletteRemap, "Palette remap", static () => new(), static sp =>
+        {
+            var detector = sp.GetRequiredService<IPaletteDetector>();
+            return s => new PaletteRemapProcessor(s, detector);
+        });
         return services;
     }
 
@@ -45,5 +50,15 @@ public static class ImagingServiceCollectionExtensions
         Func<TOptions> defaults,
         Func<ProcessorSettings<TOptions>, IConfigurableImageProcessor> create)
         where TOptions : class
-        => services.AddSingleton<IProcessorType>(_ => new ProcessorType<TOptions>(typeId, displayName, defaults, create));
+        => services.AddProcessorType(typeId, displayName, defaults, _ => create);
+
+    /// <summary>For a processor that needs a service: <paramref name="resolve"/> gets it and passes it on.</summary>
+    private static void AddProcessorType<TOptions>(
+        this IServiceCollection services,
+        string typeId,
+        string displayName,
+        Func<TOptions> defaults,
+        Func<IServiceProvider, Func<ProcessorSettings<TOptions>, IConfigurableImageProcessor>> resolve)
+        where TOptions : class
+        => services.AddSingleton<IProcessorType>(sp => new ProcessorType<TOptions>(typeId, displayName, defaults, resolve(sp)));
 }

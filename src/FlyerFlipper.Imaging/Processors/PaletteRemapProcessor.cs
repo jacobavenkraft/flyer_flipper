@@ -12,14 +12,16 @@ namespace FlyerFlipper.Imaging.Processors;
 public sealed class PaletteRemapProcessor : IConfigurableImageProcessor, IOriginalImageProcessor, IDisposable
 {
     private readonly ProcessorSettings<PaletteRemapOptions> _settings;
+    private readonly IPaletteDetector _detector;
     private readonly Lock _mapLock = new();
     private PaletteRemapOptions _lastSeen;
     private PaletteRemapOptions? _mapOptions;
     private PaletteMap? _map;
 
-    public PaletteRemapProcessor(ProcessorSettings<PaletteRemapOptions> settings)
+    public PaletteRemapProcessor(ProcessorSettings<PaletteRemapOptions> settings, IPaletteDetector detector)
     {
         _settings = settings;
+        _detector = detector;
         _lastSeen = settings.Current.WithoutUnusedColors();
         _settings.Changed += OnSettingsChanged;
     }
@@ -50,14 +52,41 @@ public sealed class PaletteRemapProcessor : IConfigurableImageProcessor, IOrigin
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        var map = GetMap(options);
+        var original = OriginalToMatch(input, options);
+        if (options.SourcePalette == PaletteSource.Fixed)
+        {
+            return Remap(input, original, GetMap(options), cancellationToken);
+        }
 
+        var lookedAt = original ?? buffer;
+        var adjusted = AdjustTo(lookedAt, options);
+        if (!adjusted.HasEffect)
+        {
+            return input; // the image already has the new colours
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        using var map = PaletteMap.CreateFor(lookedAt, adjusted);
+        return Remap(input, original, map, cancellationToken);
+    }
+
+    /// <summary>The listed colours replaced by the image's own main colours they stand for.</summary>
+    private PaletteRemapOptions AdjustTo(ImageBuffer image, PaletteRemapOptions options)
+    {
+        var detected = _detector.Detect(image);
+        var matches = _detector.Match([.. options.Colors.Select(static c => c.Source)], detected);
+        return options.WithColors([.. options.Colors.Select((c, i) => matches[i] < 0 ? c : new PaletteEntry(detected[matches[i]], c.Target, c.Keep))]);
+    }
+
+    private static ProcessedImage Remap(ProcessedImage input, ImageBuffer? original, PaletteMap map, CancellationToken cancellationToken)
+    {
+        var buffer = input.Buffer;
         var source = buffer.Pixels.Span;
         var memory = PixelMemory.Allocate(source.Length);
         var pixels = memory.Span;
         source.CopyTo(pixels);
 
-        if (OriginalToMatch(input, options) is { } original)
+        if (original is not null)
         {
             RemapByOriginal(original, pixels, buffer, map, cancellationToken);
         }
@@ -97,9 +126,8 @@ public sealed class PaletteRemapProcessor : IConfigurableImageProcessor, IOrigin
                     continue;
                 }
 
-                var change = alpha == 255
-                    ? map.ChangeOf(pixel[2], pixel[1], pixel[0])
-                    : map.ChangeOf(Unscale(pixel[2], alpha), Unscale(pixel[1], alpha), Unscale(pixel[0], alpha));
+                var change = map.ChangeOf(
+                    PaletteMap.Unscale(pixel[2], alpha), PaletteMap.Unscale(pixel[1], alpha), PaletteMap.Unscale(pixel[0], alpha));
                 pixel[0] = Move(pixel[0], change.Z, alpha);
                 pixel[1] = Move(pixel[1], change.Y, alpha);
                 pixel[2] = Move(pixel[2], change.X, alpha);
@@ -130,9 +158,8 @@ public sealed class PaletteRemapProcessor : IConfigurableImageProcessor, IOrigin
                     continue;
                 }
 
-                var (red, green, blue) = fromAlpha == 255
-                    ? (from[2], from[1], from[0])
-                    : (Unscale(from[2], fromAlpha), Unscale(from[1], fromAlpha), Unscale(from[0], fromAlpha));
+                var (red, green, blue) = (
+                    PaletteMap.Unscale(from[2], fromAlpha), PaletteMap.Unscale(from[1], fromAlpha), PaletteMap.Unscale(from[0], fromAlpha));
                 var change = map.ChangeOf(red, green, blue);
                 pixel[0] = MoveFrom(pixel[0], blue, change.Z, change.W, alpha);
                 pixel[1] = MoveFrom(pixel[1], green, change.Y, change.W, alpha);
@@ -140,8 +167,6 @@ public sealed class PaletteRemapProcessor : IConfigurableImageProcessor, IOrigin
             }
         }
     }
-
-    private static byte Unscale(byte value, byte alpha) => (byte)Math.Min(255, ((value * 255) + (alpha / 2)) / alpha);
 
     private static byte Move(byte value, float change, byte alpha)
         => (byte)Math.Clamp(value + (change * alpha / 255f) + 0.5f, 0, alpha);

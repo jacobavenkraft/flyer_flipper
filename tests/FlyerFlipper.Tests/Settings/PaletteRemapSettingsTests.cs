@@ -13,7 +13,7 @@ public class PaletteRemapSettingsTests
     [Fact]
     public void SettingsId_IsStable()
     {
-        using var processor = new PaletteRemapProcessor(new ProcessorSettings<PaletteRemapOptions>(new PaletteRemapOptions()));
+        using var processor = new PaletteRemapProcessor(new ProcessorSettings<PaletteRemapOptions>(new PaletteRemapOptions()), new PaletteDetector());
 
         // Changing this orphans users' saved settings.
         Assert.Equal("flyerflipper.paletteremap", processor.SettingsId);
@@ -22,16 +22,16 @@ public class PaletteRemapSettingsTests
     [Fact]
     public void JsonRoundTrip()
     {
-        var options = new PaletteRemapOptions([new(Red, Blue), new(new RgbColor(1, 2, 3)), new(Blue, Red, keep: true)], 22.5, PaletteBrightness.KeepOriginal, PaletteMatching.ImageSoFar);
-        using var from = new PaletteRemapProcessor(new ProcessorSettings<PaletteRemapOptions>(options));
+        var options = new PaletteRemapOptions([new(Red, Blue), new(new RgbColor(1, 2, 3)), new(Blue, Red, keep: true)], 22.5, PaletteBrightness.KeepOriginal, PaletteMatching.ImageSoFar, PaletteSource.AdjustPerImage);
+        using var from = new PaletteRemapProcessor(new ProcessorSettings<PaletteRemapOptions>(options), new PaletteDetector());
         var target = new ProcessorSettings<PaletteRemapOptions>(new PaletteRemapOptions());
-        using var to = new PaletteRemapProcessor(target);
+        using var to = new PaletteRemapProcessor(target, new PaletteDetector());
 
         var json = from.GetSettingsJson();
         using var document = JsonDocument.Parse(json);
 
         Assert.Equal(
-            ["brightness", "colors", "matchColorsIn", "tolerancePercent"],
+            ["brightness", "colors", "matchColorsIn", "sourcePalette", "tolerancePercent"],
             document.RootElement.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
         var colors = document.RootElement.GetProperty("colors");
         Assert.Equal(("#C81020", "#1850D0"), (colors[0].GetProperty("source").GetString(), colors[0].GetProperty("target").GetString()));
@@ -47,21 +47,22 @@ public class PaletteRemapSettingsTests
     public void StepsSavedBeforeKeepWasItsOwnValue_StillLoad()
     {
         var settings = new ProcessorSettings<PaletteRemapOptions>(new PaletteRemapOptions([]));
-        using var processor = new PaletteRemapProcessor(settings);
+        using var processor = new PaletteRemapProcessor(settings, new PaletteDetector());
 
         Assert.True(processor.TryApplySettingsJson(
             """{"colors":[{"source":"#C81020","target":"#1850D0"},{"source":"#000000","target":null}]}"""));
 
         Assert.Equal([new(Red, Blue), new(new RgbColor(0, 0, 0))], settings.Current.Colors);
         Assert.Equal([false, true], settings.Current.Colors.Select(c => c.Keep));
-        Assert.Equal(PaletteMatching.OriginalImage, settings.Current.MatchColorsIn); // nor did they have this one
+        Assert.Equal(PaletteMatching.OriginalImage, settings.Current.MatchColorsIn); // nor did they have these
+        Assert.Equal(PaletteSource.Fixed, settings.Current.SourcePalette);
     }
 
     [Fact]
     public void MissingJsonProperties_TakeTheirDefaults_ButAnEmptyListStaysEmpty()
     {
         var settings = new ProcessorSettings<PaletteRemapOptions>(new PaletteRemapOptions([], 90, PaletteBrightness.KeepOriginal));
-        using var processor = new PaletteRemapProcessor(settings);
+        using var processor = new PaletteRemapProcessor(settings, new PaletteDetector());
 
         Assert.True(processor.TryApplySettingsJson("""{"tolerancePercent":5}"""));
         Assert.Equal(new PaletteRemapOptions(PaletteRemapOptions.DefaultColors, 5, PaletteBrightness.MatchNewColor), settings.Current);
@@ -78,6 +79,8 @@ public class PaletteRemapSettingsTests
     [InlineData("""{"brightness":7}""")]
     [InlineData("""{"matchColorsIn":"Elsewhere"}""")]
     [InlineData("""{"matchColorsIn":7}""")]
+    [InlineData("""{"sourcePalette":"Guess"}""")]
+    [InlineData("""{"sourcePalette":7}""")]
     [InlineData("""{"colors":[null]}""")]
     [InlineData("""{"colors":[{"target":"#000000"}]}""")]
     [InlineData("""{"colors":[{"source":"red"}]}""")]
@@ -87,7 +90,7 @@ public class PaletteRemapSettingsTests
     {
         var original = new PaletteRemapOptions([new(Blue, Red)], 8);
         var settings = new ProcessorSettings<PaletteRemapOptions>(original);
-        using var processor = new PaletteRemapProcessor(settings);
+        using var processor = new PaletteRemapProcessor(settings, new PaletteDetector());
 
         Assert.False(processor.TryApplySettingsJson(json));
 

@@ -112,7 +112,9 @@ public sealed class ImageStore<TImage> : IImageStore<TImage>, IDisposable
             DisposeImage(entry.Full.Image);
         }
 
-        StartThumbnailPass(_session);
+        // Not StartThumbnailPass: the grid may have started this session's pass above, by reporting what is visible.
+        // Cancelling that would strand the thumbnails it is making, as the new pass sees them as being made already.
+        PumpThumbnails(_session);
         UpdateWindow();
     }
 

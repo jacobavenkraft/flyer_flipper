@@ -1,7 +1,9 @@
+using FlyerFlipper.Core.Processors;
 using FlyerFlipper.Tests.TestSupport;
 using FlyerFlipper.UI.DependencyInjection;
 using FlyerFlipper.UI.Processors;
 using Microsoft.Extensions.DependencyInjection;
+using Moq;
 
 namespace FlyerFlipper.Tests.Pipeline;
 
@@ -11,7 +13,11 @@ public class ProcessorControlRegistrationTests
     [Fact]
     public void AddFlyerFlipperUi_RegistersOneControlProviderForEveryBuiltInType()
     {
-        using var services = new ServiceCollection().AddFlyerFlipperUi().BuildServiceProvider();
+        using var services = new ServiceCollection()
+            .AddFlyerFlipperUi()
+            .AddSingleton(Mock.Of<ICurrentImagePalette>()) // the app's and the Imaging project's part
+            .AddSingleton(Mock.Of<IPaletteDetector>())
+            .BuildServiceProvider();
 
         var provided = services.GetServices<IProcessorControlProvider>().Select(p => p.TypeId);
 

@@ -587,9 +587,23 @@ steps did. A blend of a remapped and a kept colour leans on the original only wh
 colours in** between both settings; add Warp or Glitch bands between them; try two Palette remap steps; compare an export
 with the preview; restart and see the setting come back; look at the panel in both layouts.
 
-### Slices 24c–24d — rest of the palette remap (decision 36; not started)
+### Slice 24c — Detecting colours, and adjusting them per image (decision 36b)
 
-- **24c:** **Detect from this image**, and the *detected per image* mode.
+Agreed by the user 2026-12-28:
+- **Detect from this image** lists up to six main colours of the current image (single view's, or the selected one in the
+  grid; greyed out without images). It looks at whichever image **Match colours in** selects. Shades, tints and blends count
+  as their colour; colours covering under about 1% are left out. A row whose colour is still there keeps its new colour and
+  **Keep**; one whose colour isn't is removed; newly found colours start on **Keep**.
+- **Source palette:** *Fixed* (default) or *Adjust per image*: each listed colour becomes the image's closest main colour of
+  a similar hue (black, greys and white: of similar brightness). Without a match the listed colour is used. The panel keeps
+  showing the listed colours.
+
+*Manual check (STOP — wait for user):* Detect on several real flyers, in the grid and in single view; pick new colours, then
+Detect on another flyer and see the matching rows stay; switch to *Adjust per image* on a folder whose reds differ; compare
+thumbnails with single view and an export with the preview; restart; look at the panel in both layouts.
+
+### Slice 24d — rest of the palette remap (decision 36; not started)
+
 - **24d:** **Scan images** and the *averaged across all images* mode, with ranges.
 
 *Implementation notes (mine):* detection and scanning look at whichever image **Match colours in** selects, on a small copy

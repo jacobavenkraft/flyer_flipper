@@ -73,12 +73,23 @@ public static class UiServiceCollectionExtensions
         services.AddProcessorControl<GrainOptions>(ProcessorTypeIds.Grain, static s => new GrainSettingsView { DataContext = new GrainSettingsViewModel(s) });
         services.AddProcessorControl<GlitchBandsOptions>(ProcessorTypeIds.GlitchBands, static s => new GlitchBandsSettingsView { DataContext = new GlitchBandsSettingsViewModel(s) });
         services.AddProcessorControl<BlockDisplacementOptions>(ProcessorTypeIds.BlockDisplacement, static s => new BlockDisplacementSettingsView { DataContext = new BlockDisplacementSettingsViewModel(s) });
-        services.AddProcessorControl<PaletteRemapOptions>(ProcessorTypeIds.PaletteRemap, static s => new PaletteRemapSettingsView { DataContext = new PaletteRemapSettingsViewModel(s) });
+        services.AddProcessorControl<PaletteRemapOptions>(ProcessorTypeIds.PaletteRemap, static sp =>
+        {
+            var currentImage = sp.GetRequiredService<ICurrentImagePalette>();
+            var detector = sp.GetRequiredService<IPaletteDetector>();
+            return s => new PaletteRemapSettingsView { DataContext = new PaletteRemapSettingsViewModel(s, currentImage, detector) };
+        });
         return services;
     }
 
     private static void AddProcessorControl<TOptions>(
         this IServiceCollection services, string typeId, Func<ProcessorSettings<TOptions>, Control> create)
         where TOptions : class
-        => services.AddSingleton<IProcessorControlProvider>(_ => new ProcessorControlProvider<TOptions>(typeId, create));
+        => services.AddProcessorControl<TOptions>(typeId, _ => create);
+
+    /// <summary>For a control that needs a service: <paramref name="resolve"/> gets it and passes it on.</summary>
+    private static void AddProcessorControl<TOptions>(
+        this IServiceCollection services, string typeId, Func<IServiceProvider, Func<ProcessorSettings<TOptions>, Control>> resolve)
+        where TOptions : class
+        => services.AddSingleton<IProcessorControlProvider>(sp => new ProcessorControlProvider<TOptions>(typeId, resolve(sp)));
 }

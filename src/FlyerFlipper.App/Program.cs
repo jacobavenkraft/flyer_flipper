@@ -43,6 +43,7 @@ internal static class Program
         // IImageProcessors are fixed stages run after the steps.
         builder.Services.AddSingleton(static sp => new PipelineSteps(sp.GetServices<IProcessorType>(), DefaultPipeline.TypeIds));
         builder.Services.AddSingleton<PipelinePresets>();
+        builder.Services.AddSingleton<ICurrentImagePalette, CurrentImagePalette>();
         builder.Services.AddSingleton<IImageProcessingPipeline>(static sp => new ImageProcessingPipeline(
             sp.GetRequiredService<PipelineSteps>(), sp.GetServices<IImageProcessor>()));
 

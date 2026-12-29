@@ -55,8 +55,13 @@ public sealed class ImageProcessingPipeline : IImageProcessingPipeline, IDisposa
         ArgumentNullException.ThrowIfNull(input);
 
         // One snapshot for the whole image, so a list change part way through cannot mix two pipelines
-        // (decision 32b). Read once into a local; never index the field inside the loop.
-        var processors = CurrentProcessors;
+        // (decision 32b). Read once; never index the field inside the loop.
+        return Run(CurrentProcessors, input, cancellationToken);
+    }
+
+    /// <summary>Runs the given processors in order, as <see cref="Process"/> does with the pipeline's own.</summary>
+    internal static ProcessedImage Run(IImageProcessor[] processors, ProcessedImage input, CancellationToken cancellationToken)
+    {
         var current = input;
 
         // The original goes along up to the last step that needs it (decision 36c). It is the image's own buffer until

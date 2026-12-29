@@ -1,6 +1,8 @@
+using System.Buffers;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using FlyerFlipper.Core.Imaging;
 using FlyerFlipper.Core.Processors;
 
 namespace FlyerFlipper.Imaging.Processors;
@@ -32,7 +34,7 @@ namespace FlyerFlipper.Imaging.Processors;
 /// are matched in the original image, to choose between that and what earlier steps made of the pixel.
 /// </para>
 /// </remarks>
-internal sealed class PaletteMap
+internal sealed class PaletteMap : IDisposable
 {
     /// <summary>Grid points per channel.</summary>
     private const int Size = 65;
@@ -72,7 +74,9 @@ internal sealed class PaletteMap
     /// <summary>Red, green and blue changes, in byte steps, for each grid point, and how far it belongs (0 to 1).</summary>
     private readonly Vector4[] _changes;
 
-    private PaletteMap(Vector4[] changes) => _changes = changes;
+    private readonly bool _isRented;
+
+    private PaletteMap(Vector4[] changes, bool isRented = false) => (_changes, _isRented) = (changes, isRented);
 
     /// <summary>A theme colour and how far it moves, both in sRGB from 0 to 1.</summary>
     private readonly record struct Anchor(Rgb Color, Rgb Move)
@@ -104,16 +108,94 @@ internal sealed class PaletteMap
         public OkLab ToLab() => OkLab.FromSrgb(R, G, B);
     }
 
+    /// <summary>A map for every colour, to keep and use for any image.</summary>
     public static PaletteMap Create(PaletteRemapOptions options)
     {
-        var anchors = CreateAnchors(options);
         var changes = new Vector4[Size * Size * Size];
+        Fill(changes, options, isNeeded: null);
+        return new PaletteMap(changes);
+    }
+
+    /// <summary>
+    /// A map for the colours of one image only, which is far less work for a small one. Its memory is reused after
+    /// <see cref="Dispose"/>, so a folder's worth of images doesn't each leave megabytes for the garbage collector.
+    /// </summary>
+    public static PaletteMap CreateFor(ImageBuffer image, PaletteRemapOptions options)
+    {
+        const int Points = Size * Size * Size;
+        var isNeeded = ArrayPool<bool>.Shared.Rent(Points);
+        try
+        {
+            Array.Clear(isNeeded);
+            MarkNeeded(image, isNeeded);
+            var changes = ArrayPool<Vector4>.Shared.Rent(Points);
+            Fill(changes, options, isNeeded);
+            return new PaletteMap(changes, isRented: true);
+        }
+        finally
+        {
+            ArrayPool<bool>.Shared.Return(isNeeded);
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_isRented)
+        {
+            ArrayPool<Vector4>.Shared.Return(_changes);
+        }
+    }
+
+    /// <summary>Marks the eight grid points around each of the image's colours.</summary>
+    private static void MarkNeeded(ImageBuffer image, bool[] isNeeded)
+    {
+        var pixels = image.Pixels.Span;
+        var previous = -1;
+        for (var y = 0; y < image.Height; y++)
+        {
+            var row = pixels.Slice(y * image.Stride, image.Width * 4);
+            for (var x = 0; x < row.Length; x += 4)
+            {
+                var alpha = row[x + 3];
+                if (alpha == 0)
+                {
+                    continue;
+                }
+
+                var corner = IndexOf(
+                    Steps[Unscale(row[x + 2], alpha)].Index, Steps[Unscale(row[x + 1], alpha)].Index, Steps[Unscale(row[x], alpha)].Index);
+                if (corner == previous)
+                {
+                    continue;
+                }
+
+                previous = corner;
+                for (var i = 0; i < 8; i++)
+                {
+                    isNeeded[corner + ((i >> 2) * Size * Size) + (((i >> 1) & 1) * Size) + (i & 1)] = true;
+                }
+            }
+        }
+    }
+
+    /// <summary>A premultiplied channel value without its alpha.</summary>
+    public static byte Unscale(byte value, byte alpha)
+        => alpha == 255 ? value : (byte)Math.Min(255, ((value * 255) + (alpha / 2)) / alpha);
+
+    private static void Fill(Vector4[] changes, PaletteRemapOptions options, bool[]? isNeeded)
+    {
+        var anchors = CreateAnchors(options);
         Parallel.For(0, Size, r =>
         {
             for (var g = 0; g < Size; g++)
             {
                 for (var b = 0; b < Size; b++)
                 {
+                    if (isNeeded is not null && !isNeeded[IndexOf(r, g, b)])
+                    {
+                        continue;
+                    }
+
                     const double Last = Size - 1;
                     var color = new Rgb(r / Last, g / Last, b / Last);
                     var (result, belongs) = Remap(color, anchors, options);
@@ -122,8 +204,6 @@ internal sealed class PaletteMap
                 }
             }
         });
-
-        return new PaletteMap(changes);
     }
 
     /// <summary>How far a colour moves in red (X), green (Y) and blue (Z), in byte steps, and how far it belongs to what is remapped (W, 0 to 1).</summary>

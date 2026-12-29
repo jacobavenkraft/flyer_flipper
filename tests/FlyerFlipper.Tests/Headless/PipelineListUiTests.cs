@@ -709,8 +709,10 @@ public class PipelineListUiTests
 
         var view = window.GetVisualDescendants().OfType<PaletteRemapSettingsView>().Single();
         var options = view.GetVisualDescendants().OfType<RadioButton>().ToArray();
-        Assert.Equal(4, options.Length);
-        Assert.All(options, o => Assert.InRange(o.TranslatePoint(new Point(o.Bounds.Width, 0), view)!.Value.X, 0, view.Bounds.Width));
+        Assert.Equal(6, options.Length);
+        Control[] all = [.. options, .. view.GetVisualDescendants().OfType<Button>().Where(b => b.Name is "AddColorButton" or "DetectButton")];
+        Assert.Equal(8, all.Length);
+        Assert.All(all, o => Assert.InRange(o.TranslatePoint(new Point(o.Bounds.Width, 0), view)!.Value.X, 0, view.Bounds.Width));
     }
 
     [AvaloniaFact]

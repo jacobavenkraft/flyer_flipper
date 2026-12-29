@@ -46,7 +46,10 @@ public sealed partial class PaletteRemapSettingsViewModel : ObservableObject, ID
     private static readonly TimeSpan ColorRest = TimeSpan.FromMilliseconds(200);
 
     private readonly ProcessorSettings<PaletteRemapOptions> _settings;
+    private readonly ICurrentImagePalette _currentImage;
+    private readonly IPaletteDetector _detector;
     private readonly DispatcherTimer _colorTimer;
+    private readonly CancellationTokenSource _disposed = new();
     private bool _applying;
 
     [ObservableProperty]
@@ -58,17 +61,29 @@ public sealed partial class PaletteRemapSettingsViewModel : ObservableObject, ID
     [ObservableProperty]
     private PaletteMatching _matchColorsIn;
 
-    public PaletteRemapSettingsViewModel(ProcessorSettings<PaletteRemapOptions> settings)
+    [ObservableProperty]
+    private PaletteSource _sourcePalette;
+
+    /// <summary>Why the last detection gave nothing, or null.</summary>
+    [ObservableProperty]
+    private string? _detectError;
+
+    public PaletteRemapSettingsViewModel(
+        ProcessorSettings<PaletteRemapOptions> settings, ICurrentImagePalette currentImage, IPaletteDetector detector)
     {
         _settings = settings;
+        _currentImage = currentImage;
+        _detector = detector;
         _colorTimer = new DispatcherTimer { Interval = ColorRest };
         _colorTimer.Tick += OnColorRested;
         var current = settings.Current;
         _tolerancePercent = current.TolerancePercent;
         _brightness = current.Brightness;
         _matchColorsIn = current.MatchColorsIn;
-        ShowColors(current);
+        _sourcePalette = current.SourcePalette;
+        ShowColors(current.Colors);
         _settings.Changed += OnSettingsChanged;
+        _currentImage.ImageChanged += OnCurrentImageChanged;
     }
 
     public ObservableCollection<PaletteEntryViewModel> Colors { get; } = [];
@@ -85,6 +100,64 @@ public sealed partial class PaletteRemapSettingsViewModel : ObservableObject, ID
     public bool IsMatchOriginalImage => MatchColorsIn == PaletteMatching.OriginalImage;
 
     public bool IsMatchImageSoFar => MatchColorsIn == PaletteMatching.ImageSoFar;
+
+    public bool IsFixedPalette => SourcePalette == PaletteSource.Fixed;
+
+    public bool IsAdjustPerImage => SourcePalette == PaletteSource.AdjustPerImage;
+
+    [RelayCommand]
+    private void SetSourcePalette(PaletteSource source) => SourcePalette = source;
+
+    private bool CanDetect() => _currentImage.HasImage;
+
+    /// <summary>
+    /// Replaces the source colours with the current image's main colours. A row whose colour is still there keeps its new
+    /// colour and its Keep; one whose colour isn't is removed. Newly found colours change nothing until one is picked.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanDetect))]
+    private async Task DetectAsync()
+    {
+        DetectError = null;
+        IReadOnlyList<RgbColor> detected;
+        try
+        {
+            detected = await _currentImage.DetectAsync(_settings, MatchColorsIn, _disposed.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (PaletteDetectionException ex)
+        {
+            DetectError = ex.Message;
+            return;
+        }
+
+        if (_disposed.IsCancellationRequested)
+        {
+            return;
+        }
+
+        if (detected.Count == 0)
+        {
+            DetectError = "No colours found in this image.";
+            return;
+        }
+
+        var listed = Colors.Select(static c => c.ToEntry()).ToArray();
+        var matches = _detector.Match([.. listed.Select(static c => c.Source)], detected);
+        var kept = listed.Zip(matches).Where(static p => p.Second >= 0)
+            .Select(p => new PaletteEntry(detected[p.Second], p.First.Target, p.First.Keep));
+        var added = detected.Where((_, i) => !matches.Contains(i)).Select(static c => new PaletteEntry(c));
+        ShowColors([.. kept, .. added]);
+        Apply();
+    }
+
+    private void OnCurrentImageChanged(object? sender, EventArgs e)
+    {
+        DetectError = null;
+        DetectCommand.NotifyCanExecuteChanged();
+    }
 
     [RelayCommand]
     private void SetBrightness(PaletteBrightness brightness) => Brightness = brightness;
@@ -124,6 +197,13 @@ public sealed partial class PaletteRemapSettingsViewModel : ObservableObject, ID
         Apply();
     }
 
+    partial void OnSourcePaletteChanged(PaletteSource value)
+    {
+        OnPropertyChanged(nameof(IsFixedPalette));
+        OnPropertyChanged(nameof(IsAdjustPerImage));
+        Apply();
+    }
+
     private void OnRowChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(PaletteEntryViewModel.IsUnchanged))
@@ -150,7 +230,7 @@ public sealed partial class PaletteRemapSettingsViewModel : ObservableObject, ID
         _applying = true; // the rows already show what is being applied
         try
         {
-            _settings.Update(new PaletteRemapOptions([.. Colors.Select(static c => c.ToEntry())], TolerancePercent, Brightness, MatchColorsIn));
+            _settings.Update(new PaletteRemapOptions([.. Colors.Select(static c => c.ToEntry())], TolerancePercent, Brightness, MatchColorsIn, SourcePalette));
         }
         finally
         {
@@ -173,7 +253,8 @@ public sealed partial class PaletteRemapSettingsViewModel : ObservableObject, ID
             TolerancePercent = options.TolerancePercent;
             Brightness = options.Brightness;
             MatchColorsIn = options.MatchColorsIn;
-            ShowColors(options);
+            SourcePalette = options.SourcePalette;
+            ShowColors(options.Colors);
         }
         finally
         {
@@ -181,7 +262,7 @@ public sealed partial class PaletteRemapSettingsViewModel : ObservableObject, ID
         }
     }
 
-    private void ShowColors(PaletteRemapOptions options)
+    private void ShowColors(IReadOnlyList<PaletteEntry> colors)
     {
         foreach (var row in Colors)
         {
@@ -189,7 +270,7 @@ public sealed partial class PaletteRemapSettingsViewModel : ObservableObject, ID
         }
 
         Colors.Clear();
-        foreach (var entry in options.Colors)
+        foreach (var entry in colors)
         {
             AddRow(entry);
         }
@@ -209,7 +290,9 @@ public sealed partial class PaletteRemapSettingsViewModel : ObservableObject, ID
             Apply(); // a colour picked just before the step was left
         }
 
+        _disposed.Cancel(); // not disposed itself: a running detection still looks at it
         _colorTimer.Tick -= OnColorRested;
+        _currentImage.ImageChanged -= OnCurrentImageChanged;
         _settings.Changed -= OnSettingsChanged;
     }
 }

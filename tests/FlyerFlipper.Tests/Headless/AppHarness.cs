@@ -13,6 +13,7 @@ using FlyerFlipper.Core.Processors;
 using FlyerFlipper.Core.Store;
 using FlyerFlipper.Core.Viewport;
 using FlyerFlipper.Imaging;
+using FlyerFlipper.Imaging.Processors;
 using FlyerFlipper.UI.DependencyInjection;
 using FlyerFlipper.UI.Imaging;
 using FlyerFlipper.UI.Processors;
@@ -34,7 +35,7 @@ internal sealed class AppHarness : IDisposable
     public static readonly string Folder = TestPaths.Folder("flyers");
 
     private readonly Mock<IImageSource> _source = new();
-    private readonly ServiceProvider _controls = new ServiceCollection().AddBuiltInProcessorControls().BuildServiceProvider();
+    private readonly ServiceProvider _controls;
     private IReadOnlyList<ImageReference> _images = [];
 
     /// <param name="presetStore">Where presets are kept; in memory unless a test needs real files.</param>
@@ -49,6 +50,11 @@ internal sealed class AppHarness : IDisposable
         Viewport = new ViewportModeService(Catalog);
         Steps = new PipelineSteps(RegisteredProcessorTypes.Create(), DefaultPipeline.TypeIds);
         Pipeline = new ImageProcessingPipeline(Steps, []);
+        _controls = new ServiceCollection()
+            .AddSingleton<IPaletteDetector, PaletteDetector>()
+            .AddSingleton<ICurrentImagePalette>(sp => new CurrentImagePalette(Viewport, Loader, Steps, sp.GetRequiredService<IPaletteDetector>()))
+            .AddBuiltInProcessorControls()
+            .BuildServiceProvider();
         Store = new ImageStore<Bitmap>(Catalog, Viewport, Loader, Pipeline, new SkiaThumbnailService(), new AvaloniaBitmapFactory());
         ImageSource = new ImageSourceViewModel(Catalog, FolderPicker);
         Grid = new ThumbnailGridViewModel(Store, Layout, Viewport);
@@ -215,6 +221,9 @@ internal sealed class FakeImageLoader : IImageLoader
 
     public ConcurrentDictionary<string, bool> Failing { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Images to return instead of the generated ones.</summary>
+    public ConcurrentDictionary<string, ImageBuffer> Images { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     public int LoadCount(ImageReference reference) => _loads.GetValueOrDefault(reference.FullPath);
 
     public int TotalLoads => _loads.Values.Sum();
@@ -230,6 +239,11 @@ internal sealed class FakeImageLoader : IImageLoader
         if (Failing.ContainsKey(reference.FullPath))
         {
             throw new ImageLoadException($"Corrupt image '{reference.FileName}'.");
+        }
+
+        if (Images.TryGetValue(reference.FullPath, out var image))
+        {
+            return new SourceImage(reference, image);
         }
 
         // Portrait "flyer" with colored horizontal bands (varying per file), so processing is visible in screenshots.

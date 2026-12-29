@@ -27,7 +27,7 @@ public class PaletteRemapProcessorTests
 
     private static ImageBuffer Run(PaletteRemapOptions options, ProcessedImage input)
     {
-        using var processor = new PaletteRemapProcessor(new ProcessorSettings<PaletteRemapOptions>(options));
+        using var processor = new PaletteRemapProcessor(new ProcessorSettings<PaletteRemapOptions>(options), new PaletteDetector());
         return processor.Process(input, CancellationToken.None).Buffer;
     }
 
@@ -52,7 +52,7 @@ public class PaletteRemapProcessorTests
         var input = Row(Pixel(Red));
         foreach (var options in new[] { new PaletteRemapOptions([]), Only(Red, null), Only(Red, Red), Only(Red, Blue, tolerance: 0) })
         {
-            using var processor = new PaletteRemapProcessor(new ProcessorSettings<PaletteRemapOptions>(options));
+            using var processor = new PaletteRemapProcessor(new ProcessorSettings<PaletteRemapOptions>(options), new PaletteDetector());
             Assert.Same(input, processor.Process(input, CancellationToken.None));
         }
     }
@@ -202,7 +202,7 @@ public class PaletteRemapProcessorTests
     public void ChangedSettings_AreUsedForTheNextImage()
     {
         var settings = new ProcessorSettings<PaletteRemapOptions>(Only(Red, Blue));
-        using var processor = new PaletteRemapProcessor(settings);
+        using var processor = new PaletteRemapProcessor(settings, new PaletteDetector());
         processor.Process(Row(Pixel(Red)), CancellationToken.None);
 
         settings.Update(Only(Red, Yellow));
@@ -249,7 +249,7 @@ public class PaletteRemapProcessorTests
     [Fact]
     public void Cancellation_IsObserved()
     {
-        using var processor = new PaletteRemapProcessor(new ProcessorSettings<PaletteRemapOptions>(new PaletteRemapOptions()));
+        using var processor = new PaletteRemapProcessor(new ProcessorSettings<PaletteRemapOptions>(new PaletteRemapOptions()), new PaletteDetector());
 
         Assert.Throws<OperationCanceledException>(
             () => processor.Process(Row(Pixel(Red)), new CancellationToken(canceled: true)));
@@ -259,7 +259,7 @@ public class PaletteRemapProcessorTests
     public void SettingsChanged_IsRaisedOnlyWhenTheOutputChanges()
     {
         var settings = new ProcessorSettings<PaletteRemapOptions>(new PaletteRemapOptions([]));
-        using var processor = new PaletteRemapProcessor(settings);
+        using var processor = new PaletteRemapProcessor(settings, new PaletteDetector());
         var raised = 0;
         processor.SettingsChanged += (_, _) => raised++;
 

@@ -50,7 +50,28 @@
       </ItemsControl>
     </ScrollViewer>
 
-    <Button x:Name="AddColorButton" Content="Add colour" Command="{Binding AddColorCommand}"/>
+    <WrapPanel>
+      <Button x:Name="AddColorButton" Margin="0,0,6,0" Content="Add colour" Command="{Binding AddColorCommand}"/>
+      <Button x:Name="DetectButton" Content="Detect from this image" Command="{Binding DetectCommand}"
+              ToolTip.Tip="List the main colours of the image being viewed. Colours already listed keep their new colour; the ones found start on Keep."/>
+    </WrapPanel>
+    <TextBlock x:Name="DetectErrorText" Text="{Binding DetectError}" TextWrapping="Wrap" FontSize="12"
+               IsVisible="{Binding DetectError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+
+    <WrapPanel>
+      <TextBlock Classes="label" Margin="0,0,12,0" Text="Source palette"
+                 ToolTip.Tip="What the colours on the left stand for in each image"/>
+      <RadioButton Margin="0,0,12,0" GroupName="PaletteSource" Content="Fixed"
+                   IsChecked="{Binding IsFixedPalette, Mode=OneWay}"
+                   Command="{Binding SetSourcePaletteCommand}"
+                   CommandParameter="{x:Static proc:PaletteSource.Fixed}"
+                   ToolTip.Tip="Exactly the listed colours, in every image."/>
+      <RadioButton Margin="0,0,12,0" GroupName="PaletteSource" Content="Adjust per image"
+                   IsChecked="{Binding IsAdjustPerImage, Mode=OneWay}"
+                   Command="{Binding SetSourcePaletteCommand}"
+                   CommandParameter="{x:Static proc:PaletteSource.AdjustPerImage}"
+                   ToolTip.Tip="In each image, the main colour closest to the listed one: red can be deep red in one flyer and light red in the next. The list keeps showing your colours."/>
+    </WrapPanel>
 
     <StackPanel Orientation="Horizontal" Spacing="6">
       <TextBlock Classes="label" Text="Tolerance"/>
