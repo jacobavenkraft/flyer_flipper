@@ -697,6 +697,16 @@ see the matching cursor on Windows; maximize it and see that its edges no longer
 *Manual check (STOP — wait for user):* close the Export dialog with Cancel, Escape and Alt+F4; during an export, press Alt+F4 and
 see it stop the export and show the summary instead of closing; then close the summary.
 
+### Slice 32 — The image keys as a behavior (refactor; sixth of the code-behind candidates)
+
+- `UI/Behaviors/ImageKeys.cs`: the attached property `ViewModel`, set on the main window, turns on the keys for moving through the
+  images: Left, Right and Escape in single view, and the grid's keys (decision 34). Moved from `MainWindow`; no visible change.
+- `MainWindow`'s code-behind keeps only its constructors and the native frame setup.
+- Also fixes a bug the user found in the check: with a drop-down's list open, the keys moved the grid instead of the list.
+
+*Manual check (STOP — wait for user):* in the grid, the arrows, Page Up/Down, Home, End and Enter; in single view, Left, Right and
+Escape; with the focus in the folder box, the steps list, a drop-down (closed and open) and an open menu, the same keys work that control instead.
+
 ---
 
 ## Critical files
@@ -792,9 +802,9 @@ Items discussed during planning but explicitly deferred out of MVP. Captured her
     - `ResizeSettingsView` / `WarpSettingsView` — *(Built as Slice 26, 2026-12-28, for all six views that had the copy.)* the duplicated "commit `NumericUpDown` on Enter or spin" handler (decision 15b) becomes one attached property, e.g. `CommitOnEnterOrSpin="True"`.
     - `ImageSourceView` *(Slice 15)* — *(Built as Slice 29, 2026-12-29.)* the Names box commits on losing focus through a `LostFocus` handler; the same commit-on-Enter-or-focus-loss behaviour, as a `TextBox` attached property.
     - `ThumbnailGridView` — tap/double-tap to select/open → command-bound attached behaviors; the view-model's `ScrollIntoViewRequested` event → an attached "scroll index into view" property; the pointer-wheel handling → a behavior.
-    - `MainWindow` — the Left/Right/Escape preview key handling → key-gesture behavior or `KeyBinding`s routed through commands; *(built as Slice 30, 2026-12-29)* resize grips → an attached `ResizeGrip.Edge` property that calls `BeginResizeDrag`.
+    - `MainWindow` — *(built as Slice 32, 2026-12-29, with the grid keys)* the Left/Right/Escape preview key handling → key-gesture behavior or `KeyBinding`s routed through commands; *(built as Slice 30, 2026-12-29)* resize grips → an attached `ResizeGrip.Edge` property that calls `BeginResizeDrag`.
     - `CaptionBar`, `ExportDialogWindow`, `ChoiceDialogWindow` — *(Dragging and double-click built as Slice 28, 2026-12-29, with `PresetNameDialogWindow`; the Export dialog's closing as Slice 31.)* drag-to-move (`BeginMoveDrag`) and double-click-to-maximize → an attached `WindowDrag.IsDragArea` property shared by all three (the two dialogs duplicate it today); the Export dialog's `CloseRequested` → close-window behavior bound to the view model; "refuse close while exporting" → a closing behavior that asks the view model.
-    - `DialogPositioner` could become an attached `CenterOnOwner` behavior on the dialog windows.
+    - *(Decided against, 2026-12-29: it is already one shared class, called in one line where the owner is known.)* `DialogPositioner` could become an attached `CenterOnOwner` behavior on the dialog windows.
   - **Constraints:** must stay Native AOT-safe — plain `AttachedProperty<T>` registrations with change handlers, compiled bindings, no reflection-based behavior libraries. Avalonia's `Avalonia.Xaml.Behaviors` package is an option only if it publishes cleanly under AOT; otherwise hand-rolled attached properties in a `FlyerFlipper.UI/Behaviors` folder.
   - **Testing:** behaviors become unit-testable in isolation with Avalonia.Headless; the existing headless UI tests (keyboard, mouse, dialogs) should pass unchanged as the regression net.
 - **Stop saving derived option properties.** *(Noticed in Slice 18b, 2026-12-11. Done 2026-12-26, as a small fix after Slice 22.)* `ChannelMapOptions.HasEffect`, `RotateOptions.HasEffect` / `SwapsDimensions` and `WarpOptions.HasEffect` are computed, but the serializer writes them into each step's options (they are ignored on read). Marking them `[JsonIgnore]`, as Slice 18b did for the new `FlipOptions.HasEffect`, would drop them from `settings.json`.

@@ -11,6 +11,7 @@
         mc:Ignorable="d"
         x:Class="FlyerFlipper.UI.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
+        b:ImageKeys.ViewModel="{Binding}"
         Title="Flyer Flipper"
         Width="1000" Height="700"
         MinWidth="600" MinHeight="400"
@@ -19,7 +20,7 @@
 
   <!--
     MenuItem.InputGesture only displays the shortcut; these bindings make the keys work.
-    Single-image navigation keys (Left/Right/Escape) are handled in code-behind.
+    The keys for moving through the images come from ImageKeys: they must leave some focused controls alone.
   -->
   <Window.KeyBindings>
     <KeyBinding Gesture="Ctrl+Shift+O" Command="{Binding ToggleOrientationCommand}"/>

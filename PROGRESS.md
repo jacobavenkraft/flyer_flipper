@@ -63,7 +63,8 @@ publish clean.
 **Slice 28 (one behavior for dragging windows, a refactor): DONE — approved by the user 2026-12-29 (commit `01ad2af`).** Suite at **1147/1147** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 28 section at the end.
 **Slice 29 (the Names box commits through a behavior, a refactor): DONE — approved by the user 2026-12-29 (commit `a89013f`).** Suite at **1152/1152** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 29 section at the end.
 **Slice 30 (the resize grips' behavior, a refactor): DONE — approved by the user 2026-12-29 (commit `22f3446`).** Suite at **1162/1162** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 30 section at the end.
-**Slice 31 (closing the Export dialog from its view model, a refactor): DONE — approved by the user 2026-12-29 (commit `018c49f`).** Suite at **1165/1165** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 31 section at the end. Nothing is in progress; the next piece of work is the user's choice.
+**Slice 31 (closing the Export dialog from its view model, a refactor): DONE — approved by the user 2026-12-29 (commit `018c49f`).** Suite at **1165/1165** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 31 section at the end.
+**Slice 32 (the image keys as a behavior, a refactor): BUILT 2026-12-29, waiting for the user's check; not committed.** Suite at **1174/1174** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 32 section at the end.
 **Old open items closed (user, 2026-12-19)** — every leftover unticked box from Slices 7–13 is ticked, each with its reason. One change came out of it, **approved by the user 2026-12-26**: the main window is no longer hidden while its position is restored **on Windows** (`WindowPlacementTracker`: `hideWhileRestoring` = `!OperatingSystem.IsWindows()`). Windows honours the pre-show position, so the ~150 ms hide only delayed the window; Linux keeps it, and the user confirmed the Linux startup jump is gone. The restore check still runs everywhere. Dialogs were already shown at once on Windows. Suite **841/841** on Windows and WSL. *Manual check:* on Windows the window appears at once in its saved place (and maximized when saved so), with no blank moment.
 **Raised once the Slice 18 series was finished (user, 2026-12-12) — both settled:** thumbnails by the 2026-12-13 investigation (as designed; cap settable in `settings.json`), export by Slice 19 (parallel Export All). See PLAN.md "After Slice 18":
 1. **Thumbnails processed far beyond what is visible.** At startup, and again every time the processors change, 1800+ thumbnails seem to be processed, though the grid is virtualized. Expected: only the visible page, plus perhaps a page or two above and below.
@@ -2848,3 +2849,17 @@ PLAN.md decision 37 has the modes and limits; its Slice 25 section has the manua
 - `DialogClose.Dialog` (`UI/Behaviors`) joins a window to an `IClosableDialog`: `CloseRequested` closes the window, and `TryClose`
   is asked whenever it is about to close, whoever asked. `ExportViewModel.TryClose` stops a running export and refuses.
 - The question and Save preset dialogs don't use it: they have no view model and close with an answer (`Close(result)`).
+
+## Slice 32 — The image keys as a behavior (BUILT 2026-12-29, waiting for the user's check)
+
+- `ImageKeys.ViewModel` (`UI/Behaviors`) holds what `MainWindow.OnPreviewKeyDown` did. It takes `MainWindowViewModel` itself rather
+  than an interface: it is this app's own key map, with one user.
+- `ImageKeysTests` covers which focused controls keep the keys (steps list, drop-down, text box, menu, and Enter on a button). They
+  were written and passed before the move, and fail without those exclusions. A focused slider is excluded too, but not tested.
+- **Bug fixed in this slice (found by the user):** with a drop-down's list open, the keys moved the grid, and Enter opened the image.
+  The focus is then on a list item in a popup, which has the `ComboBox` as a logical parent but not a visual one. `IsInside` now looks
+  up both trees. The bug predates the slice.
+- **Not changed, for later:** the *Formats* drop-down isn't a `ComboBox` (a toggle button with a popup of check boxes), so the grid still
+  takes its keys, and its list has no Up/Down of its own. In single view, Escape with a drop-down's list open goes back to the grid
+  and leaves the list open.
+- **`DialogPositioner` stays as it is (user, 2026-12-29):** one shared class already, so a behavior would only move the calls.
