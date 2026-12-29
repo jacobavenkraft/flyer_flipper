@@ -654,7 +654,7 @@ the spinner buttons and the up and down arrow keys apply at once.
 Enter, Tab or closing the picker, while the picker's own swatch follows; the spinner arrows apply; dragging in the spectrum and on
 the sliders still previews; the hex box applies on Enter as before.
 
-### Slice 28 — One behavior for dragging windows (refactor; second of the code-behind candidates)
+### Slice 28 — One behavior for dragging windows (refactor; second of the code-behind candidates; done, approved 2026-12-29)
 
 - `UI/Behaviors/WindowDrag.cs`: the attached property `IsDragArea` replaces the drag handlers in `CaptionBar`, `ExportDialogWindow`,
   `ChoiceDialogWindow` and `PresetNameDialogWindow`, and `CaptionBar`'s double-click-to-maximize.
