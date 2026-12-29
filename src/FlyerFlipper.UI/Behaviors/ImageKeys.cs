@@ -56,14 +56,14 @@ public static class ImageKeys
         }
     }
 
-    /// <summary>Text input keeps its caret keys, but not Escape.</summary>
+    /// <summary>Text input keeps its caret keys, but not Escape. An open drop-down list keeps Escape, which closes it.</summary>
     private static void HandleSingleViewKey(SingleImageViewModel image, KeyEventArgs e)
     {
         IRelayCommand? command = e.Key switch
         {
             Key.Left when !IsTextInput(e.Source) => image.PreviousCommand,
             Key.Right when !IsTextInput(e.Source) => image.NextCommand,
-            Key.Escape => image.BackToGridCommand,
+            Key.Escape when !IsInOpenDropDown(e.Source) => image.BackToGridCommand,
             _ => null,
         };
 
@@ -111,16 +111,23 @@ public static class ImageKeys
 
     private static bool UsesNavigationKeys(object? source)
         => IsTextInput(source) || IsInside<ListBox>(source) || IsInside<ComboBox>(source) || IsInside<Slider>(source)
-            || IsInside<MenuItem>(source) || IsInside<Menu>(source);
+            || IsInside<MenuItem>(source) || IsInside<Menu>(source) || DropDownKeys.FindPopup(source) is not null;
+
+    private static bool IsInOpenDropDown(object? source)
+        => Find<ComboBox>(source) is { IsDropDownOpen: true } || DropDownKeys.FindPopup(source) is { IsOpen: true };
 
     /// <summary>
     /// Looks up both trees: the visual one for the parts inside a control's template, the logical one for an open
     /// drop-down list, which is drawn in a popup outside its control.
     /// </summary>
+    private static T? Find<T>(object? source)
+        where T : Visual
+        => source as T ?? (source as Visual)?.FindAncestorOfType<T>()
+            ?? (source as ILogical)?.FindLogicalAncestorOfType<T>();
+
     private static bool IsInside<T>(object? source)
         where T : Visual
-        => source is T || (source as Visual)?.FindAncestorOfType<T>() is not null
-            || (source as ILogical)?.FindLogicalAncestorOfType<T>() is not null;
+        => Find<T>(source) is not null;
 
     private static bool IsTextInput(object? source) => IsInside<TextBox>(source);
 }

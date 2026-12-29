@@ -709,6 +709,18 @@ Escape; with the focus in the folder box, the steps list, a drop-down (closed an
 
 ---
 
+### Slice 33 — Keys in the drop-downs (two fixes found in Slice 32's check)
+
+- `UI/Behaviors/DropDownKeys.cs`: the attached property `Popup`, set in `FormatsDropDown`, gives the *Formats* list the keys of a combo
+  box. While it is open, Up and Down move through the check boxes, stopping at the ends, and Escape closes it and focuses the button.
+- `ImageKeys`: the grid leaves its keys to *Formats*, open or closed. In single view, Escape in an open drop-down list closes the
+  list; the next Escape goes back to the grid.
+
+*Manual check (STOP — wait for user):* in the grid, open *Formats* with the mouse and with Space: Up/Down, Space to toggle, Escape. The
+grid's selection stays put. In single view, open *Formats* and a combo box: Escape closes the list, a second Escape goes back.
+
+---
+
 ## Critical files
 
 - `flyer_flipper/flyer_flipper.sln`
