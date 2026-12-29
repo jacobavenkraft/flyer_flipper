@@ -29,7 +29,7 @@ public enum ExportStage
 /// The dialog is modal, so the processor settings cannot change while an export is running and every
 /// image goes through the same pipeline.
 /// </remarks>
-public sealed partial class ExportViewModel : ObservableObject
+public sealed partial class ExportViewModel : ObservableObject, IClosableDialog
 {
     private readonly IImageCatalog _catalog;
     private readonly ExportPreferences _preferences;
@@ -102,7 +102,7 @@ public sealed partial class ExportViewModel : ObservableObject
         SourceDescription = $"{count} {(count == 1 ? "image" : "images")} from {catalog.Query?.RootPath}";
     }
 
-    /// <summary>Raised when the dialog should close.</summary>
+    /// <inheritdoc/>
     public event EventHandler? CloseRequested;
 
     public IReadOnlyList<ExportFormatOption> FormatOptions { get; }
@@ -312,9 +312,11 @@ public sealed partial class ExportViewModel : ObservableObject
         CloseRequested?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>While exporting (Alt+F4, or the OS closing the window), stops the export first; the summary follows.</summary>
+    public bool TryClose() => !RequestCancel();
+
     /// <summary>
-    /// Asks a running export to stop after the image in progress. Returns false when nothing is running,
-    /// so the window may close.
+    /// Asks a running export to stop after the image in progress. Returns false when nothing is running.
     /// </summary>
     public bool RequestCancel()
     {

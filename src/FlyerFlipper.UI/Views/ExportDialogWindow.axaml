@@ -4,6 +4,7 @@
         xmlns:vm="using:FlyerFlipper.UI.ViewModels"
         x:Class="FlyerFlipper.UI.Views.ExportDialogWindow"
         x:DataType="vm:ExportViewModel"
+        b:DialogClose.Dialog="{Binding}"
         Title="Export All Images"
         Width="540"
         SizeToContent="Height"

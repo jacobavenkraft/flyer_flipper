@@ -688,6 +688,15 @@ Enter, or until clicking or tabbing away; clear the box and see it become `*`.
 *Manual check (STOP — wait for user):* resize the main window by all four edges and all four corners, on Windows and Linux, and
 see the matching cursor on Windows; maximize it and see that its edges no longer resize it.
 
+### Slice 31 — Closing the Export dialog from its view model (refactor; fifth of the code-behind candidates)
+
+- `UI/Behaviors/DialogClose.cs`: the attached property `Dialog`, bound to the view model, closes the window when the view model
+  asks, and keeps it open when it refuses. The view model implements `IClosableDialog` (`UI/Dialogs`). No visible change.
+- `ExportDialogWindow`'s code-behind is down to its two constructors.
+
+*Manual check (STOP — wait for user):* close the Export dialog with Cancel, Escape and Alt+F4; during an export, press Alt+F4 and
+see it stop the export and show the summary instead of closing; then close the summary.
+
 ---
 
 ## Critical files
@@ -784,7 +793,7 @@ Items discussed during planning but explicitly deferred out of MVP. Captured her
     - `ImageSourceView` *(Slice 15)* — *(Built as Slice 29, 2026-12-29.)* the Names box commits on losing focus through a `LostFocus` handler; the same commit-on-Enter-or-focus-loss behaviour, as a `TextBox` attached property.
     - `ThumbnailGridView` — tap/double-tap to select/open → command-bound attached behaviors; the view-model's `ScrollIntoViewRequested` event → an attached "scroll index into view" property; the pointer-wheel handling → a behavior.
     - `MainWindow` — the Left/Right/Escape preview key handling → key-gesture behavior or `KeyBinding`s routed through commands; *(built as Slice 30, 2026-12-29)* resize grips → an attached `ResizeGrip.Edge` property that calls `BeginResizeDrag`.
-    - `CaptionBar`, `ExportDialogWindow`, `ChoiceDialogWindow` — *(Dragging and double-click built as Slice 28, 2026-12-29, with `PresetNameDialogWindow`; the Export dialog's two closing behaviors are not.)* drag-to-move (`BeginMoveDrag`) and double-click-to-maximize → an attached `WindowDrag.IsDragArea` property shared by all three (the two dialogs duplicate it today); the Export dialog's `CloseRequested` → close-window behavior bound to the view model; "refuse close while exporting" → a closing behavior that asks the view model.
+    - `CaptionBar`, `ExportDialogWindow`, `ChoiceDialogWindow` — *(Dragging and double-click built as Slice 28, 2026-12-29, with `PresetNameDialogWindow`; the Export dialog's closing as Slice 31.)* drag-to-move (`BeginMoveDrag`) and double-click-to-maximize → an attached `WindowDrag.IsDragArea` property shared by all three (the two dialogs duplicate it today); the Export dialog's `CloseRequested` → close-window behavior bound to the view model; "refuse close while exporting" → a closing behavior that asks the view model.
     - `DialogPositioner` could become an attached `CenterOnOwner` behavior on the dialog windows.
   - **Constraints:** must stay Native AOT-safe — plain `AttachedProperty<T>` registrations with change handlers, compiled bindings, no reflection-based behavior libraries. Avalonia's `Avalonia.Xaml.Behaviors` package is an option only if it publishes cleanly under AOT; otherwise hand-rolled attached properties in a `FlyerFlipper.UI/Behaviors` folder.
   - **Testing:** behaviors become unit-testable in isolation with Avalonia.Headless; the existing headless UI tests (keyboard, mouse, dialogs) should pass unchanged as the regression net.
