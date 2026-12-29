@@ -6,6 +6,7 @@ using Avalonia.Interactivity;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using FlyerFlipper.UI.Behaviors;
 using FlyerFlipper.UI.Views;
 
 namespace FlyerFlipper.Tests.Headless;
@@ -152,7 +153,7 @@ public class CaptionBarTests
 
         var edges = grips.GetVisualDescendants()
             .OfType<Border>()
-            .Select(b => b.Tag)
+            .Select(ResizeGrip.GetEdge)
             .OfType<WindowEdge>()
             .ToHashSet();
 

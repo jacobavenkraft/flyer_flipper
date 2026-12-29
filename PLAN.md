@@ -677,6 +677,17 @@ their top strip, corners included.
 *Manual check (STOP — wait for user):* with a folder loaded, type a wildcard in the Names box and see that nothing reloads until
 Enter, or until clicking or tabbing away; clear the box and see it become `*`.
 
+### Slice 30 — The resize grips' behavior (refactor; fourth of the code-behind candidates)
+
+- `UI/Behaviors/ResizeGrip.cs`: the attached property `Edge` makes a control resize its window by that edge or corner, and sets the
+  matching cursor. It replaces `MainWindow`'s handler and the `Tag` and `Cursor` on each of the eight grips. No visible change.
+- Hiding the grips while the window can't be resized is a `MultiBinding` on their `Grid` (user's choice, 2026-12-29), through
+  `WindowChromeConverters.ShowsResizeGrips`, which calls the existing rule in `WindowChromeRules`. `MainWindow`'s code-behind
+  keeps only the native frame setup and the keyboard handling.
+
+*Manual check (STOP — wait for user):* resize the main window by all four edges and all four corners, on Windows and Linux, and
+see the matching cursor on Windows; maximize it and see that its edges no longer resize it.
+
 ---
 
 ## Critical files
@@ -772,7 +783,7 @@ Items discussed during planning but explicitly deferred out of MVP. Captured her
     - `ResizeSettingsView` / `WarpSettingsView` — *(Built as Slice 26, 2026-12-28, for all six views that had the copy.)* the duplicated "commit `NumericUpDown` on Enter or spin" handler (decision 15b) becomes one attached property, e.g. `CommitOnEnterOrSpin="True"`.
     - `ImageSourceView` *(Slice 15)* — *(Built as Slice 29, 2026-12-29.)* the Names box commits on losing focus through a `LostFocus` handler; the same commit-on-Enter-or-focus-loss behaviour, as a `TextBox` attached property.
     - `ThumbnailGridView` — tap/double-tap to select/open → command-bound attached behaviors; the view-model's `ScrollIntoViewRequested` event → an attached "scroll index into view" property; the pointer-wheel handling → a behavior.
-    - `MainWindow` — the Left/Right/Escape preview key handling → key-gesture behavior or `KeyBinding`s routed through commands; resize grips → an attached `ResizeGrip.Edge` property that calls `BeginResizeDrag`.
+    - `MainWindow` — the Left/Right/Escape preview key handling → key-gesture behavior or `KeyBinding`s routed through commands; *(built as Slice 30, 2026-12-29)* resize grips → an attached `ResizeGrip.Edge` property that calls `BeginResizeDrag`.
     - `CaptionBar`, `ExportDialogWindow`, `ChoiceDialogWindow` — *(Dragging and double-click built as Slice 28, 2026-12-29, with `PresetNameDialogWindow`; the Export dialog's two closing behaviors are not.)* drag-to-move (`BeginMoveDrag`) and double-click-to-maximize → an attached `WindowDrag.IsDragArea` property shared by all three (the two dialogs duplicate it today); the Export dialog's `CloseRequested` → close-window behavior bound to the view model; "refuse close while exporting" → a closing behavior that asks the view model.
     - `DialogPositioner` could become an attached `CenterOnOwner` behavior on the dialog windows.
   - **Constraints:** must stay Native AOT-safe — plain `AttachedProperty<T>` registrations with change handlers, compiled bindings, no reflection-based behavior libraries. Avalonia's `Avalonia.Xaml.Behaviors` package is an option only if it publishes cleanly under AOT; otherwise hand-rolled attached properties in a `FlyerFlipper.UI/Behaviors` folder.

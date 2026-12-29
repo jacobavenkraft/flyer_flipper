@@ -6,7 +6,8 @@
         xmlns:views="using:FlyerFlipper.UI.Views"
         xmlns:viewport="using:FlyerFlipper.Core.Viewport"
         xmlns:appearance="using:FlyerFlipper.Core.Appearance"
-        xmlns:controls="using:Avalonia.Controls"
+        xmlns:b="using:FlyerFlipper.UI.Behaviors"
+        xmlns:chrome="using:FlyerFlipper.UI.Chrome"
         mc:Ignorable="d"
         x:Class="FlyerFlipper.UI.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
@@ -206,24 +207,22 @@
     -->
     <Grid x:Name="ResizeGrips"
           RowDefinitions="5,*,5" ColumnDefinitions="5,*,5">
-      <Border Grid.Row="0" Grid.Column="0" Background="Transparent" Cursor="TopLeftCorner"
-              Tag="{x:Static controls:WindowEdge.NorthWest}" PointerPressed="OnResizeGripPressed"/>
-      <Border Grid.Row="0" Grid.Column="1" Background="Transparent" Cursor="TopSide"
-              Tag="{x:Static controls:WindowEdge.North}" PointerPressed="OnResizeGripPressed"/>
-      <Border Grid.Row="0" Grid.Column="2" Background="Transparent" Cursor="TopRightCorner"
-              Tag="{x:Static controls:WindowEdge.NorthEast}" PointerPressed="OnResizeGripPressed"/>
+      <Grid.IsVisible>
+        <MultiBinding Converter="{x:Static chrome:WindowChromeConverters.ShowsResizeGrips}">
+          <Binding Path="$parent[Window].WindowState"/>
+          <Binding Path="$parent[Window].CanResize"/>
+        </MultiBinding>
+      </Grid.IsVisible>
+      <Border Grid.Row="0" Grid.Column="0" Background="Transparent" b:ResizeGrip.Edge="NorthWest"/>
+      <Border Grid.Row="0" Grid.Column="1" Background="Transparent" b:ResizeGrip.Edge="North"/>
+      <Border Grid.Row="0" Grid.Column="2" Background="Transparent" b:ResizeGrip.Edge="NorthEast"/>
 
-      <Border Grid.Row="1" Grid.Column="0" Background="Transparent" Cursor="LeftSide"
-              Tag="{x:Static controls:WindowEdge.West}" PointerPressed="OnResizeGripPressed"/>
-      <Border Grid.Row="1" Grid.Column="2" Background="Transparent" Cursor="RightSide"
-              Tag="{x:Static controls:WindowEdge.East}" PointerPressed="OnResizeGripPressed"/>
+      <Border Grid.Row="1" Grid.Column="0" Background="Transparent" b:ResizeGrip.Edge="West"/>
+      <Border Grid.Row="1" Grid.Column="2" Background="Transparent" b:ResizeGrip.Edge="East"/>
 
-      <Border Grid.Row="2" Grid.Column="0" Background="Transparent" Cursor="BottomLeftCorner"
-              Tag="{x:Static controls:WindowEdge.SouthWest}" PointerPressed="OnResizeGripPressed"/>
-      <Border Grid.Row="2" Grid.Column="1" Background="Transparent" Cursor="BottomSide"
-              Tag="{x:Static controls:WindowEdge.South}" PointerPressed="OnResizeGripPressed"/>
-      <Border Grid.Row="2" Grid.Column="2" Background="Transparent" Cursor="BottomRightCorner"
-              Tag="{x:Static controls:WindowEdge.SouthEast}" PointerPressed="OnResizeGripPressed"/>
+      <Border Grid.Row="2" Grid.Column="0" Background="Transparent" b:ResizeGrip.Edge="SouthWest"/>
+      <Border Grid.Row="2" Grid.Column="1" Background="Transparent" b:ResizeGrip.Edge="South"/>
+      <Border Grid.Row="2" Grid.Column="2" Background="Transparent" b:ResizeGrip.Edge="SouthEast"/>
     </Grid>
   </Panel>
 

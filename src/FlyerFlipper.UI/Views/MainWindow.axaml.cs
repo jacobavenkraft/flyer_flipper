@@ -16,28 +16,6 @@ public partial class MainWindow : Window
         InitializeComponent();
         NativeWindowFrame.HideBehindContent(this);
         AddHandler(KeyDownEvent, OnPreviewKeyDown, RoutingStrategies.Tunnel);
-
-        // The window draws its own chrome (decision 20), so it also owns the resize border.
-        PropertyChanged += (_, e) =>
-        {
-            if (e.Property == WindowStateProperty || e.Property == CanResizeProperty)
-            {
-                SyncResizeGrips();
-            }
-        };
-
-        SyncResizeGrips();
-    }
-
-    private void SyncResizeGrips()
-        => ResizeGrips.IsVisible = WindowChromeRules.ShowsResizeGrips(WindowState, CanResize);
-
-    private void OnResizeGripPressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (sender is Control { Tag: WindowEdge edge } && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
-        {
-            BeginResizeDrag(edge, e);
-        }
     }
 
     public MainWindow(MainWindowViewModel viewModel) : this()
