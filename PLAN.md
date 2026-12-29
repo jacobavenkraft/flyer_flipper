@@ -697,7 +697,7 @@ see the matching cursor on Windows; maximize it and see that its edges no longer
 *Manual check (STOP — wait for user):* close the Export dialog with Cancel, Escape and Alt+F4; during an export, press Alt+F4 and
 see it stop the export and show the summary instead of closing; then close the summary.
 
-### Slice 32 — The image keys as a behavior (refactor; sixth of the code-behind candidates)
+### Slice 32 — The image keys as a behavior (refactor; sixth of the code-behind candidates; done, approved 2026-12-29)
 
 - `UI/Behaviors/ImageKeys.cs`: the attached property `ViewModel`, set on the main window, turns on the keys for moving through the
   images: Left, Right and Escape in single view, and the grid's keys (decision 34). Moved from `MainWindow`; no visible change.
