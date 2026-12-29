@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:FlyerFlipper.UI.ViewModels.Processors"
+             xmlns:b="using:FlyerFlipper.UI.Behaviors"
              x:Class="FlyerFlipper.UI.Views.Processors.ResizeSettingsView"
              x:DataType="vm:ResizeSettingsViewModel">
 
@@ -19,6 +20,7 @@
       <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,6">
         <TextBlock Text="{Binding WidthLabel}" VerticalAlignment="Center" MinWidth="72"/>
         <NumericUpDown x:Name="MaxWidthInput"
+                       b:NumericInput.CommitOnEnterOrSpin="True"
                        Value="{Binding MaxWidth, UpdateSourceTrigger=LostFocus}"
                        Minimum="{Binding Minimum}" Maximum="{Binding Maximum}"
                        Increment="10" FormatString="0" Width="130"/>
@@ -26,6 +28,7 @@
       <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,6">
         <TextBlock Text="{Binding HeightLabel}" VerticalAlignment="Center" MinWidth="72"/>
         <NumericUpDown x:Name="MaxHeightInput"
+                       b:NumericInput.CommitOnEnterOrSpin="True"
                        Value="{Binding MaxHeight, UpdateSourceTrigger=LostFocus}"
                        Minimum="{Binding Minimum}" Maximum="{Binding Maximum}"
                        Increment="10" FormatString="0" Width="130"/>
@@ -35,6 +38,7 @@
     <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,6" IsVisible="{Binding !UsesDimensions}">
       <TextBlock Text="Scale" VerticalAlignment="Center" MinWidth="72"/>
       <NumericUpDown x:Name="PercentInput"
+                     b:NumericInput.CommitOnEnterOrSpin="True"
                      Value="{Binding Percent, UpdateSourceTrigger=LostFocus}"
                      Minimum="{Binding MinimumPercent}" Maximum="{Binding MaximumPercent}"
                      Increment="5" FormatString="0" Width="130"/>

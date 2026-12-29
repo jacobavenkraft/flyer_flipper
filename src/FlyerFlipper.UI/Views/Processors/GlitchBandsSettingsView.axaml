@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:FlyerFlipper.UI.ViewModels.Processors"
+             xmlns:b="using:FlyerFlipper.UI.Behaviors"
              x:Class="FlyerFlipper.UI.Views.Processors.GlitchBandsSettingsView"
              x:DataType="vm:GlitchBandsSettingsViewModel">
 
@@ -26,6 +27,7 @@
     <StackPanel Orientation="Horizontal" Spacing="6">
       <TextBlock Classes="label" Text="Coverage"/>
       <NumericUpDown x:Name="CoverageInput"
+                     b:NumericInput.CommitOnEnterOrSpin="True"
                      Value="{Binding CoveragePercent, UpdateSourceTrigger=LostFocus}"
                      Minimum="{Binding PercentMinimum}" Maximum="{Binding PercentMaximum}"
                      Increment="5" FormatString="0.#" Width="130"/>
@@ -35,6 +37,7 @@
     <StackPanel Orientation="Horizontal" Spacing="6">
       <TextBlock Classes="label" Text="Band size"/>
       <NumericUpDown x:Name="BandSizeInput"
+                     b:NumericInput.CommitOnEnterOrSpin="True"
                      Value="{Binding BandSizePercent, UpdateSourceTrigger=LostFocus}"
                      Minimum="{Binding PercentMinimum}" Maximum="{Binding PercentMaximum}"
                      Increment="1" FormatString="0.##" Width="130"/>
@@ -44,6 +47,7 @@
     <StackPanel Orientation="Horizontal" Spacing="6">
       <TextBlock Classes="label" Text="Shift"/>
       <NumericUpDown x:Name="ShiftInput"
+                     b:NumericInput.CommitOnEnterOrSpin="True"
                      Value="{Binding ShiftPercent, UpdateSourceTrigger=LostFocus}"
                      Minimum="{Binding ShiftMinimum}" Maximum="{Binding ShiftMaximum}"
                      Increment="1" FormatString="0.##" Width="130"/>
@@ -53,6 +57,7 @@
     <StackPanel Orientation="Horizontal" Spacing="6">
       <TextBlock Classes="label" Text="Colour split"/>
       <NumericUpDown x:Name="ColorSplitInput"
+                     b:NumericInput.CommitOnEnterOrSpin="True"
                      Value="{Binding ColorSplitPercent, UpdateSourceTrigger=LostFocus}"
                      Minimum="{Binding ShiftMinimum}" Maximum="{Binding ShiftMaximum}"
                      Increment="0.1" FormatString="0.##" Width="130"/>
@@ -62,6 +67,7 @@
     <StackPanel Orientation="Horizontal" Spacing="6">
       <TextBlock Classes="label" Text="Seed"/>
       <NumericUpDown x:Name="SeedInput"
+                     b:NumericInput.CommitOnEnterOrSpin="True"
                      Value="{Binding Seed, UpdateSourceTrigger=LostFocus}"
                      Minimum="{Binding SeedMinimum}" Maximum="{Binding SeedMaximum}"
                      Increment="1" FormatString="0" Width="130"/>

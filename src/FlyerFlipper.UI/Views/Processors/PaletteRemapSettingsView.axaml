@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:FlyerFlipper.UI.ViewModels.Processors"
+             xmlns:b="using:FlyerFlipper.UI.Behaviors"
              xmlns:proc="using:FlyerFlipper.Core.Processors"
              x:Class="FlyerFlipper.UI.Views.Processors.PaletteRemapSettingsView"
              x:DataType="vm:PaletteRemapSettingsViewModel"
@@ -100,6 +101,7 @@
     <StackPanel Orientation="Horizontal" Spacing="6">
       <TextBlock Classes="label" Text="Tolerance"/>
       <NumericUpDown x:Name="ToleranceInput"
+                     b:NumericInput.CommitOnEnterOrSpin="True"
                      Value="{Binding TolerancePercent, UpdateSourceTrigger=LostFocus}"
                      Minimum="{Binding ToleranceMinimum}" Maximum="{Binding ToleranceMaximum}"
                      Increment="1" FormatString="0.#" Width="130"/>

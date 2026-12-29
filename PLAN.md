@@ -634,6 +634,15 @@ of a fixed size, so that a thumbnail and the full image agree.
 size) and in an export, with images smaller and larger than the box and of other proportions; two Resize steps with different
 modes; switch modes and back, and see the numbers kept; restart; load a preset saved before this slice; look at the panel in both layouts.
 
+### Slice 26 — Shared commit behavior for number boxes (refactor; first of the code-behind candidates)
+
+- `UI/Behaviors/NumericInput.cs`: the attached property `CommitOnEnterOrSpin` replaces the handler copied into six settings
+  views (Block displacement, Glitch bands, Grain, Palette remap, Resize, Warp; 21 number boxes). No visible change.
+- Bindings keep `UpdateSourceTrigger=LostFocus`, which covers focus loss.
+
+*Manual check (STOP — wait for user):* in each of the six panels, type a value and see that nothing changes until Enter or Tab;
+the spinner buttons and the up and down arrow keys apply at once.
+
 ---
 
 ## Critical files
@@ -725,9 +734,8 @@ Items discussed during planning but explicitly deferred out of MVP. Captured her
 - **Display-sized decoding in single view.** *(Deferred in Slice 3.)* Single view shows full-resolution bitmaps (current + both neighbours kept decoded). Very large scans (e.g. 50 MP ≈ 200 MB each) could be decoded/downscaled to the viewport size instead; would need re-decoding on window resize/zoom, and must be reconciled with the pipeline output.
 - **Wider format support.** TIFF, HEIC, RAW — would need Magick.NET or platform-specific codecs beyond SkiaSharp's native set.
 - **Replace view code-behind with attached properties and attached behaviors.** *(Raised by the user 2026-11-29. Not scheduled; a refactor with no visible change.)* Move the event-handling logic out of `*.axaml.cs` files into reusable, XAML-declared attached properties/behaviors, leaving code-behind at `InitializeComponent()` (and constructor DI where unavoidable).
-- **Stop saving derived option properties.** *(Noticed in Slice 18b, 2026-12-11. Done 2026-12-26, as a small fix after Slice 22.)* `ChannelMapOptions.HasEffect`, `RotateOptions.HasEffect` / `SwapsDimensions` and `WarpOptions.HasEffect` are computed, but the serializer writes them into each step's options (they are ignored on read). Marking them `[JsonIgnore]`, as Slice 18b did for the new `FlipOptions.HasEffect`, would drop them from `settings.json`.
   - **Candidates found today:**
-    - `ResizeSettingsView` / `WarpSettingsView` — the duplicated "commit `NumericUpDown` on Enter or spin" handler (decision 15b) becomes one attached property, e.g. `CommitOnEnterOrSpin="True"`.
+    - `ResizeSettingsView` / `WarpSettingsView` — *(Built as Slice 26, 2026-12-28, for all six views that had the copy.)* the duplicated "commit `NumericUpDown` on Enter or spin" handler (decision 15b) becomes one attached property, e.g. `CommitOnEnterOrSpin="True"`.
     - `ImageSourceView` *(Slice 15)* — the Names box commits on losing focus through a `LostFocus` handler; the same commit-on-Enter-or-focus-loss behaviour, as a `TextBox` attached property.
     - `ThumbnailGridView` — tap/double-tap to select/open → command-bound attached behaviors; the view-model's `ScrollIntoViewRequested` event → an attached "scroll index into view" property; the pointer-wheel handling → a behavior.
     - `MainWindow` — the Left/Right/Escape preview key handling → key-gesture behavior or `KeyBinding`s routed through commands; resize grips → an attached `ResizeGrip.Edge` property that calls `BeginResizeDrag`.
@@ -735,6 +743,7 @@ Items discussed during planning but explicitly deferred out of MVP. Captured her
     - `DialogPositioner` could become an attached `CenterOnOwner` behavior on the dialog windows.
   - **Constraints:** must stay Native AOT-safe — plain `AttachedProperty<T>` registrations with change handlers, compiled bindings, no reflection-based behavior libraries. Avalonia's `Avalonia.Xaml.Behaviors` package is an option only if it publishes cleanly under AOT; otherwise hand-rolled attached properties in a `FlyerFlipper.UI/Behaviors` folder.
   - **Testing:** behaviors become unit-testable in isolation with Avalonia.Headless; the existing headless UI tests (keyboard, mouse, dialogs) should pass unchanged as the regression net.
+- **Stop saving derived option properties.** *(Noticed in Slice 18b, 2026-12-11. Done 2026-12-26, as a small fix after Slice 22.)* `ChannelMapOptions.HasEffect`, `RotateOptions.HasEffect` / `SwapsDimensions` and `WarpOptions.HasEffect` are computed, but the serializer writes them into each step's options (they are ignored on read). Marking them `[JsonIgnore]`, as Slice 18b did for the new `FlipOptions.HasEffect`, would drop them from `settings.json`.
 
 ---
 
