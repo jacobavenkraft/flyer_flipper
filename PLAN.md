@@ -668,7 +668,7 @@ restores under the pointer; on Linux it stays put), and into a snap layout; doub
 buttons still work; drag the Export, question and Save preset dialogs by any part of
 their top strip, corners included.
 
-### Slice 29 — The Names box commits through a behavior (refactor; third of the code-behind candidates)
+### Slice 29 — The Names box commits through a behavior (refactor; third of the code-behind candidates; done, approved 2026-12-29)
 
 - `UI/Behaviors/TextInput.cs`: the attached property `CommitCommand` runs a command on Enter and on losing focus. The Names box
   uses it in place of a `KeyBinding` plus a `LostFocus` handler (decision 29d). No visible change.
