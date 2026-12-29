@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using Avalonia.Input;
 using FlyerFlipper.UI.ViewModels;
 
 namespace FlyerFlipper.UI.Views;
@@ -21,7 +20,6 @@ public partial class ExportDialogWindow : Window
         _viewModel = viewModel;
         DataContext = viewModel;
         viewModel.CloseRequested += OnCloseRequested;
-        ExportTitle.PointerPressed += OnTitlePressed;
     }
 
     protected override void OnClosing(WindowClosingEventArgs e)
@@ -46,12 +44,4 @@ public partial class ExportDialogWindow : Window
     }
 
     private void OnCloseRequested(object? sender, EventArgs e) => Close();
-
-    private void OnTitlePressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
-        {
-            BeginMoveDrag(e);
-        }
-    }
 }

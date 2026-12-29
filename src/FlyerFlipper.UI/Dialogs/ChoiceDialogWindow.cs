@@ -1,8 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using FlyerFlipper.UI.Behaviors;
 
 namespace FlyerFlipper.UI.Dialogs;
 
@@ -32,15 +32,24 @@ public sealed class ChoiceDialogWindow : Window
             Name = "ChoiceTitle",
             Text = request.Title,
             FontWeight = FontWeight.SemiBold,
-            Margin = new Thickness(16, 12, 16, 0),
         };
+
+        // No OS title bar: this strip, edge to edge, moves the window. Transparent so that it takes clicks everywhere.
+        var titleBar = new Border
+        {
+            Name = "TitleBar",
+            Background = Brushes.Transparent,
+            Padding = new Thickness(16, 12),
+            Child = title,
+        };
+        WindowDrag.SetIsDragArea(titleBar, true);
 
         var message = new TextBlock
         {
             Name = "ChoiceMessage",
             Text = request.Message,
             TextWrapping = TextWrapping.Wrap,
-            Margin = new Thickness(16, 12, 16, 16),
+            Margin = new Thickness(16, 0, 16, 16),
         };
 
         var buttons = new StackPanel
@@ -72,7 +81,7 @@ public sealed class ChoiceDialogWindow : Window
             buttons.Children.Add(button);
         }
 
-        var layout = new StackPanel { Children = { title, message, buttons } };
+        var layout = new StackPanel { Children = { titleBar, message, buttons } };
 
         var frame = new Border { BorderThickness = new Thickness(1), Child = layout };
 
@@ -80,20 +89,9 @@ public sealed class ChoiceDialogWindow : Window
         frame.Bind(Border.BackgroundProperty, frame.GetResourceObservable("SystemControlBackgroundChromeMediumLowBrush"));
         frame.Bind(Border.BorderBrushProperty, frame.GetResourceObservable("SystemControlForegroundBaseMediumLowBrush"));
         Content = frame;
-
-        // No OS title bar, so the title row moves the window.
-        title.PointerPressed += OnTitlePressed;
     }
 
     public ChoiceRequest Request { get; }
-
-    private void OnTitlePressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
-        {
-            BeginMoveDrag(e);
-        }
-    }
 }
 
 /// <summary>Shows a <see cref="ChoiceDialogWindow"/> modally over the top window (the main window, or the Export dialog).</summary>

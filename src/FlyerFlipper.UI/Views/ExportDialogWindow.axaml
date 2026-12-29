@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:b="using:FlyerFlipper.UI.Behaviors"
         xmlns:vm="using:FlyerFlipper.UI.ViewModels"
         x:Class="FlyerFlipper.UI.Views.ExportDialogWindow"
         x:DataType="vm:ExportViewModel"
@@ -23,12 +24,14 @@
       </Style>
     </Border.Styles>
 
-    <StackPanel Margin="16,12,16,16" Spacing="12">
-      <!-- No OS title bar, so the title row moves the window. -->
-      <TextBlock x:Name="ExportTitle" Text="Export All Images" FontWeight="SemiBold" Background="Transparent"/>
+    <StackPanel>
+      <!-- No OS title bar: this strip, edge to edge, moves the window. Transparent so that it takes clicks everywhere. -->
+      <Border x:Name="TitleBar" b:WindowDrag.IsDragArea="True" Background="Transparent" Padding="16,12">
+        <TextBlock x:Name="ExportTitle" Text="Export All Images" FontWeight="SemiBold"/>
+      </Border>
 
       <!-- Options -->
-      <StackPanel x:Name="OptionsPage" Spacing="10" IsVisible="{Binding IsOptions}">
+      <StackPanel x:Name="OptionsPage" Margin="16,0,16,16" Spacing="10" IsVisible="{Binding IsOptions}">
         <TextBlock Classes="secondary" Text="{Binding SourceDescription}" TextWrapping="Wrap"/>
 
         <StackPanel Spacing="4">
@@ -92,7 +95,7 @@
       </StackPanel>
 
       <!-- Progress -->
-      <StackPanel x:Name="ProgressPage" Spacing="10" IsVisible="{Binding IsRunning}">
+      <StackPanel x:Name="ProgressPage" Margin="16,0,16,16" Spacing="10" IsVisible="{Binding IsRunning}">
         <TextBlock x:Name="ExportProgressText" Text="{Binding ProgressText}" TextTrimming="CharacterEllipsis"/>
         <ProgressBar Minimum="0" Maximum="{Binding ProgressMaximum}" Value="{Binding ProgressValue}"/>
         <Button x:Name="CancelExportButton" Content="Cancel" MinWidth="88" HorizontalAlignment="Right"
@@ -102,7 +105,7 @@
       </StackPanel>
 
       <!-- Summary -->
-      <StackPanel x:Name="SummaryPage" Spacing="10" IsVisible="{Binding IsFinished}">
+      <StackPanel x:Name="SummaryPage" Margin="16,0,16,16" Spacing="10" IsVisible="{Binding IsFinished}">
         <TextBlock x:Name="ExportSummaryText" Text="{Binding SummaryText}" TextWrapping="Wrap"/>
         <ScrollViewer MaxHeight="200" IsVisible="{Binding HasFailures}">
           <ItemsControl x:Name="ExportFailures" ItemsSource="{Binding Failures}">

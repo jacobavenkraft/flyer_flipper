@@ -1,6 +1,5 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Interactivity;
 using FlyerFlipper.UI.Chrome;
 
@@ -8,7 +7,7 @@ namespace FlyerFlipper.UI.Views;
 
 /// <summary>
 /// The app-drawn title bar (decision 20): window title, app mark, and the minimize / maximize-restore / close
-/// buttons, plus drag-to-move and double-click-to-maximize.
+/// buttons. Moving the window and double-click-to-maximize come from <see cref="Behaviors.WindowDrag"/>.
 /// </summary>
 /// <remarks>
 /// Everything here replaces something the OS title bar used to provide, because the window sets
@@ -72,33 +71,6 @@ public partial class CaptionBar : UserControl
         MaximizeGlyph.IsVisible = !restored;
         RestoreGlyph.IsVisible = restored;
         ToolTip.SetTip(MaximizeButton, restored ? "Restore Down" : "Maximize");
-    }
-
-    /// <summary>Drags the window by its title bar. The caption buttons mark the event handled, so they win.</summary>
-    private void OnCaptionPointerPressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (e.Handled || _window is null || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
-        {
-            return;
-        }
-
-        // Windows restores a maximized window under the pointer once the drag starts, because the window keeps a native
-        // frame (NativeWindowFrame). Elsewhere a maximized window stays put.
-        if (WindowChromeRules.CanDrag(_window.WindowState, osRestoresMaximized: OperatingSystem.IsWindows()))
-        {
-            _window.BeginMoveDrag(e);
-        }
-    }
-
-    private void OnCaptionDoubleTapped(object? sender, TappedEventArgs e)
-    {
-        if (_window is null || !_window.CanResize)
-        {
-            return;
-        }
-
-        _window.WindowState = WindowChromeRules.ToggleMaximized(_window.WindowState);
-        e.Handled = true;
     }
 
     private void OnMinimize(object? sender, RoutedEventArgs e)

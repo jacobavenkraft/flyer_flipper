@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:b="using:FlyerFlipper.UI.Behaviors"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d"
@@ -43,8 +44,7 @@
   <Border x:Name="Root"
           BorderBrush="{DynamicResource SystemChromeDisabledLowColor}"
           BorderThickness="0,0,0,1"
-          PointerPressed="OnCaptionPointerPressed"
-          DoubleTapped="OnCaptionDoubleTapped">
+          b:WindowDrag.IsDragArea="True">
     <Grid ColumnDefinitions="Auto,*,Auto" Height="32">
 
       <!-- App mark: a vector placeholder, so no icon asset is needed and both platforms match. -->

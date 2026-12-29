@@ -654,6 +654,20 @@ the spinner buttons and the up and down arrow keys apply at once.
 Enter, Tab or closing the picker, while the picker's own swatch follows; the spinner arrows apply; dragging in the spectrum and on
 the sliders still previews; the hex box applies on Enter as before.
 
+### Slice 28 — One behavior for dragging windows (refactor; second of the code-behind candidates)
+
+- `UI/Behaviors/WindowDrag.cs`: the attached property `IsDragArea` replaces the drag handlers in `CaptionBar`, `ExportDialogWindow`,
+  `ChoiceDialogWindow` and `PresetNameDialogWindow`, and `CaptionBar`'s double-click-to-maximize.
+- When a drag may start stays in `WindowChromeRules.CanDrag`. The dialogs can't be resized, so double-clicking their titles
+  still does nothing.
+- **The dialogs drag by their whole top strip (user, 2026-12-29)**, edge to edge like a real title bar; before, only the title
+  text itself (in the Export dialog, its line) took the drag. They look the same.
+
+*Manual check (STOP — wait for user):* drag the main window by its title bar, normal and maximized (on Windows a maximized one
+restores under the pointer; on Linux it stays put), and into a snap layout; double-click to maximize and restore; the caption
+buttons still work; drag the Export, question and Save preset dialogs by any part of
+their top strip, corners included.
+
 ---
 
 ## Critical files
@@ -750,7 +764,7 @@ Items discussed during planning but explicitly deferred out of MVP. Captured her
     - `ImageSourceView` *(Slice 15)* — the Names box commits on losing focus through a `LostFocus` handler; the same commit-on-Enter-or-focus-loss behaviour, as a `TextBox` attached property.
     - `ThumbnailGridView` — tap/double-tap to select/open → command-bound attached behaviors; the view-model's `ScrollIntoViewRequested` event → an attached "scroll index into view" property; the pointer-wheel handling → a behavior.
     - `MainWindow` — the Left/Right/Escape preview key handling → key-gesture behavior or `KeyBinding`s routed through commands; resize grips → an attached `ResizeGrip.Edge` property that calls `BeginResizeDrag`.
-    - `CaptionBar`, `ExportDialogWindow`, `ChoiceDialogWindow` — drag-to-move (`BeginMoveDrag`) and double-click-to-maximize → an attached `WindowDrag.IsDragArea` property shared by all three (the two dialogs duplicate it today); the Export dialog's `CloseRequested` → close-window behavior bound to the view model; "refuse close while exporting" → a closing behavior that asks the view model.
+    - `CaptionBar`, `ExportDialogWindow`, `ChoiceDialogWindow` — *(Dragging and double-click built as Slice 28, 2026-12-29, with `PresetNameDialogWindow`; the Export dialog's two closing behaviors are not.)* drag-to-move (`BeginMoveDrag`) and double-click-to-maximize → an attached `WindowDrag.IsDragArea` property shared by all three (the two dialogs duplicate it today); the Export dialog's `CloseRequested` → close-window behavior bound to the view model; "refuse close while exporting" → a closing behavior that asks the view model.
     - `DialogPositioner` could become an attached `CenterOnOwner` behavior on the dialog windows.
   - **Constraints:** must stay Native AOT-safe — plain `AttachedProperty<T>` registrations with change handlers, compiled bindings, no reflection-based behavior libraries. Avalonia's `Avalonia.Xaml.Behaviors` package is an option only if it publishes cleanly under AOT; otherwise hand-rolled attached properties in a `FlyerFlipper.UI/Behaviors` folder.
   - **Testing:** behaviors become unit-testable in isolation with Avalonia.Headless; the existing headless UI tests (keyboard, mouse, dialogs) should pass unchanged as the regression net.

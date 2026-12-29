@@ -1,10 +1,10 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using FlyerFlipper.Core.Presets;
+using FlyerFlipper.UI.Behaviors;
 
 namespace FlyerFlipper.UI.Dialogs;
 
@@ -41,10 +41,19 @@ public sealed class PresetNameDialogWindow : Window
             Name = "PresetDialogTitle",
             Text = Title,
             FontWeight = FontWeight.SemiBold,
-            Margin = new Thickness(16, 12, 16, 0),
         };
 
-        var label = new TextBlock { Text = "Preset name", Margin = new Thickness(16, 12, 16, 4) };
+        // No OS title bar: this strip, edge to edge, moves the window. Transparent so that it takes clicks everywhere.
+        var titleBar = new Border
+        {
+            Name = "TitleBar",
+            Background = Brushes.Transparent,
+            Padding = new Thickness(16, 12),
+            Child = title,
+        };
+        WindowDrag.SetIsDragArea(titleBar, true);
+
+        var label = new TextBlock { Text = "Preset name", Margin = new Thickness(16, 0, 16, 4) };
 
         _name = new TextBox
         {
@@ -96,7 +105,7 @@ public sealed class PresetNameDialogWindow : Window
         var frame = new Border
         {
             BorderThickness = new Thickness(1),
-            Child = new StackPanel { Children = { title, label, _name, _problem, buttons } },
+            Child = new StackPanel { Children = { titleBar, label, _name, _problem, buttons } },
         };
 
         // Theme brushes, looked up live so the dialog follows the app's light/dark variant.
@@ -105,7 +114,6 @@ public sealed class PresetNameDialogWindow : Window
         _problem.Bind(TextBlock.ForegroundProperty, _problem.GetResourceObservable("SystemControlErrorTextForegroundBrush"));
         Content = frame;
 
-        title.PointerPressed += OnTitlePressed;
         _name.PropertyChanged += (_, e) =>
         {
             if (e.Property == TextBox.TextProperty)
@@ -130,14 +138,6 @@ public sealed class PresetNameDialogWindow : Window
         var problem = PresetNames.Problem(_name.Text);
         _save.IsEnabled = problem is null;
         _problem.Text = problem is not null && (showEmpty || PresetNames.Clean(_name.Text).Length > 0) ? problem : string.Empty;
-    }
-
-    private void OnTitlePressed(object? sender, PointerPressedEventArgs e)
-    {
-        if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
-        {
-            BeginMoveDrag(e);
-        }
     }
 }
 
