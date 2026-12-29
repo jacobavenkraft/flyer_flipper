@@ -40,6 +40,7 @@ public class PaletteDetectUiTests
         var before = app.PaletteRemapSettings.Current;
         detect.Command!.Execute(null);
         await AppHarness.WaitUntilAsync(() => detect.IsEffectivelyEnabled && !ReferenceEquals(before, app.PaletteRemapSettings.Current));
+        Dispatcher.UIThread.RunJobs(); // the wait can end before the new rows are laid out
     }
 
     [AvaloniaFact]

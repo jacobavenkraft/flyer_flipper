@@ -2765,7 +2765,7 @@ PLAN.md's Slice 24d section has the rules the user agreed to.
 - The settings beside or below the step list now scroll (`SettingsScroller` in `PipelineListView`) when they don't fit: this
   panel became taller than the side panel, which cut off its last options.
 
-## Bug fix — Windows snapping and FancyZones (built 2026-12-28, awaiting the user's check)
+## Bug fix — Windows snapping and FancyZones (built and APPROVED 2026-12-28)
 
 Amends decision 20 on Windows only; Linux still uses `SystemDecorations="None"`.
 - **Cause:** `SystemDecorations="None"` leaves the window without the caption and sizing-frame styles, which Windows needs before
@@ -2778,3 +2778,6 @@ Amends decision 20 on Windows only; Linux still uses `SystemDecorations="None"`.
 - Dragging a maximized window by its title bar now restores it under the pointer, on Windows only (`WindowChromeRules.CanDrag`).
   The OS move loop does the work, thanks to the native frame. On Linux it still does nothing (Slice 8's limitation).
 - The dialogs are unchanged.
+- Committed as `2fab16c` and `44d39af` (dragging a maximized window). The user checked both on Windows, and that Linux still works as before.
+- `PaletteDetectUiTests.Detect_KeepsMatchingRows_…` failed now and then: it counted the rows' check boxes before they were laid
+  out. The class's `ClickAsync` now runs the pending layout first.
