@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using FlyerFlipper.Core.Pipeline;
@@ -63,33 +64,38 @@ public static class UiServiceCollectionExtensions
     /// </summary>
     public static IServiceCollection AddBuiltInProcessorControls(this IServiceCollection services)
     {
-        services.AddProcessorControl<ChannelMapOptions>(ProcessorTypeIds.ChannelMap, static s => new ChannelMapSettingsView { DataContext = new ChannelMapSettingsViewModel(s) });
-        services.AddProcessorControl<InvertOptions>(ProcessorTypeIds.Invert, static _ => new InvertSettingsView());
-        services.AddProcessorControl<GrayscaleOptions>(ProcessorTypeIds.Grayscale, static _ => new GrayscaleSettingsView());
-        services.AddProcessorControl<FlipOptions>(ProcessorTypeIds.Flip, static s => new FlipSettingsView { DataContext = new FlipSettingsViewModel(s) });
-        services.AddProcessorControl<RotateOptions>(ProcessorTypeIds.Rotate, static s => new RotateSettingsView { DataContext = new RotateSettingsViewModel(s) });
-        services.AddProcessorControl<WarpOptions>(ProcessorTypeIds.Warp, static s => new WarpSettingsView { DataContext = new WarpSettingsViewModel(s) });
-        services.AddProcessorControl<ResizeOptions>(ProcessorTypeIds.Resize, static s => new ResizeSettingsView { DataContext = new ResizeSettingsViewModel(s) });
-        services.AddProcessorControl<GrainOptions>(ProcessorTypeIds.Grain, static s => new GrainSettingsView { DataContext = new GrainSettingsViewModel(s) });
-        services.AddProcessorControl<GlitchBandsOptions>(ProcessorTypeIds.GlitchBands, static s => new GlitchBandsSettingsView { DataContext = new GlitchBandsSettingsViewModel(s) });
-        services.AddProcessorControl<BlockDisplacementOptions>(ProcessorTypeIds.BlockDisplacement, static s => new BlockDisplacementSettingsView { DataContext = new BlockDisplacementSettingsViewModel(s) });
-        services.AddProcessorControl<PaletteRemapOptions>(ProcessorTypeIds.PaletteRemap, static sp =>
-        {
-            var currentImage = sp.GetRequiredService<ICurrentImagePalette>();
-            var detector = sp.GetRequiredService<IPaletteDetector>();
-            return s => new PaletteRemapSettingsView { DataContext = new PaletteRemapSettingsViewModel(s, currentImage, detector) };
-        });
+        services.AddProcessorControl<ChannelMapOptions, ChannelMapSettingsView, ChannelMapSettingsViewModel>(ProcessorTypeIds.ChannelMap);
+        services.AddProcessorControl<InvertOptions, InvertSettingsView>(ProcessorTypeIds.Invert);
+        services.AddProcessorControl<GrayscaleOptions, GrayscaleSettingsView>(ProcessorTypeIds.Grayscale);
+        services.AddProcessorControl<FlipOptions, FlipSettingsView, FlipSettingsViewModel>(ProcessorTypeIds.Flip);
+        services.AddProcessorControl<RotateOptions, RotateSettingsView, RotateSettingsViewModel>(ProcessorTypeIds.Rotate);
+        services.AddProcessorControl<WarpOptions, WarpSettingsView, WarpSettingsViewModel>(ProcessorTypeIds.Warp);
+        services.AddProcessorControl<ResizeOptions, ResizeSettingsView, ResizeSettingsViewModel>(ProcessorTypeIds.Resize);
+        services.AddProcessorControl<GrainOptions, GrainSettingsView, GrainSettingsViewModel>(ProcessorTypeIds.Grain);
+        services.AddProcessorControl<GlitchBandsOptions, GlitchBandsSettingsView, GlitchBandsSettingsViewModel>(ProcessorTypeIds.GlitchBands);
+        services.AddProcessorControl<BlockDisplacementOptions, BlockDisplacementSettingsView, BlockDisplacementSettingsViewModel>(ProcessorTypeIds.BlockDisplacement);
+        services.AddProcessorControl<PaletteRemapOptions, PaletteRemapSettingsView, PaletteRemapSettingsViewModel>(ProcessorTypeIds.PaletteRemap);
         return services;
     }
 
-    private static void AddProcessorControl<TOptions>(
-        this IServiceCollection services, string typeId, Func<ProcessorSettings<TOptions>, Control> create)
+    /// <summary>
+    /// A control with a view model, made for each step. The view model's constructor takes the step's settings, and any
+    /// services it needs, which come from the container.
+    /// </summary>
+    private static void AddProcessorControl<
+        TOptions,
+        TView,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TViewModel>(
+        this IServiceCollection services, string typeId)
         where TOptions : class
-        => services.AddProcessorControl<TOptions>(typeId, _ => create);
+        where TView : Control, new()
+        where TViewModel : class
+        => services.AddSingleton<IProcessorControlProvider>(sp => new ProcessorControlProvider<TOptions>(
+            typeId, settings => new TView { DataContext = ActivatorUtilities.CreateInstance<TViewModel>(sp, settings) }));
 
-    /// <summary>For a control that needs a service: <paramref name="resolve"/> gets it and passes it on.</summary>
-    private static void AddProcessorControl<TOptions>(
-        this IServiceCollection services, string typeId, Func<IServiceProvider, Func<ProcessorSettings<TOptions>, Control>> resolve)
+    /// <summary>A control for a type with nothing to set.</summary>
+    private static void AddProcessorControl<TOptions, TView>(this IServiceCollection services, string typeId)
         where TOptions : class
-        => services.AddSingleton<IProcessorControlProvider>(sp => new ProcessorControlProvider<TOptions>(typeId, resolve(sp)));
+        where TView : Control, new()
+        => services.AddSingleton<IProcessorControlProvider>(_ => new ProcessorControlProvider<TOptions>(typeId, static _ => new TView()));
 }

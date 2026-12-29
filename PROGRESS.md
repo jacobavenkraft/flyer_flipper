@@ -2735,8 +2735,11 @@ PLAN.md's Slice 24c section has the rules the user agreed to.
 - **Imaging:** `PaletteDetector` averages the image down to 128 px, so thumbnails and full images agree (tested: within a
   level or two), then repeatedly takes the most prominent colour and sets aside all it accounts for.
   `PaletteMap.CreateFor` fills only the grid points one image needs, in pooled memory (no gen 2 collections).
-- **DI:** `AddProcessorType` and `AddProcessorControl` have an overload whose registration resolves a service and passes it
-  on; `IServiceProvider` stays inside the registration methods (the user's rule).
+- **DI (user's design review, 2026-12-28):** `AddProcessorType<TOptions, TProcessor>` and
+  `AddProcessorControl<TOptions, TView, TViewModel>` make processors and view models with `ActivatorUtilities.CreateInstance`:
+  the step's settings are passed in, everything else in the constructor comes from the container. A new dependency only needs
+  a constructor parameter and its registration. `IServiceProvider` stays inside the registration methods (the user's rule).
+  A missing registration shows when a step or panel is made; `ProcessorControlRegistrationTests` makes them all.
 - Per-image mode costs roughly 15 ms more per thumbnail and 70 ms more for a 12-megapixel image than *Fixed*.
 - **Older bug found while checking, fixed here:** in a folder with no more images than thumbnail workers, the grid could show
   "loading" forever. The grid reports its visible range while the store resets, which starts a thumbnail pass; the store then

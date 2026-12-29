@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using FlyerFlipper.Core.Export;
 using FlyerFlipper.Core.Imaging;
 using FlyerFlipper.Core.Pipeline;
@@ -24,41 +25,30 @@ public static class ImagingServiceCollectionExtensions
     public static IServiceCollection AddBuiltInProcessorTypes(this IServiceCollection services)
     {
         services.AddSingleton<IPaletteDetector, PaletteDetector>();
-        services.AddProcessorType<ChannelMapOptions>(ProcessorTypeIds.ChannelMap, "Channels", static () => new(), static s => new ChannelMapProcessor(s));
-        services.AddProcessorType<InvertOptions>(ProcessorTypeIds.Invert, "Invert", static () => new(), static s => new InvertProcessor(s));
-        services.AddProcessorType<GrayscaleOptions>(ProcessorTypeIds.Grayscale, "Grayscale", static () => new(), static s => new GrayscaleProcessor(s));
-        services.AddProcessorType<FlipOptions>(ProcessorTypeIds.Flip, "Flip", static () => new(), static s => new FlipProcessor(s));
-        services.AddProcessorType<RotateOptions>(ProcessorTypeIds.Rotate, "Rotate", static () => new(), static s => new RotateProcessor(s));
-        services.AddProcessorType<WarpOptions>(ProcessorTypeIds.Warp, "Warp", static () => new(), static s => new WarpProcessor(s));
-        services.AddProcessorType<ResizeOptions>(ProcessorTypeIds.Resize, "Resize", static () => new(), static s => new ResizeProcessor(s));
-        services.AddProcessorType<GrainOptions>(ProcessorTypeIds.Grain, "Grain", static () => new(), static s => new GrainProcessor(s));
-        services.AddProcessorType<GlitchBandsOptions>(ProcessorTypeIds.GlitchBands, "Glitch bands", static () => new(), static s => new GlitchBandsProcessor(s));
-        services.AddProcessorType<BlockDisplacementOptions>(ProcessorTypeIds.BlockDisplacement, "Block displacement", static () => new(), static s => new BlockDisplacementProcessor(s));
-        services.AddProcessorType<PaletteRemapOptions>(ProcessorTypeIds.PaletteRemap, "Palette remap", static () => new(), static sp =>
-        {
-            var detector = sp.GetRequiredService<IPaletteDetector>();
-            return s => new PaletteRemapProcessor(s, detector);
-        });
+        services.AddProcessorType<ChannelMapOptions, ChannelMapProcessor>(ProcessorTypeIds.ChannelMap, "Channels", static () => new());
+        services.AddProcessorType<InvertOptions, InvertProcessor>(ProcessorTypeIds.Invert, "Invert", static () => new());
+        services.AddProcessorType<GrayscaleOptions, GrayscaleProcessor>(ProcessorTypeIds.Grayscale, "Grayscale", static () => new());
+        services.AddProcessorType<FlipOptions, FlipProcessor>(ProcessorTypeIds.Flip, "Flip", static () => new());
+        services.AddProcessorType<RotateOptions, RotateProcessor>(ProcessorTypeIds.Rotate, "Rotate", static () => new());
+        services.AddProcessorType<WarpOptions, WarpProcessor>(ProcessorTypeIds.Warp, "Warp", static () => new());
+        services.AddProcessorType<ResizeOptions, ResizeProcessor>(ProcessorTypeIds.Resize, "Resize", static () => new());
+        services.AddProcessorType<GrainOptions, GrainProcessor>(ProcessorTypeIds.Grain, "Grain", static () => new());
+        services.AddProcessorType<GlitchBandsOptions, GlitchBandsProcessor>(ProcessorTypeIds.GlitchBands, "Glitch bands", static () => new());
+        services.AddProcessorType<BlockDisplacementOptions, BlockDisplacementProcessor>(ProcessorTypeIds.BlockDisplacement, "Block displacement", static () => new());
+        services.AddProcessorType<PaletteRemapOptions, PaletteRemapProcessor>(ProcessorTypeIds.PaletteRemap, "Palette remap", static () => new());
         return services;
     }
 
-    // The processors themselves aren't registered: each step makes its own, around that step's settings.
-    private static void AddProcessorType<TOptions>(
-        this IServiceCollection services,
-        string typeId,
-        string displayName,
-        Func<TOptions> defaults,
-        Func<ProcessorSettings<TOptions>, IConfigurableImageProcessor> create)
+    /// <summary>
+    /// The processors themselves aren't registered: each step makes its own, around that step's settings. Its constructor
+    /// takes those settings, and any services it needs, which come from the container.
+    /// </summary>
+    private static void AddProcessorType<
+        TOptions,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TProcessor>(
+        this IServiceCollection services, string typeId, string displayName, Func<TOptions> defaults)
         where TOptions : class
-        => services.AddProcessorType(typeId, displayName, defaults, _ => create);
-
-    /// <summary>For a processor that needs a service: <paramref name="resolve"/> gets it and passes it on.</summary>
-    private static void AddProcessorType<TOptions>(
-        this IServiceCollection services,
-        string typeId,
-        string displayName,
-        Func<TOptions> defaults,
-        Func<IServiceProvider, Func<ProcessorSettings<TOptions>, IConfigurableImageProcessor>> resolve)
-        where TOptions : class
-        => services.AddSingleton<IProcessorType>(sp => new ProcessorType<TOptions>(typeId, displayName, defaults, resolve(sp)));
+        where TProcessor : class, IConfigurableImageProcessor
+        => services.AddSingleton<IProcessorType>(sp => new ProcessorType<TOptions>(
+            typeId, displayName, defaults, settings => ActivatorUtilities.CreateInstance<TProcessor>(sp, settings)));
 }
