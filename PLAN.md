@@ -677,7 +677,7 @@ their top strip, corners included.
 *Manual check (STOP — wait for user):* with a folder loaded, type a wildcard in the Names box and see that nothing reloads until
 Enter, or until clicking or tabbing away; clear the box and see it become `*`.
 
-### Slice 30 — The resize grips' behavior (refactor; fourth of the code-behind candidates)
+### Slice 30 — The resize grips' behavior (refactor; fourth of the code-behind candidates; done, approved 2026-12-29)
 
 - `UI/Behaviors/ResizeGrip.cs`: the attached property `Edge` makes a control resize its window by that edge or corner, and sets the
   matching cursor. It replaces `MainWindow`'s handler and the `Tag` and `Cursor` on each of the eight grips. No visible change.
