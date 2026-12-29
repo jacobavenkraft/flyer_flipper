@@ -634,7 +634,7 @@ of a fixed size, so that a thumbnail and the full image agree.
 size) and in an export, with images smaller and larger than the box and of other proportions; two Resize steps with different
 modes; switch modes and back, and see the numbers kept; restart; load a preset saved before this slice; look at the panel in both layouts.
 
-### Slice 26 — Shared commit behavior for number boxes (refactor; first of the code-behind candidates)
+### Slice 26 — Shared commit behavior for number boxes (refactor; first of the code-behind candidates; done, approved 2026-12-28)
 
 - `UI/Behaviors/NumericInput.cs`: the attached property `CommitOnEnterOrSpin` replaces the handler copied into six settings
   views (Block displacement, Glitch bands, Grain, Palette remap, Resize, Warp; 21 number boxes). No visible change.

@@ -58,7 +58,7 @@ publish clean.
 **Slice 24c (detecting colours, adjusting them per image): APPROVED 2026-12-28, checked by the user on Windows and Linux; committed (`a420cc0`, DI refactor `9d8f27b`).** 
 **Slice 24d (averaging the palette across all images; last of the palette remap): APPROVED and committed 2026-12-28 (`ff9f7cd`).** Decision 36 is complete.
 **Slice 25 (Resize modes, decision 37): DONE — approved by the user 2026-12-28.** Suite at **1127/1127** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 25 section at the end.
-**Slice 26 (shared commit behavior for number boxes, a refactor): BUILT 2026-12-28, waiting for the user's check; not committed.** Suite at **1133/1133** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 26 section at the end.
+**Slice 26 (shared commit behavior for number boxes, a refactor): DONE — approved by the user 2026-12-28 (commit `3a749dc`).** Suite at **1133/1133** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 26 section at the end. Nothing is in progress; the next piece of work is the user's choice.
 **Old open items closed (user, 2026-12-19)** — every leftover unticked box from Slices 7–13 is ticked, each with its reason. One change came out of it, **approved by the user 2026-12-26**: the main window is no longer hidden while its position is restored **on Windows** (`WindowPlacementTracker`: `hideWhileRestoring` = `!OperatingSystem.IsWindows()`). Windows honours the pre-show position, so the ~150 ms hide only delayed the window; Linux keeps it, and the user confirmed the Linux startup jump is gone. The restore check still runs everywhere. Dialogs were already shown at once on Windows. Suite **841/841** on Windows and WSL. *Manual check:* on Windows the window appears at once in its saved place (and maximized when saved so), with no blank moment.
 **Raised once the Slice 18 series was finished (user, 2026-12-12) — both settled:** thumbnails by the 2026-12-13 investigation (as designed; cap settable in `settings.json`), export by Slice 19 (parallel Export All). See PLAN.md "After Slice 18":
 1. **Thumbnails processed far beyond what is visible.** At startup, and again every time the processors change, 1800+ thumbnails seem to be processed, though the grid is virtualized. Expected: only the visible page, plus perhaps a page or two above and below.
@@ -2796,7 +2796,7 @@ PLAN.md decision 37 has the modes and limits; its Slice 25 section has the manua
 - Large results take memory: 20,000 x 20,000 is 1.6 GB per image, and Export All works on several at once.
 - Suite at **1127/1127** on Windows and Linux (WSL); win-x64 AOT publish clean.
 
-## Slice 26 — Shared commit behavior for number boxes (BUILT 2026-12-28, waiting for the user's check)
+## Slice 26 — Shared commit behavior for number boxes (APPROVED 2026-12-28)
 
 - `NumericInput.CommitOnEnterOrSpin` (`UI/Behaviors`) replaces the handler copied into six settings views. **Any new settings
   view with a `NumericUpDown` sets it in XAML** and keeps `UpdateSourceTrigger=LostFocus`; this replaces Slice 13's advice to
