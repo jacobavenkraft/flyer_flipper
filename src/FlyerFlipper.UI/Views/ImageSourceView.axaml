@@ -3,6 +3,7 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="using:FlyerFlipper.UI.ViewModels"
+             xmlns:b="using:FlyerFlipper.UI.Behaviors"
              xmlns:local="using:FlyerFlipper.UI.Views"
              mc:Ignorable="d" d:DesignWidth="400"
              x:Class="FlyerFlipper.UI.Views.ImageSourceView"
@@ -64,16 +65,14 @@
           <ColumnDefinition Width="Auto"/>
         </Grid.ColumnDefinitions>
         <TextBlock Text="Names" VerticalAlignment="Center" Margin="0,0,8,0"/>
+        <!-- Applies on Enter or on losing focus (decision 29d), so a reload never happens mid-typing. -->
         <TextBox x:Name="NameWildcardInput"
                  Grid.Column="1"
                  Width="140"
                  Text="{Binding NameWildcard}"
+                 b:TextInput.CommitCommand="{Binding CommitOptionsCommand}"
                  Watermark="*"
-                 ToolTip.Tip="File-name wildcards, e.g. IMG_*;PIC_*. Applied on Enter.">
-          <TextBox.KeyBindings>
-            <KeyBinding Gesture="Enter" Command="{Binding CommitOptionsCommand}"/>
-          </TextBox.KeyBindings>
-        </TextBox>
+                 ToolTip.Tip="File-name wildcards, e.g. IMG_*;PIC_*. Applied on Enter."/>
       </Grid>
     </WrapPanel>
 

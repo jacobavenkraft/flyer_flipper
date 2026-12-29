@@ -668,6 +668,15 @@ restores under the pointer; on Linux it stays put), and into a snap layout; doub
 buttons still work; drag the Export, question and Save preset dialogs by any part of
 their top strip, corners included.
 
+### Slice 29 — The Names box commits through a behavior (refactor; third of the code-behind candidates)
+
+- `UI/Behaviors/TextInput.cs`: the attached property `CommitCommand` runs a command on Enter and on losing focus. The Names box
+  uses it in place of a `KeyBinding` plus a `LostFocus` handler (decision 29d). No visible change.
+- `ImageSourceView`'s code-behind is down to `InitializeComponent()`. The folder box keeps its `KeyBinding`: it loads on Enter only.
+
+*Manual check (STOP — wait for user):* with a folder loaded, type a wildcard in the Names box and see that nothing reloads until
+Enter, or until clicking or tabbing away; clear the box and see it become `*`.
+
 ---
 
 ## Critical files
@@ -761,7 +770,7 @@ Items discussed during planning but explicitly deferred out of MVP. Captured her
 - **Replace view code-behind with attached properties and attached behaviors.** *(Raised by the user 2026-11-29. Not scheduled; a refactor with no visible change.)* Move the event-handling logic out of `*.axaml.cs` files into reusable, XAML-declared attached properties/behaviors, leaving code-behind at `InitializeComponent()` (and constructor DI where unavoidable).
   - **Candidates found today:**
     - `ResizeSettingsView` / `WarpSettingsView` — *(Built as Slice 26, 2026-12-28, for all six views that had the copy.)* the duplicated "commit `NumericUpDown` on Enter or spin" handler (decision 15b) becomes one attached property, e.g. `CommitOnEnterOrSpin="True"`.
-    - `ImageSourceView` *(Slice 15)* — the Names box commits on losing focus through a `LostFocus` handler; the same commit-on-Enter-or-focus-loss behaviour, as a `TextBox` attached property.
+    - `ImageSourceView` *(Slice 15)* — *(Built as Slice 29, 2026-12-29.)* the Names box commits on losing focus through a `LostFocus` handler; the same commit-on-Enter-or-focus-loss behaviour, as a `TextBox` attached property.
     - `ThumbnailGridView` — tap/double-tap to select/open → command-bound attached behaviors; the view-model's `ScrollIntoViewRequested` event → an attached "scroll index into view" property; the pointer-wheel handling → a behavior.
     - `MainWindow` — the Left/Right/Escape preview key handling → key-gesture behavior or `KeyBinding`s routed through commands; resize grips → an attached `ResizeGrip.Edge` property that calls `BeginResizeDrag`.
     - `CaptionBar`, `ExportDialogWindow`, `ChoiceDialogWindow` — *(Dragging and double-click built as Slice 28, 2026-12-29, with `PresetNameDialogWindow`; the Export dialog's two closing behaviors are not.)* drag-to-move (`BeginMoveDrag`) and double-click-to-maximize → an attached `WindowDrag.IsDragArea` property shared by all three (the two dialogs duplicate it today); the Export dialog's `CloseRequested` → close-window behavior bound to the view model; "refuse close while exporting" → a closing behavior that asks the view model.
