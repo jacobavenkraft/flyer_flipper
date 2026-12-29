@@ -688,7 +688,7 @@ Enter, or until clicking or tabbing away; clear the box and see it become `*`.
 *Manual check (STOP — wait for user):* resize the main window by all four edges and all four corners, on Windows and Linux, and
 see the matching cursor on Windows; maximize it and see that its edges no longer resize it.
 
-### Slice 31 — Closing the Export dialog from its view model (refactor; fifth of the code-behind candidates)
+### Slice 31 — Closing the Export dialog from its view model (refactor; fifth of the code-behind candidates; done, approved 2026-12-29)
 
 - `UI/Behaviors/DialogClose.cs`: the attached property `Dialog`, bound to the view model, closes the window when the view model
   asks, and keeps it open when it refuses. The view model implements `IClosableDialog` (`UI/Dialogs`). No visible change.
