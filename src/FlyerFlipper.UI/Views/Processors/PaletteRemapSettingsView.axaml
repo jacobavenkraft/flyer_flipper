@@ -30,7 +30,7 @@
           <DataTemplate x:DataType="vm:PaletteEntryViewModel">
             <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,4">
               <StackPanel Spacing="2" VerticalAlignment="Center">
-                <ColorPicker Classes="source" Color="{Binding Source, Mode=TwoWay}"
+                <ColorPicker Classes="source" b:ColorPickerInput.CommittedColor="{Binding Source}"
                              IsAlphaEnabled="False" IsAlphaVisible="False"
                              ToolTip.Tip="A colour in the image"/>
                 <Panel IsVisible="{Binding #Root.((vm:PaletteRemapSettingsViewModel)DataContext).IsAverageOfImages}">
@@ -41,7 +41,7 @@
                 </Panel>
               </StackPanel>
               <TextBlock Text="→" VerticalAlignment="Center"/>
-              <ColorPicker Classes="target" Color="{Binding Target, Mode=TwoWay}"
+              <ColorPicker Classes="target" b:ColorPickerInput.CommittedColor="{Binding Target}"
                            IsAlphaEnabled="False" IsAlphaVisible="False"
                            IsEnabled="{Binding !IsUnchanged}"
                            ToolTip.Tip="What it becomes"/>

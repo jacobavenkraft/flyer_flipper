@@ -643,6 +643,17 @@ modes; switch modes and back, and see the numbers kept; restart; load a preset s
 *Manual check (STOP — wait for user):* in each of the six panels, type a value and see that nothing changes until Enter or Tab;
 the spinner buttons and the up and down arrow keys apply at once.
 
+### Slice 27 — The colour pickers' number boxes wait for a commit (raised by the user checking Slice 26)
+
+- `UI/Behaviors/ColorPickerInput.cs`: the attached property `CommittedColor`, bound instead of `Color` in the Palette remap panel.
+  It follows the picker's colour, except while typing in one of its number boxes, which then waits for Enter, focus loss, a spin
+  or the picker closing (decision 15b).
+- Drags still show live, after the 200 ms rest `PaletteRemapSettingsViewModel` already had.
+
+*Manual check (STOP — wait for user):* in a Palette remap colour picker, type in the R, G and B boxes and see the images wait for
+Enter, Tab or closing the picker, while the picker's own swatch follows; the spinner arrows apply; dragging in the spectrum and on
+the sliders still previews; the hex box applies on Enter as before.
+
 ---
 
 ## Critical files

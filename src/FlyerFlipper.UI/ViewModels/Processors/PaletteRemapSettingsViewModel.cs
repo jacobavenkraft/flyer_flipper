@@ -396,5 +396,9 @@ public sealed partial class PaletteRemapSettingsViewModel : ObservableObject, ID
         _currentImage.ImageChanged -= OnCurrentImageChanged;
         _folder.ImagesChanged -= OnFolderImagesChanged;
         _settings.Changed -= OnSettingsChanged;
+        foreach (var row in Colors)
+        {
+            row.PropertyChanged -= OnRowChanged; // a picker closing late must not start the timer again
+        }
     }
 }
