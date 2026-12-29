@@ -25,4 +25,11 @@ public static class WindowChromeRules
     /// </summary>
     public static bool ShowsResizeGrips(WindowState current, bool canResize)
         => canResize && current is not (WindowState.Maximized or WindowState.FullScreen);
+
+    /// <summary>
+    /// Whether dragging the title bar should start an OS move. Where the OS restores a maximized window as it is
+    /// dragged (<paramref name="osRestoresMaximized"/>), pulling it loose is left to the OS.
+    /// </summary>
+    public static bool CanDrag(WindowState current, bool osRestoresMaximized)
+        => current is WindowState.Normal || (current is WindowState.Maximized && osRestoresMaximized);
 }

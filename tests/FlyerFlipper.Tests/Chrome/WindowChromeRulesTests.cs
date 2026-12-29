@@ -25,4 +25,15 @@ public class WindowChromeRulesTests
     {
         Assert.Equal(expected, WindowChromeRules.ShowsResizeGrips(current, canResize));
     }
+
+    [Theory]
+    [InlineData(WindowState.Normal, false, true)]
+    [InlineData(WindowState.Normal, true, true)]
+    [InlineData(WindowState.Maximized, true, true)]    // the OS restores it under the pointer
+    [InlineData(WindowState.Maximized, false, false)]
+    [InlineData(WindowState.FullScreen, true, false)]
+    public void CanDrag(WindowState current, bool osRestoresMaximized, bool expected)
+    {
+        Assert.Equal(expected, WindowChromeRules.CanDrag(current, osRestoresMaximized));
+    }
 }

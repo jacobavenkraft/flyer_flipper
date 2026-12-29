@@ -82,9 +82,9 @@ public partial class CaptionBar : UserControl
             return;
         }
 
-        // Dragging a maximized window is the OS's "tear off and restore" gesture; leave that to a later slice
-        // rather than half-implementing it.
-        if (_window.WindowState == WindowState.Normal)
+        // Windows restores a maximized window under the pointer once the drag starts, because the window keeps a native
+        // frame (NativeWindowFrame). Elsewhere a maximized window stays put.
+        if (WindowChromeRules.CanDrag(_window.WindowState, osRestoresMaximized: OperatingSystem.IsWindows()))
         {
             _window.BeginMoveDrag(e);
         }

@@ -2775,4 +2775,6 @@ Amends decision 20 on Windows only; Linux still uses `SystemDecorations="None"`.
   window to the app's own title bar and resize grips. `MainWindow`'s root panel takes `OffScreenMargin` when maximized.
 - **Don't** add the styles back with `Win32Properties.AddWindowStylesCallback` instead: Avalonia works out the window size from the
   styles, so the window would open larger than its saved size.
-- The dialogs are unchanged. Dragging a maximized window still does nothing (Slice 8's deliberate limitation).
+- Dragging a maximized window by its title bar now restores it under the pointer, on Windows only (`WindowChromeRules.CanDrag`).
+  The OS move loop does the work, thanks to the native frame. On Linux it still does nothing (Slice 8's limitation).
+- The dialogs are unchanged.
