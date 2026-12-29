@@ -838,6 +838,36 @@ public class PipelineListUiTests
     }
 
     [AvaloniaFact]
+    public void ResizeMode_ShowsTheInputsItUses_AndApplies()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        var width = ShowResizeTab(app, window, "MaxWidthInput");
+        var percent = window.GetVisualDescendants().OfType<NumericUpDown>().Single(n => n.Name == "PercentInput");
+        var mode = window.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "ModeInput");
+        Assert.True(width.IsEffectivelyVisible);
+        Assert.False(percent.IsEffectivelyVisible);
+
+        mode.SelectedIndex = (int)ResizeMode.Percentage;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(new ResizeOptions(800, 800, ResizeMode.Percentage), app.ResizeSettings.Current);
+        Assert.False(width.IsEffectivelyVisible);
+        Assert.True(percent.IsEffectivelyVisible);
+
+        window.UpdateLayout();
+        percent.GetVisualDescendants().OfType<TextBox>().Single().Focus();
+        Dispatcher.UIThread.RunJobs();
+        Press(window, PhysicalKey.ArrowUp);
+        Assert.Equal(55, app.ResizeSettings.Current.Percent);
+
+        app.ResizeSettings.Update(new ResizeOptions(300, 200, ResizeMode.Stretch));
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal((int)ResizeMode.Stretch, mode.SelectedIndex);
+        Assert.True(width.IsEffectivelyVisible);
+    }
+
+    [AvaloniaFact]
     public void SpinnerArrow_AppliesImmediately()
     {
         using var app = new AppHarness();

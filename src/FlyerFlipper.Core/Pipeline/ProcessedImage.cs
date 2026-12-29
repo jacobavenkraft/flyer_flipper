@@ -28,8 +28,18 @@ public sealed record ProcessedImage
     /// </summary>
     public ImageBuffer? Original { get; init; }
 
-    /// <summary>Starts a pipeline run from a decoded image, recording where it came from.</summary>
-    public static ProcessedImage FromSource(SourceImage source)
+    /// <summary>
+    /// Set when this run is only for a preview (a thumbnail, or finding colours) with this longest edge, null when the
+    /// result is the real one. The image may have been decoded smaller than it is, so a step that sets a size gives the
+    /// right proportions rather than the real size, and doesn't enlarge past this.
+    /// </summary>
+    public int? PreviewEdge { get; init; }
+
+    /// <summary>
+    /// Starts a pipeline run from a decoded image, recording where it came from. <paramref name="previewEdge"/> is
+    /// <see cref="PreviewEdge"/>.
+    /// </summary>
+    public static ProcessedImage FromSource(SourceImage source, int? previewEdge = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         return new ProcessedImage(
@@ -38,7 +48,10 @@ public sealed record ProcessedImage
             {
                 [ImageMetadataKeys.SourcePath] = source.Reference.FullPath,
                 [ImageMetadataKeys.SourceFileName] = source.Reference.FileName,
-            });
+            })
+        {
+            PreviewEdge = previewEdge,
+        };
     }
 
     /// <summary>Returns a copy with <paramref name="key"/> set to <paramref name="value"/>.</summary>

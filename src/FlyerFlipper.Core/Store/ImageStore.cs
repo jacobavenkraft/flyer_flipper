@@ -364,7 +364,7 @@ public sealed class ImageStore<TImage> : IImageStore<TImage>, IDisposable
                             // Reduced-size decode (decision 30d): never smaller than the thumbnail itself.
                             var source = _loader.LoadAtLeast(entry.Reference, _options.ThumbnailMaxEdge, token);
                             token.ThrowIfCancellationRequested();
-                            return CreateThumbnail(_pipeline.Process(ProcessedImage.FromSource(source), token).Buffer);
+                            return CreateThumbnail(_pipeline.Process(ProcessedImage.FromSource(source, _options.ThumbnailMaxEdge), token).Buffer);
                         },
                         token);
 

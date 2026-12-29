@@ -49,6 +49,30 @@ public class ProcessorSettingsJsonTests
     }
 
     [Fact]
+    public void Resize_ModeAndPercent_RoundTrip()
+    {
+        var options = new ResizeOptions(640, 480, ResizeMode.FillAndCrop, 150);
+        using var from = new ResizeProcessor(new ProcessorSettings<ResizeOptions>(options));
+        var target = new ProcessorSettings<ResizeOptions>(new ResizeOptions());
+        using var to = new ResizeProcessor(target);
+
+        Assert.True(to.TryApplySettingsJson(from.GetSettingsJson()));
+
+        Assert.Equal(options, target.Current);
+    }
+
+    [Fact]
+    public void Resize_SavedBeforeTheModes_StillFitsWithoutEnlarging()
+    {
+        var settings = new ProcessorSettings<ResizeOptions>(new ResizeOptions(1, 1, ResizeMode.Stretch));
+        using var processor = new ResizeProcessor(settings);
+
+        Assert.True(processor.TryApplySettingsJson("""{"maxWidth":640,"maxHeight":480}"""));
+
+        Assert.Equal(new ResizeOptions(640, 480, ResizeMode.Fit), settings.Current);
+    }
+
+    [Fact]
     public void Apply_RaisesSettingsChanged_SoProcessedImagesRefresh()
     {
         using var processor = new ResizeProcessor(new ProcessorSettings<ResizeOptions>(new ResizeOptions()));
@@ -78,6 +102,9 @@ public class ProcessorSettingsJsonTests
     [InlineData("""{"maxWidth":"yes"}""")]
     [InlineData("""{"maxWidth":0}""")]       // rejected by ResizeOptions validation
     [InlineData("""{"maxHeight":999999}""")]
+    [InlineData("""{"mode":"sideways"}""")]
+    [InlineData("""{"mode":42}""")]
+    [InlineData("""{"percent":0}""")]
     public void Resize_InvalidJson_IsRejected_LeavingSettingsUnchanged(string json)
     {
         var settings = new ProcessorSettings<ResizeOptions>(new ResizeOptions(640, 480));

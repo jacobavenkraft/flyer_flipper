@@ -33,7 +33,7 @@ public sealed class ImagePaletteReaders(IImageLoader loader, PipelineSteps steps
         public IReadOnlyList<RgbColor> Read(ImageReference image, CancellationToken cancellationToken)
         {
             using var pixels = PixelMemory.BeginScope();
-            var source = ProcessedImage.FromSource(loader.LoadAtLeast(image, MinimumLongEdge, cancellationToken));
+            var source = ProcessedImage.FromSource(loader.LoadAtLeast(image, MinimumLongEdge, cancellationToken), MinimumLongEdge);
             return detector.Detect(ImageProcessingPipeline.Run(_processors, source, cancellationToken).Buffer);
         }
 

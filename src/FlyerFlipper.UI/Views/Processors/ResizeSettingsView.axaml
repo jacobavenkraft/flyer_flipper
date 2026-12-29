@@ -5,16 +5,26 @@
              x:DataType="vm:ResizeSettingsViewModel">
 
   <StackPanel Spacing="6">
-    <WrapPanel Orientation="Horizontal">
+    <ComboBox x:Name="ModeInput" Width="220" HorizontalAlignment="Left" Margin="0,0,0,6"
+              ToolTip.Tip="How the new size is worked out"
+              ItemsSource="{Binding Modes}" SelectedItem="{Binding SelectedMode}">
+      <ComboBox.ItemTemplate>
+        <DataTemplate x:DataType="vm:ResizeModeOption">
+          <TextBlock Text="{Binding Label}"/>
+        </DataTemplate>
+      </ComboBox.ItemTemplate>
+    </ComboBox>
+
+    <WrapPanel Orientation="Horizontal" IsVisible="{Binding UsesDimensions}">
       <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,6">
-        <TextBlock Text="Max width" VerticalAlignment="Center" MinWidth="72"/>
+        <TextBlock Text="{Binding WidthLabel}" VerticalAlignment="Center" MinWidth="72"/>
         <NumericUpDown x:Name="MaxWidthInput"
                        Value="{Binding MaxWidth, UpdateSourceTrigger=LostFocus}"
                        Minimum="{Binding Minimum}" Maximum="{Binding Maximum}"
                        Increment="10" FormatString="0" Width="130"/>
       </StackPanel>
       <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,6">
-        <TextBlock Text="Max height" VerticalAlignment="Center" MinWidth="72"/>
+        <TextBlock Text="{Binding HeightLabel}" VerticalAlignment="Center" MinWidth="72"/>
         <NumericUpDown x:Name="MaxHeightInput"
                        Value="{Binding MaxHeight, UpdateSourceTrigger=LostFocus}"
                        Minimum="{Binding Minimum}" Maximum="{Binding Maximum}"
@@ -22,7 +32,16 @@
       </StackPanel>
     </WrapPanel>
 
-    <TextBlock Text="Keeps aspect ratio; smaller images are left unchanged."
+    <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,6" IsVisible="{Binding !UsesDimensions}">
+      <TextBlock Text="Scale" VerticalAlignment="Center" MinWidth="72"/>
+      <NumericUpDown x:Name="PercentInput"
+                     Value="{Binding Percent, UpdateSourceTrigger=LostFocus}"
+                     Minimum="{Binding MinimumPercent}" Maximum="{Binding MaximumPercent}"
+                     Increment="5" FormatString="0" Width="130"/>
+      <TextBlock Text="%" VerticalAlignment="Center" Opacity="0.7"/>
+    </StackPanel>
+
+    <TextBlock x:Name="HintText" Text="{Binding Hint}"
                Opacity="0.7" FontSize="12" TextWrapping="Wrap"/>
   </StackPanel>
 

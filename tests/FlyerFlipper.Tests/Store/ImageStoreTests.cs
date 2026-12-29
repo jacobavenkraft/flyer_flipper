@@ -370,6 +370,26 @@ public class ImageStoreTests
     });
 
     [Fact]
+    public void OnlyThumbnailRuns_AreMarkedAsPreviews() => SingleThreadedContext.Run(async () =>
+    {
+        var edges = new System.Collections.Concurrent.ConcurrentQueue<int?>();
+        var probe = new Pipeline.RecordingProcessor("probe", image =>
+        {
+            edges.Enqueue(image.PreviewEdge);
+            return image;
+        });
+        using var f = new Fixture(maxConcurrentThumbnails: 2, probe);
+        await f.LoadFolderAsync(3);
+        await f.AllThumbnailsSettledAsync();
+        Assert.All(edges, edge => Assert.Equal(f.Loader.LastMinimumLongEdge, edge));
+
+        edges.Clear();
+        f.Viewport.ShowSingle(1);
+        await SingleThreadedContext.WaitUntilAsync(() => f.FullIndices(ImageLoadState.Ready).Length == 3);
+        Assert.Equal([null, null, null], edges);
+    });
+
+    [Fact]
     public void ProcessorFailure_MarksSlotsFailed() => SingleThreadedContext.Run(async () =>
     {
         var failing = new Pipeline.RecordingProcessor("boom", image =>

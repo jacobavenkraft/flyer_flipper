@@ -1,4 +1,3 @@
-using FlyerFlipper.Core.Imaging;
 using FlyerFlipper.Core.Pipeline;
 using FlyerFlipper.Core.Processors;
 using SkiaSharp;
@@ -6,8 +5,8 @@ using SkiaSharp;
 namespace FlyerFlipper.Imaging.Processors;
 
 /// <summary>
-/// Shrinks images to fit inside the configured maximum width × height, keeping aspect
-/// ratio. Images already inside the box pass through unchanged (never enlarged).
+/// Resizes images the way <see cref="ResizeOptions.Mode"/> says (decision 37). An image that is already the right
+/// size passes through unchanged.
 /// </summary>
 public sealed class ResizeProcessor : IConfigurableImageProcessor, IPixelMovingProcessor, IDisposable
 {
@@ -30,10 +29,9 @@ public sealed class ResizeProcessor : IConfigurableImageProcessor, IPixelMovingP
 
     public ProcessedImage Process(ProcessedImage input, CancellationToken cancellationToken)
     {
-        var options = _settings.Current;
         var buffer = input.Buffer;
-        var (width, height) = ThumbnailSizing.FitWithin(buffer.Width, buffer.Height, options.MaxWidth, options.MaxHeight);
-        if (width == buffer.Width && height == buffer.Height)
+        var plan = ResizePlan.For(_settings.Current, buffer.Width, buffer.Height, input.PreviewEdge);
+        if (plan.Keeps(buffer.Width, buffer.Height))
         {
             return input;
         }
@@ -42,8 +40,15 @@ public sealed class ResizeProcessor : IConfigurableImageProcessor, IPixelMovingP
         using var source = SkiaImageBuffers.WrapPinned(buffer, out var pin);
         using (pin)
         {
-            using var resized = source.Resize(SkiaImageBuffers.CreateInfo(width, height), SKFilterQuality.High)
-                ?? throw new InvalidOperationException($"SkiaSharp failed to resize {buffer.Width}x{buffer.Height} to {width}x{height}.");
+            // The used part shares the source's pixels, so cropping copies nothing.
+            using var used = new SKBitmap();
+            if (!source.ExtractSubset(used, SKRectI.Create(plan.CropX, plan.CropY, plan.CropWidth, plan.CropHeight)))
+            {
+                throw new InvalidOperationException($"SkiaSharp failed to crop {buffer.Width}x{buffer.Height} to {plan.CropWidth}x{plan.CropHeight}.");
+            }
+
+            using var resized = used.Resize(SkiaImageBuffers.CreateInfo(plan.Width, plan.Height), SKFilterQuality.High)
+                ?? throw new InvalidOperationException($"SkiaSharp failed to resize {plan.CropWidth}x{plan.CropHeight} to {plan.Width}x{plan.Height}.");
             return input with { Buffer = SkiaImageBuffers.ToImageBuffer(resized) };
         }
     }

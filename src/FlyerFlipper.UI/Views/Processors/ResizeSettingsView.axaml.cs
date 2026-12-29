@@ -15,7 +15,7 @@ public partial class ResizeSettingsView : UserControl
         // Values commit on Enter, focus loss, or a spin — not per keystroke (decision 15b). NumericUpDown
         // updates its Value while typing, so its bindings use UpdateSourceTrigger=LostFocus and we push
         // explicitly for Enter and spins.
-        foreach (var input in new[] { MaxWidthInput, MaxHeightInput })
+        foreach (var input in new[] { MaxWidthInput, MaxHeightInput, PercentInput })
         {
             input.AddHandler(KeyDownEvent, OnInputKeyDown, RoutingStrategies.Bubble, handledEventsToo: true);
             input.Spinned += OnInputSpinned;

@@ -56,7 +56,8 @@ publish clean.
 **Saving edits that change no output (fix before 24b): DONE** (commit `9515d7d`; the user went on to 24b).
 **Slice 24b (matching colours in the original image): DONE — approved 2026-12-28** (commit `64ee096`). See the Slice 24b section at the end.
 **Slice 24c (detecting colours, adjusting them per image): APPROVED 2026-12-28, checked by the user on Windows and Linux; committed (`a420cc0`, DI refactor `9d8f27b`).** 
-**Slice 24d (averaging the palette across all images; last of the palette remap): APPROVED and committed 2026-12-28 (`ff9f7cd`).** Decision 36 is complete. Nothing is in progress; the next piece of work is the user's choice.
+**Slice 24d (averaging the palette across all images; last of the palette remap): APPROVED and committed 2026-12-28 (`ff9f7cd`).** Decision 36 is complete.
+**Slice 25 (Resize modes, decision 37): DONE — approved by the user 2026-12-28.** Suite at **1127/1127** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 25 section at the end. Nothing is in progress; the next piece of work is the user's choice.
 **Old open items closed (user, 2026-12-19)** — every leftover unticked box from Slices 7–13 is ticked, each with its reason. One change came out of it, **approved by the user 2026-12-26**: the main window is no longer hidden while its position is restored **on Windows** (`WindowPlacementTracker`: `hideWhileRestoring` = `!OperatingSystem.IsWindows()`). Windows honours the pre-show position, so the ~150 ms hide only delayed the window; Linux keeps it, and the user confirmed the Linux startup jump is gone. The restore check still runs everywhere. Dialogs were already shown at once on Windows. Suite **841/841** on Windows and WSL. *Manual check:* on Windows the window appears at once in its saved place (and maximized when saved so), with no blank moment.
 **Raised once the Slice 18 series was finished (user, 2026-12-12) — both settled:** thumbnails by the 2026-12-13 investigation (as designed; cap settable in `settings.json`), export by Slice 19 (parallel Export All). See PLAN.md "After Slice 18":
 1. **Thumbnails processed far beyond what is visible.** At startup, and again every time the processors change, 1800+ thumbnails seem to be processed, though the grid is virtualized. Expected: only the visible page, plus perhaps a page or two above and below.
@@ -2781,3 +2782,15 @@ Amends decision 20 on Windows only; Linux still uses `SystemDecorations="None"`.
 - Committed as `2fab16c` and `44d39af` (dragging a maximized window). The user checked both on Windows, and that Linux still works as before.
 - `PaletteDetectUiTests.Detect_KeepsMatchingRows_…` failed now and then: it counted the rows' check boxes before they were laid
   out. The class's `ClickAsync` now runs the pending layout first.
+
+## Slice 25 — Resize modes (APPROVED 2026-12-28)
+
+PLAN.md decision 37 has the modes and limits; its Slice 25 section has the manual checks.
+- `maxWidth` / `maxHeight` keep their names in saved settings, though they are the exact size in two of the modes. Settings
+  without a `mode` mean *Fit, never enlarge*, as before.
+- **Why `ProcessedImage.PreviewEdge` exists:** thumbnails run the steps on an image decoded at a reduced size. Without it, a
+  5000 x 5000 stretch would make a 100 MB image for every thumbnail, and 50% would halve an already reduced image.
+- **Known differences between thumbnail and result:** a percentage that makes an image smaller than a thumbnail doesn't show in
+  its thumbnail, and thumbnails of heavily cropped or stretched images can look a little soft.
+- Large results take memory: 20,000 x 20,000 is 1.6 GB per image, and Export All works on several at once.
+- Suite at **1127/1127** on Windows and Linux (WSL); win-x64 AOT publish clean.
