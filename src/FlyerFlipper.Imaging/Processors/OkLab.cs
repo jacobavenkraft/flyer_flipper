@@ -1,3 +1,5 @@
+using FlyerFlipper.Core.Processors;
+
 namespace FlyerFlipper.Imaging.Processors;
 
 /// <summary>
@@ -13,6 +15,22 @@ internal readonly record struct OkLab(double L, double A, double B)
     private static readonly double[] Linear = [.. Enumerable.Range(0, 4098).Select(static i => ToLinearExactly(i / 4096.0))];
 
     public double Chroma => Math.Sqrt((A * A) + (B * B));
+
+    public static OkLab FromColor(RgbColor c) => FromSrgb(c.R / 255.0, c.G / 255.0, c.B / 255.0);
+
+    public static RgbColor ToColor(OkLab color)
+    {
+        var (r, g, b) = color.ToSrgb();
+        return new RgbColor((byte)Math.Round(r * 255), (byte)Math.Round(g * 255), (byte)Math.Round(b * 255));
+    }
+
+    public static double Distance(OkLab x, OkLab y) => Math.Sqrt(DistanceSquared(x, y));
+
+    public static double DistanceSquared(OkLab x, OkLab y)
+    {
+        var (l, a, b) = (x.L - y.L, x.A - y.A, x.B - y.B);
+        return (l * l) + (a * a) + (b * b);
+    }
 
     /// <summary>From sRGB values between 0 and 1.</summary>
     public static OkLab FromSrgb(double red, double green, double blue)

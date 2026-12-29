@@ -44,6 +44,28 @@ public class PaletteRemapSettingsTests
     }
 
     [Fact]
+    public void ScannedRanges_AreSaved_AndRowsWithoutOneDontMentionIt()
+    {
+        var options = new PaletteRemapOptions(
+            [new(Red, Blue, range: new PaletteRange(new RgbColor(90, 0, 0), new RgbColor(250, 80, 90), 2.5)), new(Blue)],
+            sourcePalette: PaletteSource.AverageOfImages);
+        using var from = new PaletteRemapProcessor(new ProcessorSettings<PaletteRemapOptions>(options), new PaletteDetector());
+        var target = new ProcessorSettings<PaletteRemapOptions>(new PaletteRemapOptions());
+        using var to = new PaletteRemapProcessor(target, new PaletteDetector());
+
+        var json = from.GetSettingsJson();
+        using var document = JsonDocument.Parse(json);
+
+        Assert.Equal("AverageOfImages", document.RootElement.GetProperty("sourcePalette").GetString(), ignoreCase: true);
+        var colors = document.RootElement.GetProperty("colors");
+        Assert.Equal("""{"darkest":"#5A0000","lightest":"#FA505A","spreadPercent":2.5}""", JsonSerializer.Serialize(colors[0].GetProperty("range")));
+        Assert.False(colors[1].TryGetProperty("range", out _));
+        Assert.True(to.TryApplySettingsJson(json));
+        Assert.Equal(options, target.Current);
+        Assert.NotEqual(new PaletteRemapOptions([new(Red, Blue), new(Blue)], sourcePalette: PaletteSource.AverageOfImages), target.Current);
+    }
+
+    [Fact]
     public void StepsSavedBeforeKeepWasItsOwnValue_StillLoad()
     {
         var settings = new ProcessorSettings<PaletteRemapOptions>(new PaletteRemapOptions([]));
@@ -86,6 +108,8 @@ public class PaletteRemapSettingsTests
     [InlineData("""{"colors":[{"source":"red"}]}""")]
     [InlineData("""{"colors":[{"source":"#12345G"}]}""")]
     [InlineData("""{"colors":[{"source":12}]}""")]
+    [InlineData("""{"colors":[{"source":"#000000","range":{"darkest":"#000000"}}]}""")]
+    [InlineData("""{"colors":[{"source":"#000000","range":{"darkest":"#000000","lightest":"#111111","spreadPercent":-1}}]}""")]
     public void InvalidJson_IsRejected_LeavingSettingsUnchanged(string json)
     {
         var original = new PaletteRemapOptions([new(Blue, Red)], 8);

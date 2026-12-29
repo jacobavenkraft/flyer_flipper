@@ -602,9 +602,23 @@ Agreed by the user 2026-12-28:
 Detect on another flyer and see the matching rows stay; switch to *Adjust per image* on a folder whose reds differ; compare
 thumbnails with single view and an export with the preview; restart; look at the panel in both layouts.
 
-### Slice 24d — rest of the palette remap (decision 36; not started)
+### Slice 24d — Averaging the palette across all images (decision 36b, c)
 
-- **24d:** **Scan images** and the *averaged across all images* mode, with ranges.
+Agreed by the user 2026-12-28:
+- **Source palette: *Average of all images*.** The average of a colour becomes exactly the new colour; deeper and lighter shades
+  become deeper and lighter versions of it, so a deep red flyer comes out deeper. Everything found in the scan counts as the
+  colour, even where the tolerance alone would not reach. *Adjust per image* stays the choice for the same colour everywhere.
+- **Scan images** (shown only in this mode) lists up to six colours. Every image counts equally; a colour in fewer than 1 in 10
+  images is left out. Matching rows keep their new colour and **Keep**, new ones start on **Keep**, others are removed.
+- It covers all loaded images, shows progress and can be cancelled, which leaves the list alone. Unreadable images are skipped
+  and counted. It follows **Match colours in**; with *Image so far* a change to an earlier step means scanning again.
+- Each row shows a strip from the deepest over the average to the lightest shade. Editing a source colour drops that row's
+  range, and Detect drops them all; without a range a row works as in *Fixed*.
+
+*Manual check (STOP — wait for user):* scan a folder of real flyers whose reds differ, and judge the colours and strips; pick
+new colours and compare the three **Source palette** settings; cancel a scan; scan with an unreadable file in the folder; scan
+again after picking colours; edit a source colour; export and compare with the preview; restart and load a preset; look at
+the panel in both layouts.
 
 *Implementation notes (mine):* detection and scanning look at whichever image **Match colours in** selects, on a small copy
 of a fixed size, so that a thumbnail and the full image agree.

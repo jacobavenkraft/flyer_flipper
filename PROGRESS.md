@@ -55,7 +55,8 @@ publish clean.
 **Slice 24a (Palette remap with a fixed palette, decision 36): DONE — approved 2026-12-28** (commit `8239058`). See the Slice 24a section at the end.
 **Saving edits that change no output (fix before 24b): DONE** (commit `9515d7d`; the user went on to 24b).
 **Slice 24b (matching colours in the original image): DONE — approved 2026-12-28** (commit `64ee096`). See the Slice 24b section at the end.
-**Slice 24c (detecting colours, adjusting them per image): APPROVED 2026-12-28, checked by the user on Windows and Linux; committed (`a420cc0`, DI refactor `9d8f27b`).** Next: 24d (last of the palette remap); its design is being agreed with the user, do not build yet. See the Slice 24c section at the end.
+**Slice 24c (detecting colours, adjusting them per image): APPROVED 2026-12-28, checked by the user on Windows and Linux; committed (`a420cc0`, DI refactor `9d8f27b`).** 
+**Slice 24d (averaging the palette across all images; last of the palette remap): BUILT — awaiting the user's check; not committed.** See the last section.
 **Old open items closed (user, 2026-12-19)** — every leftover unticked box from Slices 7–13 is ticked, each with its reason. One change came out of it, **approved by the user 2026-12-26**: the main window is no longer hidden while its position is restored **on Windows** (`WindowPlacementTracker`: `hideWhileRestoring` = `!OperatingSystem.IsWindows()`). Windows honours the pre-show position, so the ~150 ms hide only delayed the window; Linux keeps it, and the user confirmed the Linux startup jump is gone. The restore check still runs everywhere. Dialogs were already shown at once on Windows. Suite **841/841** on Windows and WSL. *Manual check:* on Windows the window appears at once in its saved place (and maximized when saved so), with no blank moment.
 **Raised once the Slice 18 series was finished (user, 2026-12-12) — both settled:** thumbnails by the 2026-12-13 investigation (as designed; cap settable in `settings.json`), export by Slice 19 (parallel Export All). See PLAN.md "After Slice 18":
 1. **Thumbnails processed far beyond what is visible.** At startup, and again every time the processors change, 1800+ thumbnails seem to be processed, though the grid is virtualized. Expected: only the visible page, plus perhaps a page or two above and below.
@@ -2745,3 +2746,21 @@ PLAN.md's Slice 24c section has the rules the user agreed to.
   "loading" forever. The grid reports its visible range while the store resets, which starts a thumbnail pass; the store then
   cancelled that pass and started another, which saw every image as already being made and quit. It now keeps the first pass
   (`ImageStore.OnCatalogImagesChanged`). Seen in the real app by starting it with a saved folder of four images.
+
+## Slice 24d — Averaging the palette across all images (BUILT 2026-12-28 — awaiting the user's check, not committed)
+
+PLAN.md's Slice 24d section has the rules the user agreed to.
+- **Core:** `PaletteSource.AverageOfImages`; `PaletteEntry.Range` (`PaletteRange`: darkest, lightest, and how far found colours
+  strayed from the line through them, `spreadPercent`), saved with the step and ignored in the other modes.
+  `IFolderPalette` / `FolderPalette` scans the catalog's images, up to four at once. `IImagePaletteReaders` holds what it shares
+  with `CurrentImagePalette`: decoding small and running **copies** of the steps above, so edits during a scan can't mix in.
+- **Imaging:** `PaletteAverager` groups the images' colours; `ColorKind` is the "same colour" rule it shares with
+  `PaletteDetector`. `PaletteMap` gives a range two more anchors, whose new colours are the new colour made darker and lighter.
+- A scan carries on while another step is selected. It stops, changing nothing, on Cancel, when the images, **Match colours in** or
+  **Source palette** change, or when its step is removed.
+- With up to ten images, a colour in just one of them still counts (1 in 10).
+- **Older bug fixed here (since 24c for this panel):** a removed step's settings view model was never disposed and kept listening.
+  `PipelineStepItem.Dispose` now does it, but only for a panel's **own** view model: Invert and Grayscale inherit the list's.
+- Making the colour map takes about 0.2 s for three scanned colours and 0.6 s for six (*Fixed*: about 0.15 s), once per change of settings.
+- The settings beside or below the step list now scroll (`SettingsScroller` in `PipelineListView`) when they don't fit: this
+  panel became taller than the side panel, which cut off its last options.

@@ -7,20 +7,13 @@ namespace FlyerFlipper.Core.Processors;
 /// <inheritdoc cref="ICurrentImagePalette"/>
 public sealed class CurrentImagePalette : ICurrentImagePalette, IDisposable
 {
-    /// <summary>The image is read at a reduced size where its format allows: main colours don't need more.</summary>
-    private const int MinimumLongEdge = 512;
-
     private readonly IViewportModeService _viewport;
-    private readonly IImageLoader _loader;
-    private readonly PipelineSteps _steps;
-    private readonly IPaletteDetector _detector;
+    private readonly IImagePaletteReaders _readers;
 
-    public CurrentImagePalette(IViewportModeService viewport, IImageLoader loader, PipelineSteps steps, IPaletteDetector detector)
+    public CurrentImagePalette(IViewportModeService viewport, IImagePaletteReaders readers)
     {
         _viewport = viewport;
-        _loader = loader;
-        _steps = steps;
-        _detector = detector;
+        _readers = readers;
         _viewport.CurrentImageChanged += OnCurrentImageChanged;
     }
 
@@ -36,21 +29,10 @@ public sealed class CurrentImagePalette : ICurrentImagePalette, IDisposable
             return [];
         }
 
-        // Read here, on the UI thread, where the list of steps lives.
-        IImageProcessor[] before = matching == PaletteMatching.ImageSoFar
-            ? [.. _steps.Steps.TakeWhile(s => !ReferenceEquals(s.Instance?.Settings, step)).Where(static s => s.Runs).Select(static s => s.Instance!.Processor)]
-            : [];
-
+        using var reader = _readers.Open(step, matching);
         try
         {
-            return await Task.Run(
-                () =>
-                {
-                    using var pixels = PixelMemory.BeginScope();
-                    var image = ProcessedImage.FromSource(_loader.LoadAtLeast(reference, MinimumLongEdge, cancellationToken));
-                    return _detector.Detect(ImageProcessingPipeline.Run(before, image, cancellationToken).Buffer);
-                },
-                cancellationToken);
+            return await Task.Run(() => reader.Read(reference, cancellationToken), cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

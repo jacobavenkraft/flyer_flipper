@@ -36,16 +36,24 @@ public enum PaletteSource
     /// next. A listed colour an image has no match for is used as it is.
     /// </summary>
     AdjustPerImage,
+
+    /// <summary>
+    /// The listed colours are averages of all images, each with the <see cref="PaletteEntry.Range"/> of shades found when the
+    /// images were scanned. The average becomes the new colour, darker and lighter shades become darker and lighter versions
+    /// of it. Every image is treated the same.
+    /// </summary>
+    AverageOfImages,
 }
 
 /// <summary>One theme colour of the image and what it becomes.</summary>
 public sealed record PaletteEntry
 {
-    public PaletteEntry(RgbColor source, RgbColor? target = null, bool keep = false)
+    public PaletteEntry(RgbColor source, RgbColor? target = null, bool keep = false, PaletteRange? range = null)
     {
         Source = source;
         Target = target;
         Keep = keep || target is null;
+        Range = range;
     }
 
     [JsonRequired]
@@ -58,6 +66,10 @@ public sealed record PaletteEntry
     /// True to leave this colour as it is, which also protects it from its neighbours. Always true without a new colour.
     /// </summary>
     public bool Keep { get; }
+
+    /// <summary>The shades found by a scan, or null. Only used with <see cref="PaletteSource.AverageOfImages"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PaletteRange? Range { get; }
 
     /// <summary>True when this colour is given a different one.</summary>
     [JsonIgnore] // derived, so not saved
@@ -138,10 +150,11 @@ public sealed record PaletteRemapOptions
     public bool HasEffect => TolerancePercent > 0 && Colors.Any(static c => c.IsRemapped);
 
     /// <summary>
-    /// These options without the new colours that are not used, so that two sets with the same result are equal.
+    /// These options without the new colours and ranges that are not used, so that two sets with the same result are equal.
     /// </summary>
     public PaletteRemapOptions WithoutUnusedColors()
-        => WithColors([.. Colors.Select(static c => c.IsRemapped ? c : new PaletteEntry(c.Source))]);
+        => WithColors([.. Colors.Select(c => new PaletteEntry(
+            c.Source, c.IsRemapped ? c.Target : null, range: SourcePalette == PaletteSource.AverageOfImages ? c.Range : null))]);
 
     /// <summary>The same settings for another list of colours.</summary>
     public PaletteRemapOptions WithColors(IReadOnlyList<PaletteEntry> colors)

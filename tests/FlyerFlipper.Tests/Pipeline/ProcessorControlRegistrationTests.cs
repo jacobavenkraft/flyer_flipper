@@ -44,6 +44,7 @@ public class ProcessorControlRegistrationTests
     private static ServiceProvider CreateServices() => new ServiceCollection()
         .AddFlyerFlipperUi()
         .AddSingleton(Mock.Of<ICurrentImagePalette>()) // the app's and the Imaging project's part
+        .AddSingleton(Mock.Of<IFolderPalette>())
         .AddSingleton(Mock.Of<IPaletteDetector>())
         .BuildServiceProvider();
 }

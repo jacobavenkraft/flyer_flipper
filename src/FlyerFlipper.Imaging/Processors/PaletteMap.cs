@@ -33,6 +33,11 @@ namespace FlyerFlipper.Imaging.Processors;
 /// shades and tints, 0 for kept colours, greys and anything outside the tolerance. It is only used when the colours
 /// are matched in the original image, to choose between that and what earlier steps made of the pixel.
 /// </para>
+/// <para>
+/// A listed colour with a <see cref="PaletteRange"/> takes part as three: itself and its darkest and lightest shade,
+/// which become a darker and a lighter version of the new colour. How far found colours strayed from the line through
+/// the three is allowed on top of the tolerance.
+/// </para>
 /// </remarks>
 internal sealed class PaletteMap : IDisposable
 {
@@ -85,9 +90,18 @@ internal sealed class PaletteMap : IDisposable
 
         public bool IsRemapped { get; init; }
 
+        /// <summary>Which listed colour this is or is a shade of; below 0 for black and white themselves.</summary>
+        public int Entry { get; init; }
+
+        /// <summary>True for an end of a listed colour's range.</summary>
+        public bool IsShade { get; init; }
+
+        /// <summary>How far off the colours of the range can be and still count as on it.</summary>
+        public double Spread { get; init; }
+
         public bool IsNeutral => Lab.Chroma < NeutralChroma;
 
-        public OkLab Lab { get; } = Color.ToLab();
+        public OkLab Lab { get; init; } = Color.ToLab();
     }
 
     private readonly record struct Rgb(double R, double G, double B)
@@ -235,21 +249,66 @@ internal sealed class PaletteMap : IDisposable
 
     private static Anchor[] CreateAnchors(PaletteRemapOptions options)
     {
-        var anchors = options.Colors.Select(static entry =>
-        {
-            var source = new Rgb(entry.Source);
-            return new Anchor(source, entry is { Keep: false, Target: { } target } ? new Rgb(target) - source : default)
-            {
-                IsRemapped = entry.IsRemapped,
-            };
-        }).ToList();
+        var useRanges = options.SourcePalette == PaletteSource.AverageOfImages;
+        var anchors = options.Colors.SelectMany((entry, i) => AnchorsOf(entry, i, useRanges ? entry.Range : null)).ToList();
 
         // A flyer's "black" is often a very dark grey. Real black then has to move with it, not stay behind.
         var nearBlack = anchors.Where(static a => a.Lab is { L: < 0.3, Chroma: < NeutralChroma }).OrderBy(static a => a.Lab.L).FirstOrDefault();
         var nearWhite = anchors.Where(static a => a.Lab is { L: > 0.9, Chroma: < NeutralChroma }).OrderByDescending(static a => a.Lab.L).FirstOrDefault();
-        anchors.Insert(0, new Anchor(new Rgb(0, 0, 0), nearBlack.Move) { IsBlackItself = true, IsRemapped = nearBlack.IsRemapped });
-        anchors.Add(new Anchor(new Rgb(1, 1, 1), nearWhite.Move) { IsRemapped = nearWhite.IsRemapped });
+        anchors.Insert(0, new Anchor(new Rgb(0, 0, 0), nearBlack.Move) { Entry = -1, IsBlackItself = true, IsRemapped = nearBlack.IsRemapped });
+        anchors.Add(new Anchor(new Rgb(1, 1, 1), nearWhite.Move) { Entry = -2, IsRemapped = nearWhite.IsRemapped });
         return [.. anchors];
+    }
+
+    private static IEnumerable<Anchor> AnchorsOf(PaletteEntry entry, int index, PaletteRange? range)
+    {
+        var source = new Rgb(entry.Source);
+        var target = entry is { Keep: false, Target: { } picked } ? new Rgb(picked) : (Rgb?)null;
+        var anchor = new Anchor(source, target is { } to ? to - source : default)
+        {
+            Entry = index,
+            IsRemapped = entry.IsRemapped,
+            Spread = range is null ? 0 : range.SpreadPercent / 100,
+        };
+        yield return anchor;
+        if (range is null)
+        {
+            yield break;
+        }
+
+        foreach (var end in new[] { range.Darkest, range.Lightest })
+        {
+            if (end != entry.Source)
+            {
+                var color = new Rgb(end);
+                yield return anchor with
+                {
+                    Color = color,
+                    Lab = color.ToLab(),
+                    Move = entry.IsRemapped ? ShadeOf(target!.Value.ToLab(), source.ToLab(), color.ToLab()) - color : default,
+                    IsShade = true,
+                };
+            }
+        }
+    }
+
+    /// <summary>The new colour made darker or lighter by as much as <paramref name="shade"/> is than the listed colour. Its hue stays.</summary>
+    private static Rgb ShadeOf(OkLab target, OkLab source, OkLab shade)
+    {
+        OkLab result;
+        if (shade.L < source.L)
+        {
+            var part = shade.L / source.L;
+            result = new OkLab(target.L * part, target.A * part, target.B * part);
+        }
+        else
+        {
+            var towardsWhite = source.L < 1 ? Math.Min(1, (shade.L - source.L) / (1 - source.L)) : 0;
+            result = new OkLab(target.L + ((1 - target.L) * towardsWhite), target.A * (1 - towardsWhite), target.B * (1 - towardsWhite));
+        }
+
+        var (r, g, b) = result.ToSrgb();
+        return new Rgb(r, g, b);
     }
 
     private static (Rgb Result, double Belongs) Remap(Rgb color, Anchor[] anchors, PaletteRemapOptions options)
@@ -260,9 +319,9 @@ internal sealed class PaletteMap : IDisposable
         var move = default(Rgb);
         var belongs = 0.0;
 
-        void Add(Rgb by, double belonging, double distance, double weight)
+        void Add(Rgb by, double belonging, double distance, double weight, double spread)
         {
-            nearest = Math.Min(nearest, distance);
+            nearest = Math.Min(nearest, spread == 0 ? distance : Square(Math.Max(0, Math.Sqrt(distance) - spread)));
             total += weight;
             move += by * weight;
             belongs += belonging * weight;
@@ -271,12 +330,17 @@ internal sealed class PaletteMap : IDisposable
         for (var i = 0; i < anchors.Length; i++)
         {
             var from = anchors[i];
-            var toPoint = DistanceSquared(lab, from.Lab);
-            Add(from.Move, from.IsRemapped ? 1 : 0, toPoint, 1 / ((toPoint + PointSoftness) * (toPoint + PointSoftness)));
+            var toPoint = OkLab.DistanceSquared(lab, from.Lab);
+            Add(from.Move, from.IsRemapped ? 1 : 0, toPoint, 1 / ((toPoint + PointSoftness) * (toPoint + PointSoftness)), from.Spread);
 
             for (var j = i + 1; j < anchors.Length; j++)
             {
                 var to = anchors[j];
+                if (from.IsShade && to.IsShade)
+                {
+                    continue; // a range runs through its listed colour, and those have lines to each other
+                }
+
                 var line = to.Color - from.Color;
                 var length = Rgb.Dot(line, line);
                 if (length == 0)
@@ -284,12 +348,12 @@ internal sealed class PaletteMap : IDisposable
                     continue;
                 }
 
-                var end = from.IsBlackItself && !to.IsNeutral ? FurthestPast : 1;
+                var end = from.IsBlackItself && !to.IsNeutral && !to.IsShade ? FurthestPast : 1;
                 var along = Math.Clamp(Rgb.Dot(color - from.Color, line) / length, 0, end);
                 var point = from.Color + (line * along);
-                var distance = DistanceSquared(lab, Clamp(point).ToLab());
+                var distance = OkLab.DistanceSquared(lab, Clamp(point).ToLab());
                 Add((from.Move * (1 - along)) + (to.Move * along), Belonging(from, to, along), distance,
-                    1 / ((distance + Softness) * (distance + Softness) * (length + 0.01)));
+                    1 / ((distance + Softness) * (distance + Softness) * (length + 0.01)), from.Entry == to.Entry ? from.Spread : 0);
             }
         }
 
@@ -324,13 +388,9 @@ internal sealed class PaletteMap : IDisposable
         return Smooth(Math.Clamp(kept.IsNeutral ? share / WholeShade : (share - SomeOfABlend) / (1 - SomeOfABlend), 0, 1));
     }
 
+    private static double Square(double x) => x * x;
+
     private static double Smooth(double x) => x * x * (3 - (2 * x));
 
     private static Rgb Clamp(Rgb c) => new(Math.Clamp(c.R, 0, 1), Math.Clamp(c.G, 0, 1), Math.Clamp(c.B, 0, 1));
-
-    private static double DistanceSquared(OkLab x, OkLab y)
-    {
-        var (l, a, b) = (x.L - y.L, x.A - y.A, x.B - y.B);
-        return (l * l) + (a * a) + (b * b);
-    }
 }

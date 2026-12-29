@@ -25,6 +25,7 @@ public static class ImagingServiceCollectionExtensions
     public static IServiceCollection AddBuiltInProcessorTypes(this IServiceCollection services)
     {
         services.AddSingleton<IPaletteDetector, PaletteDetector>();
+        services.AddSingleton<IPaletteAverager, PaletteAverager>();
         services.AddProcessorType<ChannelMapOptions, ChannelMapProcessor>(ProcessorTypeIds.ChannelMap, "Channels", static () => new());
         services.AddProcessorType<InvertOptions, InvertProcessor>(ProcessorTypeIds.Invert, "Invert", static () => new());
         services.AddProcessorType<GrayscaleOptions, GrayscaleProcessor>(ProcessorTypeIds.Grayscale, "Grayscale", static () => new());

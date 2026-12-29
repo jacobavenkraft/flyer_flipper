@@ -53,7 +53,7 @@ public sealed class PaletteRemapProcessor : IConfigurableImageProcessor, IOrigin
 
         cancellationToken.ThrowIfCancellationRequested();
         var original = OriginalToMatch(input, options);
-        if (options.SourcePalette == PaletteSource.Fixed)
+        if (options.SourcePalette != PaletteSource.AdjustPerImage)
         {
             return Remap(input, original, GetMap(options), cancellationToken);
         }

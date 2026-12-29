@@ -28,9 +28,17 @@
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="vm:PaletteEntryViewModel">
             <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,16,4">
-              <ColorPicker Classes="source" Color="{Binding Source, Mode=TwoWay}"
-                           IsAlphaEnabled="False" IsAlphaVisible="False"
-                           ToolTip.Tip="A colour in the image"/>
+              <StackPanel Spacing="2" VerticalAlignment="Center">
+                <ColorPicker Classes="source" Color="{Binding Source, Mode=TwoWay}"
+                             IsAlphaEnabled="False" IsAlphaVisible="False"
+                             ToolTip.Tip="A colour in the image"/>
+                <Panel IsVisible="{Binding #Root.((vm:PaletteRemapSettingsViewModel)DataContext).IsAverageOfImages}">
+                  <Border Classes="range" Height="6" CornerRadius="2" Background="{Binding RangeBrush}"
+                          BorderThickness="1" BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+                          IsVisible="{Binding Range, Converter={x:Static ObjectConverters.IsNotNull}}"
+                          ToolTip.Tip="The shades of this colour found in the images, from the deepest to the lightest"/>
+                </Panel>
+              </StackPanel>
               <TextBlock Text="→" VerticalAlignment="Center"/>
               <ColorPicker Classes="target" Color="{Binding Target, Mode=TwoWay}"
                            IsAlphaEnabled="False" IsAlphaVisible="False"
@@ -71,7 +79,23 @@
                    Command="{Binding SetSourcePaletteCommand}"
                    CommandParameter="{x:Static proc:PaletteSource.AdjustPerImage}"
                    ToolTip.Tip="In each image, the main colour closest to the listed one: red can be deep red in one flyer and light red in the next. The list keeps showing your colours."/>
+      <RadioButton Margin="0,0,12,0" GroupName="PaletteSource" Content="Average of all images"
+                   IsChecked="{Binding IsAverageOfImages, Mode=OneWay}"
+                   Command="{Binding SetSourcePaletteCommand}"
+                   CommandParameter="{x:Static proc:PaletteSource.AverageOfImages}"
+                   ToolTip.Tip="Scan the images to list their average colours. The average red becomes your new colour; deeper and lighter reds become deeper and lighter versions of it."/>
     </WrapPanel>
+
+    <StackPanel Spacing="4" IsVisible="{Binding IsAverageOfImages}">
+      <WrapPanel>
+        <Button x:Name="ScanButton" Margin="0,0,6,0" Content="Scan images" Command="{Binding ScanCommand}"
+                ToolTip.Tip="List the average main colours of all loaded images. Colours already listed keep their new colour; the ones found start on Keep. Scan again after loading other images."/>
+        <Button x:Name="CancelScanButton" Content="Cancel" Command="{Binding ScanCancelCommand}"
+                IsVisible="{Binding ScanCommand.IsRunning}"/>
+      </WrapPanel>
+      <TextBlock x:Name="ScanStatusText" Text="{Binding ScanStatus}" TextWrapping="Wrap" FontSize="12"
+                 IsVisible="{Binding ScanStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+    </StackPanel>
 
     <StackPanel Orientation="Horizontal" Spacing="6">
       <TextBlock Classes="label" Text="Tolerance"/>

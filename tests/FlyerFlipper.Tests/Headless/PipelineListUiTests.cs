@@ -705,14 +705,40 @@ public class PipelineListUiTests
         app.Layout.SetOrientation(LayoutOrientation.Horizontal);
         var window = app.ShowWindow();
         app.PipelineList.AddOptions.Single(o => o.Name == "Palette remap").Command.Execute(null);
+        app.PaletteRemapSettings.Update(new PaletteRemapOptions(sourcePalette: PaletteSource.AverageOfImages)); // shows the most
         Dispatcher.UIThread.RunJobs();
 
         var view = window.GetVisualDescendants().OfType<PaletteRemapSettingsView>().Single();
         var options = view.GetVisualDescendants().OfType<RadioButton>().ToArray();
-        Assert.Equal(6, options.Length);
-        Control[] all = [.. options, .. view.GetVisualDescendants().OfType<Button>().Where(b => b.Name is "AddColorButton" or "DetectButton")];
-        Assert.Equal(8, all.Length);
+        Assert.Equal(7, options.Length);
+        Control[] all = [.. options, .. view.GetVisualDescendants().OfType<Button>().Where(b => b.Name is "AddColorButton" or "DetectButton" or "ScanButton")];
+        Assert.Equal(10, all.Length);
         Assert.All(all, o => Assert.InRange(o.TranslatePoint(new Point(o.Bounds.Width, 0), view)!.Value.X, 0, view.Bounds.Width));
+    }
+
+    [AvaloniaFact]
+    public void SettingsTallerThanTheSidePanel_CanBeScrolledTo_AndNeedNoScrollingInTheVerticalLayout()
+    {
+        using var app = new AppHarness();
+        app.Layout.SetOrientation(LayoutOrientation.Horizontal);
+        var window = app.ShowWindow(); // 700 high
+        app.PipelineList.AddOptions.Single(o => o.Name == "Palette remap").Command.Execute(null);
+        app.PaletteRemapSettings.Update(new PaletteRemapOptions(sourcePalette: PaletteSource.AverageOfImages));
+        Dispatcher.UIThread.RunJobs();
+        var scroller = window.GetVisualDescendants().OfType<ScrollViewer>().Single(s => s.Name == "SettingsScroller");
+        var last = window.GetVisualDescendants().OfType<RadioButton>().Single(r => Equals(r.Content, "Image so far"));
+        Assert.True(Bottom() > window.Bounds.Height);
+
+        last.BringIntoView();
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(Bottom() <= window.Bounds.Height);
+
+        app.Layout.SetOrientation(LayoutOrientation.Vertical);
+        app.PaletteRemapSettings.Update(new PaletteRemapOptions());
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(scroller.Extent.Height <= scroller.Viewport.Height + 0.5, $"{scroller.Extent.Height} in {scroller.Viewport.Height}");
+
+        double Bottom() => last.TranslatePoint(new Point(0, last.Bounds.Height), window)!.Value.Y;
     }
 
     [AvaloniaFact]

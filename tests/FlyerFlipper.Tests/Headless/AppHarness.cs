@@ -52,7 +52,14 @@ internal sealed class AppHarness : IDisposable
         Pipeline = new ImageProcessingPipeline(Steps, []);
         _controls = new ServiceCollection()
             .AddSingleton<IPaletteDetector, PaletteDetector>()
-            .AddSingleton<ICurrentImagePalette>(sp => new CurrentImagePalette(Viewport, Loader, Steps, sp.GetRequiredService<IPaletteDetector>()))
+            .AddSingleton<IPaletteAverager, PaletteAverager>()
+            .AddSingleton<IViewportModeService>(Viewport)
+            .AddSingleton<IImageCatalog>(Catalog)
+            .AddSingleton<IImageLoader>(Loader)
+            .AddSingleton(Steps)
+            .AddSingleton<IImagePaletteReaders, ImagePaletteReaders>()
+            .AddSingleton<ICurrentImagePalette, CurrentImagePalette>()
+            .AddSingleton<IFolderPalette, FolderPalette>()
             .AddBuiltInProcessorControls()
             .BuildServiceProvider();
         Store = new ImageStore<Bitmap>(Catalog, Viewport, Loader, Pipeline, new SkiaThumbnailService(), new AvaloniaBitmapFactory());
@@ -224,6 +231,9 @@ internal sealed class FakeImageLoader : IImageLoader
     /// <summary>Images to return instead of the generated ones.</summary>
     public ConcurrentDictionary<string, ImageBuffer> Images { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>When set, loading waits for it (or for cancellation).</summary>
+    public ManualResetEventSlim? Gate { get; set; }
+
     public int LoadCount(ImageReference reference) => _loads.GetValueOrDefault(reference.FullPath);
 
     public int TotalLoads => _loads.Values.Sum();
@@ -235,6 +245,7 @@ internal sealed class FakeImageLoader : IImageLoader
     {
         _loads.AddOrUpdate(reference.FullPath, 1, static (_, n) => n + 1);
         cancellationToken.ThrowIfCancellationRequested();
+        Gate?.Wait(cancellationToken);
 
         if (Failing.ContainsKey(reference.FullPath))
         {

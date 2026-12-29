@@ -127,7 +127,10 @@
       </StackPanel>
     </Grid>
 
-    <ContentControl x:Name="StepSettings" Content="{Binding SelectedItem.Settings}"/>
+    <!-- Scrolls when the panel has less room than the settings need, as Palette remap can in the side panel. -->
+    <ScrollViewer x:Name="SettingsScroller">
+      <ContentControl x:Name="StepSettings" Content="{Binding SelectedItem.Settings}"/>
+    </ScrollViewer>
   </DockPanel>
 
 </UserControl>

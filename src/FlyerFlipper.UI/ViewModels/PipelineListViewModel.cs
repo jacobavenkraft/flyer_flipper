@@ -87,6 +87,13 @@ public sealed partial class PipelineStepItem : ObservableObject, IDisposable
     {
         _step.EnabledChanged -= OnStepEnabledChanged;
         _step.LabelChanged -= OnStepLabelChanged;
+
+        // The panel's own view model was made for this step, so nobody else ends it. A panel without one has inherited
+        // the list's, which is not this step's to dispose.
+        if (_settings is not null && _settings.IsSet(StyledElement.DataContextProperty))
+        {
+            (_settings.DataContext as IDisposable)?.Dispose();
+        }
     }
 }
 

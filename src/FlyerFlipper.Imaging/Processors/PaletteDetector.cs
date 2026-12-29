@@ -32,12 +32,6 @@ public sealed class PaletteDetector : IPaletteDetector
     /// <summary>The same for the brightness of blacks, greys and whites.</summary>
     private const double SameBrightness = 0.12;
 
-    /// <summary>How far a hue can be from the listed colour's: red matches deep and light reds, not orange.</summary>
-    private const double MostHueDifference = 20 * Math.PI / 180;
-
-    /// <summary>How far the brightness of a black, grey or white can be from the listed one's.</summary>
-    private const double MostBrightnessDifference = 0.25;
-
     private readonly record struct Bin(double R, double G, double B, OkLab Lab, double Weight)
     {
         public bool IsNeutral => Lab.Chroma < NeutralChroma;
@@ -74,10 +68,10 @@ public sealed class PaletteDetector : IPaletteDetector
         {
             for (var j = 0; j < detected.Count; j++)
             {
-                var (a, b) = (ToLab(listed[i]), ToLab(detected[j]));
-                if (CanStandFor(a, b))
+                var (a, b) = (OkLab.FromColor(listed[i]), OkLab.FromColor(detected[j]));
+                if (new ColorKind(a).CanStandFor(new ColorKind(b)))
                 {
-                    pairs.Add((Distance(a, b), i, j));
+                    pairs.Add((OkLab.Distance(a, b), i, j));
                 }
             }
         }
@@ -95,21 +89,6 @@ public sealed class PaletteDetector : IPaletteDetector
         }
 
         return matches;
-    }
-
-    private static bool CanStandFor(OkLab listed, OkLab detected)
-    {
-        var isNeutral = listed.Chroma < NeutralChroma;
-        if (isNeutral != detected.Chroma < NeutralChroma)
-        {
-            return false;
-        }
-
-        return isNeutral
-            ? Math.Abs(listed.L - detected.L) <= MostBrightnessDifference
-            : Math.Abs(Math.IEEERemainder(Hue(listed) - Hue(detected), 2 * Math.PI)) <= MostHueDifference;
-
-        static double Hue(OkLab c) => Math.Atan2(c.B, c.A);
     }
 
     /// <summary>Averages the image down to the given size, as 0xRRGGBB values. Mostly transparent spots are left out.</summary>
@@ -227,7 +206,7 @@ public sealed class PaletteDetector : IPaletteDetector
             {
                 if (!accountedFor[j])
                 {
-                    var distance = DistanceSquared(bins[i].Lab, bins[j].Lab) / (Nearby * Nearby);
+                    var distance = OkLab.DistanceSquared(bins[i].Lab, bins[j].Lab) / (Nearby * Nearby);
                     weight += distance < 1 ? bins[j].Weight * (1 - distance) : 0;
                 }
             }
@@ -254,7 +233,7 @@ public sealed class PaletteDetector : IPaletteDetector
             long red = 0, green = 0, blue = 0;
             foreach (var sample in samples)
             {
-                if (DistanceSquared(ToLab(ToColor(sample)), peak) <= Close * Close)
+                if (OkLab.DistanceSquared(OkLab.FromColor(ToColor(sample)), peak) <= Close * Close)
                 {
                     rented[count++] = sample;
                     red += sample >> 16;
@@ -265,8 +244,7 @@ public sealed class PaletteDetector : IPaletteDetector
 
             if (count == 0)
             {
-                var (r, g, b) = peak.ToSrgb();
-                return new RgbColor((byte)Math.Round(r * 255), (byte)Math.Round(g * 255), (byte)Math.Round(b * 255));
+                return OkLab.ToColor(peak);
             }
 
             var near = rented.AsSpan(0, count);
@@ -348,17 +326,8 @@ public sealed class PaletteDetector : IPaletteDetector
     }
 
     private static bool IsClose(Bin bin, double r, double g, double b)
-        => DistanceSquared(bin.Lab, OkLab.FromSrgb(Math.Clamp(r, 0, 1), Math.Clamp(g, 0, 1), Math.Clamp(b, 0, 1))) <= SameColor * SameColor;
+        => OkLab.DistanceSquared(bin.Lab, OkLab.FromSrgb(Math.Clamp(r, 0, 1), Math.Clamp(g, 0, 1), Math.Clamp(b, 0, 1))) <= SameColor * SameColor;
 
     private static RgbColor ToColor(int sample) => new((byte)(sample >> 16), (byte)(sample >> 8), (byte)sample);
 
-    private static OkLab ToLab(RgbColor c) => OkLab.FromSrgb(c.R / 255.0, c.G / 255.0, c.B / 255.0);
-
-    private static double Distance(OkLab x, OkLab y) => Math.Sqrt(DistanceSquared(x, y));
-
-    private static double DistanceSquared(OkLab x, OkLab y)
-    {
-        var (l, a, b) = (x.L - y.L, x.A - y.A, x.B - y.B);
-        return (l * l) + (a * a) + (b * b);
-    }
 }

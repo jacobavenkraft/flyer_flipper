@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using Avalonia;
 using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -22,15 +23,36 @@ public sealed partial class PaletteEntryViewModel : ObservableObject
     [ObservableProperty]
     private bool _isUnchanged;
 
+    /// <summary>The shades a scan found, or null. A range belongs to the colour it was found with.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RangeBrush))]
+    private PaletteRange? _range;
+
     public PaletteEntryViewModel(PaletteEntry entry)
     {
         _source = ToColor(entry.Source);
         _target = ToColor(entry.Target ?? entry.Source);
         _isUnchanged = entry.Keep;
+        _range = entry.Range;
     }
 
+    /// <summary>From the darkest shade found to the lightest, or null.</summary>
+    public IBrush? RangeBrush => Range is null ? null : new LinearGradientBrush
+    {
+        StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+        EndPoint = new RelativePoint(1, 0, RelativeUnit.Relative),
+        GradientStops =
+        {
+            new GradientStop(ToColor(Range.Darkest), 0),
+            new GradientStop(Source, 0.5),
+            new GradientStop(ToColor(Range.Lightest), 1),
+        },
+    };
+
+    partial void OnSourceChanged(Color value) => Range = null;
+
     // A kept colour whose new colour is still its own has none picked.
-    public PaletteEntry ToEntry() => new(ToRgb(Source), IsUnchanged && Target == Source ? null : ToRgb(Target), IsUnchanged);
+    public PaletteEntry ToEntry() => new(ToRgb(Source), IsUnchanged && Target == Source ? null : ToRgb(Target), IsUnchanged, Range);
 
     private static Color ToColor(RgbColor color) => Color.FromRgb(color.R, color.G, color.B);
 
@@ -47,6 +69,7 @@ public sealed partial class PaletteRemapSettingsViewModel : ObservableObject, ID
 
     private readonly ProcessorSettings<PaletteRemapOptions> _settings;
     private readonly ICurrentImagePalette _currentImage;
+    private readonly IFolderPalette _folder;
     private readonly IPaletteDetector _detector;
     private readonly DispatcherTimer _colorTimer;
     private readonly CancellationTokenSource _disposed = new();
@@ -68,11 +91,16 @@ public sealed partial class PaletteRemapSettingsViewModel : ObservableObject, ID
     [ObservableProperty]
     private string? _detectError;
 
+    /// <summary>How far a scan is, or how the last one went; null when there is nothing to say.</summary>
+    [ObservableProperty]
+    private string? _scanStatus;
+
     public PaletteRemapSettingsViewModel(
-        ProcessorSettings<PaletteRemapOptions> settings, ICurrentImagePalette currentImage, IPaletteDetector detector)
+        ProcessorSettings<PaletteRemapOptions> settings, ICurrentImagePalette currentImage, IFolderPalette folder, IPaletteDetector detector)
     {
         _settings = settings;
         _currentImage = currentImage;
+        _folder = folder;
         _detector = detector;
         _colorTimer = new DispatcherTimer { Interval = ColorRest };
         _colorTimer.Tick += OnColorRested;
@@ -84,6 +112,7 @@ public sealed partial class PaletteRemapSettingsViewModel : ObservableObject, ID
         ShowColors(current.Colors);
         _settings.Changed += OnSettingsChanged;
         _currentImage.ImageChanged += OnCurrentImageChanged;
+        _folder.ImagesChanged += OnFolderImagesChanged;
     }
 
     public ObservableCollection<PaletteEntryViewModel> Colors { get; } = [];
@@ -104,6 +133,8 @@ public sealed partial class PaletteRemapSettingsViewModel : ObservableObject, ID
     public bool IsFixedPalette => SourcePalette == PaletteSource.Fixed;
 
     public bool IsAdjustPerImage => SourcePalette == PaletteSource.AdjustPerImage;
+
+    public bool IsAverageOfImages => SourcePalette == PaletteSource.AverageOfImages;
 
     [RelayCommand]
     private void SetSourcePalette(PaletteSource source) => SourcePalette = source;
@@ -144,13 +175,80 @@ public sealed partial class PaletteRemapSettingsViewModel : ObservableObject, ID
             return;
         }
 
+        ReplaceSources(detected, static _ => null);
+    }
+
+    private bool CanScan() => _folder.HasImages;
+
+    /// <summary>
+    /// Replaces the source colours with the averages of all loaded images, each with its range. Rows are kept, removed and
+    /// added as by <see cref="DetectAsync"/>. Stops without changing anything when what it looks at changes.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(CanScan), IncludeCancelCommand = true)]
+    private async Task ScanAsync(CancellationToken cancellationToken)
+    {
+        ScanStatus = "Scanning…";
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _disposed.Token);
+        var isRunning = true;
+        var progress = new Progress<PaletteScanProgress>(p =>
+        {
+            if (isRunning) // reports can still arrive after the end
+            {
+                ScanStatus = $"Scanning… {p.Done} of {p.Total}";
+            }
+        });
+        PaletteScan scan;
+        try
+        {
+            scan = await _folder.ScanAsync(_settings, MatchColorsIn, progress, stop.Token);
+            stop.Token.ThrowIfCancellationRequested();
+        }
+        catch (OperationCanceledException)
+        {
+            ScanStatus = null;
+            return;
+        }
+        finally
+        {
+            isRunning = false;
+        }
+
+        ScanStatus = Describe(scan);
+        if (scan.Colors.Count > 0)
+        {
+            ReplaceSources([.. scan.Colors.Select(static c => c.Color)], i => scan.Colors[i].Range);
+        }
+    }
+
+    private static string Describe(PaletteScan scan)
+    {
+        if (scan.Scanned == 0)
+        {
+            return "None of the images could be read.";
+        }
+
+        var images = scan.Scanned == 1 ? "1 image" : $"{scan.Scanned} images";
+        var failed = scan.Failed == 0 ? "" : $", {scan.Failed} couldn't be read";
+        return $"Scanned {images}{failed}.{(scan.Colors.Count == 0 ? " No common colours found." : "")}";
+    }
+
+    /// <summary>Lists the found colours: matching rows keep their new colour and Keep, others go, new ones start on Keep.</summary>
+    private void ReplaceSources(IReadOnlyList<RgbColor> found, Func<int, PaletteRange?> rangeOf)
+    {
         var listed = Colors.Select(static c => c.ToEntry()).ToArray();
-        var matches = _detector.Match([.. listed.Select(static c => c.Source)], detected);
+        var matches = _detector.Match([.. listed.Select(static c => c.Source)], found);
         var kept = listed.Zip(matches).Where(static p => p.Second >= 0)
-            .Select(p => new PaletteEntry(detected[p.Second], p.First.Target, p.First.Keep));
-        var added = detected.Where((_, i) => !matches.Contains(i)).Select(static c => new PaletteEntry(c));
+            .Select(p => new PaletteEntry(found[p.Second], p.First.Target, p.First.Keep, rangeOf(p.Second)));
+        var added = Enumerable.Range(0, found.Count).Where(i => !matches.Contains(i)).Select(i => new PaletteEntry(found[i], range: rangeOf(i)));
         ShowColors([.. kept, .. added]);
         Apply();
+    }
+
+    private void OnFolderImagesChanged(object? sender, EventArgs e)
+    {
+        ScanCommand.Cancel(); // it would describe the images from before
+        ScanStatus = null;
+        ScanCommand.NotifyCanExecuteChanged();
     }
 
     private void OnCurrentImageChanged(object? sender, EventArgs e)
@@ -194,6 +292,7 @@ public sealed partial class PaletteRemapSettingsViewModel : ObservableObject, ID
     {
         OnPropertyChanged(nameof(IsMatchOriginalImage));
         OnPropertyChanged(nameof(IsMatchImageSoFar));
+        ScanCommand.Cancel();
         Apply();
     }
 
@@ -201,6 +300,8 @@ public sealed partial class PaletteRemapSettingsViewModel : ObservableObject, ID
     {
         OnPropertyChanged(nameof(IsFixedPalette));
         OnPropertyChanged(nameof(IsAdjustPerImage));
+        OnPropertyChanged(nameof(IsAverageOfImages));
+        ScanCommand.Cancel();
         Apply();
     }
 
@@ -293,6 +394,7 @@ public sealed partial class PaletteRemapSettingsViewModel : ObservableObject, ID
         _disposed.Cancel(); // not disposed itself: a running detection still looks at it
         _colorTimer.Tick -= OnColorRested;
         _currentImage.ImageChanged -= OnCurrentImageChanged;
+        _folder.ImagesChanged -= OnFolderImagesChanged;
         _settings.Changed -= OnSettingsChanged;
     }
 }
