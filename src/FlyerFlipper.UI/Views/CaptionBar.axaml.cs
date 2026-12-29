@@ -12,8 +12,9 @@ namespace FlyerFlipper.UI.Views;
 /// </summary>
 /// <remarks>
 /// Everything here replaces something the OS title bar used to provide, because the window sets
-/// <see cref="Window.SystemDecorations"/> to <see cref="SystemDecorations.None"/>. The window is found at attach
-/// time rather than injected, so the control stays usable from XAML with no wiring.
+/// <see cref="Window.SystemDecorations"/> to <see cref="SystemDecorations.None"/> (on Windows, hides the native frame
+/// behind its content: <see cref="NativeWindowFrame"/>). The window is found at attach time rather than injected, so
+/// the control stays usable from XAML with no wiring.
 /// </remarks>
 public partial class CaptionBar : UserControl
 {

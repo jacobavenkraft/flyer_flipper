@@ -30,8 +30,10 @@
   <!--
     Root Panel so the resize grips can overlay the content. The window draws its own chrome
     (decision 20): SystemDecorations="None" means no OS frame, title bar, or resize border.
+    On Windows, NativeWindowFrame replaces that with a hidden native frame, so that snapping works. A maximized
+    window's frame hangs off the screen's edges; OffScreenMargin keeps the content clear of that.
   -->
-  <Panel>
+  <Panel Margin="{Binding $parent[Window].OffScreenMargin}">
   <DockPanel LastChildFill="True">
     <views:CaptionBar DockPanel.Dock="Top"/>
 

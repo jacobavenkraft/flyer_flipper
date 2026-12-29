@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Shapes = Avalonia.Controls.Shapes;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
+using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FlyerFlipper.UI.Views;
@@ -30,12 +31,23 @@ public class CaptionBarTests
     }
 
     [AvaloniaFact]
-    public void Window_HasNoSystemDecorations()
+    public void Window_ShowsNoSystemDecorations()
     {
         using var app = new AppHarness();
         var window = ShowWindow(app);
 
-        Assert.Equal(SystemDecorations.None, window.SystemDecorations);
+        if (OperatingSystem.IsWindows())
+        {
+            // Windows only snaps windows that have a native frame, so it is there but hidden behind the content.
+            Assert.Equal(SystemDecorations.Full, window.SystemDecorations);
+            Assert.True(window.ExtendClientAreaToDecorationsHint);
+            Assert.Equal(ExtendClientAreaChromeHints.NoChrome, window.ExtendClientAreaChromeHints);
+        }
+        else
+        {
+            Assert.Equal(SystemDecorations.None, window.SystemDecorations);
+        }
+
         window.Close();
     }
 

@@ -2764,3 +2764,15 @@ PLAN.md's Slice 24d section has the rules the user agreed to.
 - Making the colour map takes about 0.2 s for three scanned colours and 0.6 s for six (*Fixed*: about 0.15 s), once per change of settings.
 - The settings beside or below the step list now scroll (`SettingsScroller` in `PipelineListView`) when they don't fit: this
   panel became taller than the side panel, which cut off its last options.
+
+## Bug fix — Windows snapping and FancyZones (built 2026-12-28, awaiting the user's check)
+
+Amends decision 20 on Windows only; Linux still uses `SystemDecorations="None"`.
+- **Cause:** `SystemDecorations="None"` leaves the window without the caption and sizing-frame styles, which Windows needs before
+  it offers snap layouts, and FancyZones before it handles a window.
+- **Fix:** `UI/Chrome/NativeWindowFrame.cs`: on Windows the main window has full decorations with the client area extended over
+  them (`NoChrome`), so the frame exists but the app's title bar is the only one seen. A `WM_NCHITTEST` hook leaves the whole
+  window to the app's own title bar and resize grips. `MainWindow`'s root panel takes `OffScreenMargin` when maximized.
+- **Don't** add the styles back with `Win32Properties.AddWindowStylesCallback` instead: Avalonia works out the window size from the
+  styles, so the window would open larger than its saved size.
+- The dialogs are unchanged. Dragging a maximized window still does nothing (Slice 8's deliberate limitation).
