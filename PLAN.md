@@ -789,6 +789,20 @@ double-click to rename work as before.
 
 ---
 
+### Slice 38 — The Presets menu without code-behind (refactor; last of the big code-behind candidates)
+
+- `PresetsViewModel.MenuItems` says what is in the menu, as `MenuEntry` records, and `PresetsButton.axaml` says how they look.
+  `PresetsButton`'s code-behind keeps only its constructor.
+- `UI/Behaviors/FlyoutOpening.cs`: the attached property `Command` runs a command just before a flyout opens; here it refills the menu.
+- Old bug fixed: the menu stayed open after choosing a preset or Save "name". It no longer changes while it is open.
+
+*Manual check (STOP — wait for user):* with no presets, the menu says so and *Delete* is off. Save two presets, one with an underscore
+in its name. Load each: the steps change and the menu closes. Edit a step: the menu offers Save "name", which saves and closes it.
+*Delete* lists the presets and asks first. Copy a preset file in the presets folder while the app runs: the menu lists it the next time it opens.
+The keyboard works: Space opens the menu, the arrows skip the lines, Enter chooses, and Escape closes.
+
+---
+
 ## Critical files
 
 - `flyer_flipper/flyer_flipper.sln`

@@ -30,16 +30,15 @@ public class PresetsUiTests
         return (menu, Shown(menu));
     }
 
-    private static string Text(Control item) => item switch
-    {
-        Separator => "-",
-        MenuItem { Header: TextBlock text } => text.Text!,
-        MenuItem { Header: string text } => text,
-        _ => "?",
-    };
+    /// <summary>The text a menu row shows; "-" for a separator.</summary>
+    private static string Text(Control row)
+        => row is Separator || row.Classes.Contains(":separator")
+            ? "-"
+            : row.GetVisualDescendants().OfType<TextBlock>().First(t => t.IsEffectivelyVisible).Text!;
 
-    private static MenuItem Item(MenuFlyout menu, string text)
-        => menu.Items.OfType<MenuItem>().Single(i => Text(i) == text);
+    private static MenuItem Item(MenuFlyout menu, string text) => Rows(Presenter(menu)).OfType<MenuItem>().Single(i => Text(i) == text);
+
+    private static Control[] Rows(ItemsControl menu) => [.. menu.GetRealizedContainers()];
 
     [AvaloniaFact]
     public void ThePresetsButton_SitsOnTheHeadingLine_AndAddsNoHeight()
@@ -87,17 +86,105 @@ public class PresetsUiTests
         var menu = Assert.IsType<MenuFlyout>(PresetsButton(window).Flyout);
 
         Assert.False(menu.IsOpen);
-        Assert.Contains(menu.Items.OfType<MenuItem>(), i => i.Name == "SavePresetAs");
+        Assert.NotEmpty(menu.Items);
     }
 
-    /// <summary>What the open menu actually shows: the items of its presenter, not of the flyout.</summary>
-    private static string[] Shown(MenuFlyout menu)
+    /// <summary>What the open menu actually shows: the rows of its presenter, not the flyout's items.</summary>
+    private static string[] Shown(MenuFlyout menu) => [.. Rows(Presenter(menu)).Select(Text)];
+
+    private static ItemsControl Presenter(MenuFlyout menu)
     {
         var popup = (Avalonia.Controls.Primitives.Popup)typeof(Avalonia.Controls.Primitives.PopupFlyoutBase)
             .GetProperty("Popup", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)!
             .GetValue(menu)!;
-        var presenter = Assert.IsAssignableFrom<ItemsControl>(popup.Child);
-        return [.. presenter.Items.Cast<Control>().Select(Text)];
+        return Assert.IsAssignableFrom<ItemsControl>(popup.Child);
+    }
+
+    private static void Click(Control row)
+    {
+        var top = TopLevel.GetTopLevel(row)!;
+        var at = row.TranslatePoint(new Point(row.Bounds.Width / 2, row.Bounds.Height / 2), top)!.Value;
+        top.MouseMove(at);
+        top.MouseDown(at, MouseButton.Left);
+        top.MouseUp(at, MouseButton.Left);
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void Press(Window window, params PhysicalKey[] keys)
+    {
+        foreach (var key in keys)
+        {
+            window.KeyPressQwerty(key, RawInputModifiers.None);
+            window.KeyReleaseQwerty(key, RawInputModifiers.None);
+            Dispatcher.UIThread.RunJobs();
+        }
+    }
+
+    [AvaloniaFact]
+    public void ClickingAPreset_LoadsIt_AndClosesTheMenu_EachTime()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        app.Presets.Save("-"); // not taken for a separator
+        app.Presets.Save("a_b");
+
+        foreach (var name in new[] { "-", "a_b", "-" })
+        {
+            var (menu, items) = OpenMenu(window);
+            Assert.Equal(["Save _as…", "-", "-", "a_b", "-", "_Delete"], items);
+            Click(Rows(Presenter(menu))[name == "-" ? 2 : 3]);
+            Assert.Equal(name, app.Presets.CurrentName);
+            Assert.False(menu.IsOpen);
+        }
+    }
+
+    [AvaloniaFact]
+    public void TheDeleteMenu_ListsThePresets_AndAsksBeforeDeletingTheOneClicked()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        app.Presets.Save("First");
+        app.Presets.Save("a_b");
+        var (menu, _) = OpenMenu(window);
+        var delete = Item(menu, "_Delete");
+        delete.Open();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["a_b", "First"], Rows(delete).Select(Text));
+
+        Click(Rows(delete)[0]);
+
+        Assert.Contains("\"a_b\"", Assert.Single(app.Choices.Requests).Message);
+        Assert.False(menu.IsOpen);
+    }
+
+    [AvaloniaFact]
+    public void TheKeys_SkipTheLines_AndEnterLoadsThePreset()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        app.StepOf(ProcessorTypeIds.Invert).IsEnabled = true;
+        app.Presets.Save("First");
+        app.Presets.Save("Second");
+        PresetsButton(window).Focus();
+
+        Press(window, PhysicalKey.Space, PhysicalKey.ArrowDown, PhysicalKey.Enter); // opens on Save as…; then First
+
+        Assert.Equal("First", app.Presets.CurrentName);
+        Assert.False(PresetsButton(window).Flyout!.IsOpen);
+    }
+
+    [AvaloniaFact]
+    public void ScreenReaders_GetTheNamesShown()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        app.Presets.Save("a_b");
+        var (menu, _) = OpenMenu(window);
+
+        Assert.Equal(
+            ["Save as…", "a_b", "Delete"],
+            Rows(Presenter(menu)).Where(r => Text(r) != "-").Select(r => Avalonia.Automation.Peers.ControlAutomationPeer.CreatePeerForElement(r).GetName()));
+        menu.Hide();
     }
 
     [AvaloniaFact]
@@ -123,7 +210,7 @@ public class PresetsUiTests
         Dispatcher.UIThread.RunJobs();
         (menu, _) = OpenMenu(window);
         Assert.Equal(["Save _as…", "-", "First", "Second", "-", "_Delete"], Shown(menu));
-        Assert.True(menu.Items.OfType<MenuItem>().Single(i => i.Name == "DeletePresetMenu").IsEnabled);
+        Assert.True(Item(menu, "_Delete").IsEnabled);
         menu.Hide();
     }
 
@@ -169,7 +256,6 @@ public class PresetsUiTests
 
         var (menu, items) = OpenMenu(window);
         Assert.Equal(["Save \"Plain_old\"", "Save _as…", "-", "Negative", "Plain_old", "-", "_Delete"], items);
-        Assert.Equal(["Negative", "Plain_old"], Item(menu, "_Delete").Items.Cast<MenuItem>().Select(Text));
 
         var negative = Item(menu, "Negative");
         negative.Command!.Execute(negative.CommandParameter);

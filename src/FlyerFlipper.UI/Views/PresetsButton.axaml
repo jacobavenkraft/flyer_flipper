@@ -1,13 +1,19 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:FlyerFlipper.UI.ViewModels"
+             xmlns:b="using:FlyerFlipper.UI.Behaviors"
              x:Class="FlyerFlipper.UI.Views.PresetsButton"
              x:DataType="vm:PresetsViewModel">
   <!--
     Named presets (decision 32i). Sits on the steps' heading line and takes that line's height (the heading plus
-    the gaps around it), so it adds none to the controls panel. The menu is built in code-behind and kept filled
-    at all times: a menu with no items does not open.
+    the gaps around it), so it adds none to the controls panel. The view model says what is in the menu.
   -->
+  <UserControl.DataTemplates>
+    <DataTemplate x:DataType="vm:PlainText">
+      <TextBlock Text="{Binding Text}"/>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
   <Button x:Name="PresetsMenuButton"
           FontSize="12"
           MinHeight="0" Padding="8,0"
@@ -22,7 +28,20 @@
                 Data="M0,0 L8,0 L4,5 Z"/>
     </StackPanel>
     <Button.Flyout>
-      <MenuFlyout Placement="BottomEdgeAlignedRight" OverlayDismissEventPassThrough="True"/>
+      <MenuFlyout Placement="BottomEdgeAlignedRight" OverlayDismissEventPassThrough="True"
+                  ItemsSource="{Binding MenuItems}"
+                  b:FlyoutOpening.Command="{Binding RefreshMenuCommand}">
+        <MenuFlyout.ItemContainerTheme>
+          <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:MenuEntry">
+            <Setter Property="Header" Value="{Binding Header}"/>
+            <Setter Property="Command" Value="{Binding Command}"/>
+            <Setter Property="CommandParameter" Value="{Binding Parameter}"/>
+            <Setter Property="IsEnabled" Value="{Binding IsEnabled}"/>
+            <Setter Property="ItemsSource" Value="{Binding Items}"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+          </ControlTheme>
+        </MenuFlyout.ItemContainerTheme>
+      </MenuFlyout>
     </Button.Flyout>
   </Button>
 </UserControl>

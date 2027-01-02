@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using FlyerFlipper.Core.Presets;
@@ -27,6 +28,7 @@ public sealed partial class PresetsViewModel : ObservableObject, IDisposable
         _choices = choices;
         _status = status;
         _presets.CurrentChanged += OnCurrentChanged;
+        FillMenu();
     }
 
     /// <summary>"Presets"; or the current preset's name, with a * once the steps differ from it.</summary>
@@ -39,17 +41,53 @@ public sealed partial class PresetsViewModel : ObservableObject, IDisposable
     public string SaveCurrentText => $"Save \"{_presets.CurrentName}\"";
 
     /// <summary>The saved presets, as of the last <see cref="Refresh"/> (each time the menu opens).</summary>
-    [ObservableProperty]
-    private IReadOnlyList<string> _names = [];
+    public IReadOnlyList<string> Names { get; private set; } = [];
 
     /// <summary>Reads the presets folder again, so presets added or removed outside the app show up.</summary>
-    public void Refresh()
+    public void Refresh() => Names = _presets.Names();
+
+    /// <summary>
+    /// The menu: Save "current" (only once it has been edited), Save as…, the presets (click to load), and a Delete
+    /// submenu. Filled from the start, as a menu with no items does not open, and again each time it opens. It must not
+    /// change while open: a chosen item that is no longer in the menu can't close it.
+    /// </summary>
+    /// <remarks>One list, refilled in place: the menu goes on showing the list it was first given.</remarks>
+    public ObservableCollection<MenuEntry> MenuItems { get; } = [];
+
+    /// <summary>Reads the presets folder again and fills the menu: runs as it opens.</summary>
+    [RelayCommand]
+    private void RefreshMenu()
     {
-        var names = _presets.Names();
-        if (!names.SequenceEqual(Names, StringComparer.Ordinal))
+        Refresh();
+        FillMenu();
+    }
+
+    private void FillMenu()
+    {
+        MenuItems.Clear();
+        if (CanSaveCurrent)
         {
-            Names = names;
+            MenuItems.Add(new MenuEntry(new PlainText(SaveCurrentText), SaveCurrentCommand));
         }
+
+        MenuItems.Add(new MenuEntry("Save _as…", SaveAsCommand));
+        MenuItems.Add(MenuEntry.Separator);
+        if (Names.Count == 0)
+        {
+            MenuItems.Add(new MenuEntry("No saved presets") { IsEnabled = false });
+        }
+
+        foreach (var name in Names)
+        {
+            MenuItems.Add(MenuEntry.ForName(name, LoadCommand));
+        }
+
+        MenuItems.Add(MenuEntry.Separator);
+        MenuItems.Add(new MenuEntry("_Delete")
+        {
+            IsEnabled = Names.Count > 0,
+            Items = [.. Names.Select(name => MenuEntry.ForName(name, DeleteCommand))],
+        });
     }
 
     /// <summary>Saves the steps over the current preset, without asking: it's the one being updated.</summary>
@@ -154,12 +192,7 @@ public sealed partial class PresetsViewModel : ObservableObject, IDisposable
         Refresh();
     }
 
-    private void OnCurrentChanged(object? sender, EventArgs e)
-    {
-        OnPropertyChanged(nameof(ButtonText));
-        OnPropertyChanged(nameof(CanSaveCurrent));
-        OnPropertyChanged(nameof(SaveCurrentText));
-    }
+    private void OnCurrentChanged(object? sender, EventArgs e) => OnPropertyChanged(nameof(ButtonText));
 
     public void Dispose() => _presets.CurrentChanged -= OnCurrentChanged;
 }
