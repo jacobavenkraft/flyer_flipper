@@ -188,7 +188,7 @@ public sealed partial class PipelineListViewModel : ObservableObject, IDisposabl
     public bool IsRenaming => Array.Exists(_items, static i => i.IsEditing);
 
     /// <summary>Turns the selected step on or off: the list's Space key.</summary>
-    [RelayCommand(CanExecute = nameof(CanToggle))]
+    [RelayCommand(CanExecute = nameof(IsNotRenaming))]
     private void ToggleSelected()
     {
         if (SelectedItem is { } item)
@@ -261,7 +261,7 @@ public sealed partial class PipelineListViewModel : ObservableObject, IDisposabl
 
     private bool HasSelection() => SelectedItem is not null && !IsRenaming;
 
-    private bool CanToggle() => !IsRenaming;
+    private bool IsNotRenaming() => !IsRenaming;
 
     /// <summary>Moves the selected step above the row before it (Ctrl+Up): decision 32e.</summary>
     [RelayCommand(CanExecute = nameof(CanMoveUp))]
@@ -288,6 +288,10 @@ public sealed partial class PipelineListViewModel : ObservableObject, IDisposabl
         SelectStep(item.StepId);
         return true;
     }
+
+    /// <summary>Moves a row that was dragged to a new place: decision 32e.</summary>
+    [RelayCommand(CanExecute = nameof(IsNotRenaming))]
+    private void DropRow(RowMove move) => MoveRow(move.From, move.To);
 
     private bool CanMoveUp() => HasSelection() && SelectedIndex > 0;
 
@@ -378,6 +382,7 @@ public sealed partial class PipelineListViewModel : ObservableObject, IDisposabl
         DuplicateSelectedCommand.NotifyCanExecuteChanged();
         RemoveSelectedCommand.NotifyCanExecuteChanged();
         RenameSelectedCommand.NotifyCanExecuteChanged();
+        DropRowCommand.NotifyCanExecuteChanged();
     }
 
     private void OnOrientationChanged(object? sender, LayoutOrientation e)

@@ -773,6 +773,22 @@ through the steps. Double-clicking a check box only toggles it. After Ctrl+Up, C
 
 ---
 
+### Slice 37 — Dragging steps to reorder them as a behavior (refactor; tenth of the code-behind candidates)
+
+- `UI/Behaviors/ListReorder.cs`: the attached properties `MoveCommand` and `DropMarker`, for any `ListBox`. It handles the drag, dims the
+  row, places the line, and runs the command once on the drop with a `RowMove` (from, to). No drag starts while the command can't run.
+- `PipelineListView`'s code-behind keeps only its constructor.
+- Two old bugs fixed: losing the pointer during a drag now cancels it, and if the row is removed or moved by a key during its drag, the drop
+  no longer moves another step.
+- Left: `PresetsButton`, which builds a menu in code-behind; a different kind of cleanup, if the user wants it.
+
+*Manual check (STOP — wait for user):* drag steps up, down, to the top and to the bottom: the row dims, the line shows where it will land,
+and the arrows work after the drop. Escape, or letting go outside the list, cancels. Press Delete while dragging a step: it goes,
+and letting go moves nothing. Press Alt+Tab while dragging: the line and the dimming go. Clicking, the check boxes and
+double-click to rename work as before.
+
+---
+
 ## Critical files
 
 - `flyer_flipper/flyer_flipper.sln`

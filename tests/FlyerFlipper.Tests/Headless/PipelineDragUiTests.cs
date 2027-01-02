@@ -6,7 +6,7 @@ using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FlyerFlipper.Core.Processors;
-using FlyerFlipper.UI.Views;
+using FlyerFlipper.UI.Behaviors;
 
 namespace FlyerFlipper.Tests.Headless;
 
@@ -15,9 +15,6 @@ public class PipelineDragUiTests
 {
     private static ListBox StepList(Window window)
         => window.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "StepList");
-
-    private static PipelineListView ListView(Window window)
-        => window.GetVisualDescendants().OfType<PipelineListView>().Single();
 
     private static Border DropMarker(Window window)
         => window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "DropMarker");
@@ -75,10 +72,10 @@ public class PipelineDragUiTests
 
         DragTo(window, On(window, "Invert"), On(window, "Flip", dy: 6)); // the lower half of Flip: below it
 
-        Assert.True(ListView(window).IsDragging);
+        Assert.True(ListReorder.IsDragging(StepList(window)));
         Assert.Equal(0.5, Row(window, "Invert").Opacity);
         Assert.True(DropMarker(window).IsVisible);
-        Assert.Equal(4, ListView(window).DropGap); // between Flip and Rotate
+        Assert.Equal(4, ListReorder.DropGap(StepList(window))); // between Flip and Rotate
         var flip = Row(window, "Flip");
         var markerMiddle = DropMarker(window).TranslatePoint(new Point(0, 1), window)!.Value.Y;
         Assert.InRange(markerMiddle, flip.TranslatePoint(new Point(0, flip.Bounds.Height), window)!.Value.Y - 3, flip.TranslatePoint(new Point(0, flip.Bounds.Height), window)!.Value.Y + 3);
@@ -91,7 +88,7 @@ public class PipelineDragUiTests
         Assert.Equal("Invert", app.PipelineList.SelectedName);
         Assert.Equal(1, reprocessed);
         Assert.False(DropMarker(window).IsVisible);
-        Assert.False(ListView(window).IsDragging);
+        Assert.False(ListReorder.IsDragging(StepList(window)));
         Assert.All(StepList(window).GetVisualDescendants().OfType<ListBoxItem>(), r => Assert.Equal(1, r.Opacity));
     }
 
@@ -102,7 +99,7 @@ public class PipelineDragUiTests
         var window = app.ShowWindow();
 
         DragTo(window, On(window, "Resize"), On(window, "Channels", dy: -6));
-        Assert.Equal(0, ListView(window).DropGap);
+        Assert.Equal(0, ListReorder.DropGap(StepList(window)));
         Release(window, On(window, "Channels", dy: -6));
 
         Assert.Equal(["Resize", "Channels", "Invert", "Grayscale", "Flip", "Rotate", "Warp"], RowNames(app));
@@ -118,7 +115,7 @@ public class PipelineDragUiTests
 
         Press(window, at);
         MoveTo(window, new Point(at.X + 2, at.Y + 2)); // under the threshold
-        Assert.False(ListView(window).IsDragging);
+        Assert.False(ListReorder.IsDragging(StepList(window)));
         Release(window, new Point(at.X + 2, at.Y + 2));
 
         Assert.Equal("Warp", app.PipelineList.SelectedName);
@@ -131,11 +128,11 @@ public class PipelineDragUiTests
         using var app = new AppHarness();
         var window = app.ShowWindow();
         DragTo(window, On(window, "Grayscale"), On(window, "Warp", dy: 6));
-        Assert.True(ListView(window).IsDragging);
+        Assert.True(ListReorder.IsDragging(StepList(window)));
 
         window.KeyPressQwerty(PhysicalKey.Escape, RawInputModifiers.None);
         Dispatcher.UIThread.RunJobs();
-        Assert.False(ListView(window).IsDragging);
+        Assert.False(ListReorder.IsDragging(StepList(window)));
         Assert.False(DropMarker(window).IsVisible);
         Assert.Equal(1, Row(window, "Grayscale").Opacity);
 
@@ -154,12 +151,12 @@ public class PipelineDragUiTests
         var outside = list.TranslatePoint(new Point(list.Bounds.Width + 40, list.Bounds.Height / 2), window)!.Value;
 
         DragTo(window, On(window, "Flip"), outside);
-        Assert.True(ListView(window).IsDragging);
+        Assert.True(ListReorder.IsDragging(StepList(window)));
         Assert.False(DropMarker(window).IsVisible); // nowhere to land
         Release(window, outside);
 
         Assert.Equal(["Channels", "Invert", "Grayscale", "Flip", "Rotate", "Warp", "Resize"], RowNames(app));
-        Assert.False(ListView(window).IsDragging);
+        Assert.False(ListReorder.IsDragging(StepList(window)));
     }
 
     [AvaloniaFact]
@@ -171,7 +168,7 @@ public class PipelineDragUiTests
         app.Steps.StepsChanged += (_, _) => changes++;
 
         DragTo(window, On(window, "Rotate", dy: -4), On(window, "Rotate", dy: 6));
-        Assert.True(ListView(window).IsDragging);
+        Assert.True(ListReorder.IsDragging(StepList(window)));
         Assert.False(DropMarker(window).IsVisible);
         Release(window, On(window, "Rotate", dy: 6));
 
@@ -188,8 +185,104 @@ public class PipelineDragUiTests
 
         DragTo(window, at, On(window, "Resize"));
 
-        Assert.False(ListView(window).IsDragging);
+        Assert.False(ListReorder.IsDragging(StepList(window)));
         Release(window, On(window, "Resize"));
         Assert.Equal(["Channels", "Invert", "Grayscale", "Flip", "Rotate", "Warp", "Resize"], RowNames(app));
+    }
+
+    private static readonly string[] DefaultOrder = ["Channels", "Invert", "Grayscale", "Flip", "Rotate", "Warp", "Resize"];
+
+    private static void AssertNoDragShows(Window window)
+    {
+        Assert.False(DropMarker(window).IsVisible);
+        Assert.All(StepList(window).GetVisualDescendants().OfType<ListBoxItem>(), r => Assert.Equal(1, r.Opacity));
+    }
+
+    [AvaloniaFact]
+    public void DroppingBelowTheLastRow_PutsItAtTheBottom_AndTheListsKeysMoveItOn()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+
+        DragTo(window, On(window, "Channels"), On(window, "Resize", dy: 6));
+        Assert.True(DropMarker(window).IsVisible);
+        Release(window, On(window, "Resize", dy: 6));
+        Assert.Equal(["Invert", "Grayscale", "Flip", "Rotate", "Warp", "Resize", "Channels"], RowNames(app));
+
+        window.KeyPressQwerty(PhysicalKey.ArrowUp, RawInputModifiers.Control); // the dropped row has the focus
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(["Invert", "Grayscale", "Flip", "Rotate", "Warp", "Channels", "Resize"], RowNames(app));
+    }
+
+    [AvaloniaFact]
+    public void TheRightButton_NeverDrags()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+
+        window.MouseDown(On(window, "Invert"), MouseButton.Right);
+        window.MouseMove(On(window, "Warp", dy: 6), RawInputModifiers.RightMouseButton);
+        Dispatcher.UIThread.RunJobs();
+        AssertNoDragShows(window);
+        window.MouseUp(On(window, "Warp", dy: 6), MouseButton.Right);
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(DefaultOrder, RowNames(app));
+    }
+
+    [AvaloniaFact]
+    public void LosingThePointerDuringADrag_CancelsIt_AndTheNextDragWorks()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        IPointer? pointer = null;
+        window.AddHandler(InputElement.PointerMovedEvent, (_, e) => pointer = e.Pointer, handledEventsToo: true);
+
+        DragTo(window, On(window, "Invert"), On(window, "Warp", dy: 6));
+        Assert.True(DropMarker(window).IsVisible);
+        pointer!.Capture(null);
+        Dispatcher.UIThread.RunJobs();
+        AssertNoDragShows(window);
+        Release(window, On(window, "Warp", dy: 6));
+        Assert.Equal(DefaultOrder, RowNames(app));
+
+        // Another row: a second press in the same place would be a double-click, which renames.
+        DragTo(window, On(window, "Flip"), On(window, "Channels", dy: -6));
+        Release(window, On(window, "Channels", dy: -6));
+        Assert.Equal(["Flip", "Channels", "Invert", "Grayscale", "Rotate", "Warp", "Resize"], RowNames(app));
+    }
+
+    [AvaloniaFact]
+    public void DraggingInTheRenameBox_SelectsText_NotTheRow()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        Assert.True(app.PipelineList.SelectByName("Invert"));
+        Dispatcher.UIThread.RunJobs();
+        app.PipelineList.RenameSelectedCommand.Execute(null);
+        Dispatcher.UIThread.RunJobs();
+        var box = StepList(window).GetVisualDescendants().OfType<TextBox>().Single(b => b.IsEffectivelyVisible);
+        var at = box.TranslatePoint(new Point(10, box.Bounds.Height / 2), window)!.Value;
+
+        DragTo(window, at, On(window, "Warp", dy: 6));
+        AssertNoDragShows(window);
+        Release(window, On(window, "Warp", dy: 6));
+
+        Assert.True(app.PipelineList.IsRenaming);
+        Assert.Equal(DefaultOrder, RowNames(app));
+    }
+
+    [AvaloniaFact]
+    public void RemovingTheRowDuringItsDrag_CancelsTheDrop_SoNoOtherRowMoves()
+    {
+        using var app = new AppHarness();
+        var window = app.ShowWindow();
+        DragTo(window, On(window, "Invert"), On(window, "Warp", dy: 6));
+        window.KeyPressQwerty(PhysicalKey.Delete, RawInputModifiers.None);
+        Dispatcher.UIThread.RunJobs();
+        Release(window, On(window, "Warp", dy: 6));
+
+        AssertNoDragShows(window);
+        Assert.Equal(["Channels", "Grayscale", "Flip", "Rotate", "Warp", "Resize"], RowNames(app));
     }
 }
