@@ -746,7 +746,7 @@ thumbnail, and the arrows work. Clicking what opened the list closes it.
 
 ---
 
-### Slice 35 — The title bar's buttons as a behavior (refactor; eighth of the code-behind candidates)
+### Slice 35 — The title bar's buttons as a behavior (refactor; eighth of the code-behind candidates; done, approved 2027-01-01)
 
 - `UI/Behaviors/WindowButton.cs`: the attached property `Action` (`Minimize`, `ToggleMaximized` or `Close`) makes a button do that to
   its window. `CaptionBar`'s code-behind keeps only its constructor; no visible change.
