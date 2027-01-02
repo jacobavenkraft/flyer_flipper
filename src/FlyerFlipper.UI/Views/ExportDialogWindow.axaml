@@ -12,6 +12,13 @@
         ShowInTaskbar="False"
         SystemDecorations="None">
 
+  <Window.Styles>
+    <!-- As in the main window: the click that closes the open list also goes to what was clicked. -->
+    <Style Selector="ComboBox /template/ Popup#PART_Popup">
+      <Setter Property="OverlayDismissEventPassThrough" Value="True"/>
+    </Style>
+  </Window.Styles>
+
   <!-- Draws its own frame, like the main window and the choice dialog (decision 20). -->
   <Border BorderThickness="1"
           Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"

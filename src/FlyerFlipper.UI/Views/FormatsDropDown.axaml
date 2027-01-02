@@ -12,6 +12,8 @@
     A combo box that picks several formats (decision 29b): closed, the text lists the checked formats;
     open, a checked list. A ToggleButton dressed in the Fluent ComboBox colours, plus a light-dismiss Popup.
     Closing the popup (by any route) sets IsFormatsDropDownOpen false, which applies the selection.
+    The click that closes it also goes to what was clicked. The button gets its clicks direct, as otherwise one would
+    close the list and open it again.
   -->
   <UserControl.Styles>
     <Style Selector="ToggleButton.combo">
@@ -79,6 +81,8 @@
            PlacementTarget="{Binding #FormatsButton}"
            Placement="BottomEdgeAlignedLeft"
            IsLightDismissEnabled="True"
+           OverlayDismissEventPassThrough="True"
+           OverlayInputPassThroughElement="{Binding #FormatsButton}"
            IsOpen="{Binding IsFormatsDropDownOpen, Mode=TwoWay}"
            MinWidth="{Binding #FormatsButton.Bounds.Width}">
       <Border Background="{DynamicResource ComboBoxDropDownBackground}"

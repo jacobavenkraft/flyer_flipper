@@ -729,6 +729,23 @@ the steps and through their settings, and reaches *Presets* last.
 
 ---
 
+### Slice 34 — The thumbnail grid's behaviors (refactor; last of the code-behind candidates)
+
+- `ThumbnailGridView`'s code-behind keeps only its constructor. Its parts are now attached properties in `UI/Behaviors`:
+  - `ImageClicks.Grid`: a click on a thumbnail selects it, and a double-click opens it.
+  - `WheelScroll.Sideways`: in the horizontal layout, the plain wheel scrolls sideways.
+  - `ThumbnailScroll.Grid`: tells the view model what is on screen, and scrolls to the image or offset it asks for.
+- The code that focused the grid on a click is gone: Avalonia does that itself for a left click, as the grid is focusable.
+- The click that closes an open list or menu also goes to what was clicked (`OverlayDismissEventPassThrough`); found in the check.
+
+*Manual check (STOP — wait for user):* in both layouts: click and double-click thumbnails, scroll with the wheel, and resize the window
+part-way down a large folder (the first image shown stays on screen). Move with the arrows past the edge of the screen. Open an image,
+go on several screens' worth, and press Escape: the grid shows that image. With the focus in the folder box, click in the grid: the arrows move it.
+Open *Formats*, a combo box, *Add*, *Presets* and the *File* menu in turn, and click a thumbnail: one click closes the list, selects the
+thumbnail, and the arrows work. Clicking what opened the list closes it.
+
+---
+
 ## Critical files
 
 - `flyer_flipper/flyer_flipper.sln`

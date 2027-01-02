@@ -8,6 +8,7 @@
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="FlyerFlipper.UI.Views.ThumbnailGridView"
              x:DataType="vm:ThumbnailGridViewModel"
+             Focusable="True"
              b:ImageKeys.Grid="{Binding}">
 
   <UserControl.Styles>
@@ -40,6 +41,8 @@
 
   <Panel>
     <ScrollViewer x:Name="Scroller"
+                  b:ThumbnailScroll.Grid="{Binding}"
+                  b:WheelScroll.Sideways="True"
                   HorizontalScrollBarVisibility="{Binding HorizontalScrollBarVisibility}"
                   VerticalScrollBarVisibility="{Binding VerticalScrollBarVisibility}">
       <!--
@@ -49,7 +52,9 @@
         8 px gap at the edges is the scroll presenter's (above), outside the scrolling content.
       -->
       <!-- Each row is a panel that keeps its cells when it is reused for another row (decision 30i). -->
-      <local:ThumbnailRowsControl x:Name="Thumbnails" ItemsSource="{Binding Rows}">
+      <local:ThumbnailRowsControl x:Name="Thumbnails"
+                                  b:ImageClicks.Grid="{Binding}"
+                                  ItemsSource="{Binding Rows}">
         <local:ThumbnailRowsControl.ItemsPanel>
           <ItemsPanelTemplate>
             <VirtualizingStackPanel x:DataType="vm:ThumbnailGridViewModel"

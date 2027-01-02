@@ -29,6 +29,16 @@
     <KeyBinding Gesture="Ctrl+Shift+E" Command="{Binding ExportAllCommand}"/>
   </Window.KeyBindings>
 
+  <Window.Styles>
+    <!-- The click that closes an open list or menu also goes to what was clicked, as in other Windows programs. -->
+    <Style Selector="ComboBox /template/ Popup#PART_Popup">
+      <Setter Property="OverlayDismissEventPassThrough" Value="True"/>
+    </Style>
+    <Style Selector="Menu > MenuItem /template/ Popup#PART_Popup">
+      <Setter Property="OverlayDismissEventPassThrough" Value="True"/>
+    </Style>
+  </Window.Styles>
+
   <!--
     Root Panel so the resize grips can overlay the content. The window draws its own chrome
     (decision 20): SystemDecorations="None" means no OS frame, title bar, or resize border.

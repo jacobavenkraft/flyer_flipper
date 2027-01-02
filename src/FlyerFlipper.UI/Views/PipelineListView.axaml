@@ -92,7 +92,7 @@
         </StackPanel.Styles>
         <Button x:Name="AddButton" ToolTip.Tip="Add a step">
           <Button.Flyout>
-            <MenuFlyout Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding AddOptions}">
+            <MenuFlyout Placement="BottomEdgeAlignedLeft" OverlayDismissEventPassThrough="True" ItemsSource="{Binding AddOptions}">
               <MenuFlyout.ItemContainerTheme>
                 <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}" x:DataType="vm:AddStepOption">
                   <Setter Property="Header" Value="{Binding Name}"/>

@@ -22,7 +22,7 @@
                 Data="M0,0 L8,0 L4,5 Z"/>
     </StackPanel>
     <Button.Flyout>
-      <MenuFlyout Placement="BottomEdgeAlignedRight"/>
+      <MenuFlyout Placement="BottomEdgeAlignedRight" OverlayDismissEventPassThrough="True"/>
     </Button.Flyout>
   </Button>
 </UserControl>
