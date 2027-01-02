@@ -773,7 +773,7 @@ through the steps. Double-clicking a check box only toggles it. After Ctrl+Up, C
 
 ---
 
-### Slice 37 — Dragging steps to reorder them as a behavior (refactor; tenth of the code-behind candidates)
+### Slice 37 — Dragging steps to reorder them as a behavior (refactor; tenth of the code-behind candidates; done, approved 2027-01-01)
 
 - `UI/Behaviors/ListReorder.cs`: the attached properties `MoveCommand` and `DropMarker`, for any `ListBox`. It handles the drag, dims the
   row, places the line, and runs the command once on the drop with a `RowMove` (from, to). No drag starts while the command can't run.
