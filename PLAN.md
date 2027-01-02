@@ -709,7 +709,7 @@ Escape; with the focus in the folder box, the steps list, a drop-down (closed an
 
 ---
 
-### Slice 33 — Keys in the drop-downs, and keys by focus (fixes found in the checks)
+### Slice 33 — Keys in the drop-downs, and keys by focus (fixes found in the checks; done, approved 2027-01-01)
 
 - `UI/Behaviors/DropDownKeys.cs`: the attached property `Popup`, set in `FormatsDropDown`, gives the *Formats* list the keys of a combo
   box. While it is open, Up and Down move through the check boxes, stopping at the ends, and Escape closes it and focuses the button.
