@@ -759,6 +759,20 @@ change with the window, also after double-clicking the title bar, dragging a max
 
 ---
 
+### Slice 36 — Renaming a step in place as behaviors (refactor; ninth of the code-behind candidates)
+
+- `UI/Behaviors/InPlaceEdit.cs`: the attached properties `CommitCommand` and `CancelCommand`, for a text box shown in place of a name.
+  It takes the focus with its text selected when it appears. Enter, Tab and clicking away keep the text, and Escape drops it.
+- `UI/Behaviors/ListRows.cs`: the attached properties `DoubleClickCommand` and `KeepFocus`, for any `ListBox`. `KeepFocus` gives the
+  selected row the focus when the control that had it goes away.
+- `PipelineListView`'s code-behind keeps only the dragging, which is the next slice if the user wants it. No visible change.
+
+*Manual check (STOP — wait for user):* rename a step with F2 and with a double-click. Type a name with spaces, and use the arrows,
+Home, End, Delete and Backspace in it. Finish with Enter, Tab, Escape and by clicking elsewhere; after the first three, the arrows move
+through the steps. Double-clicking a check box only toggles it. After Ctrl+Up, Ctrl+Down, Ctrl+D and Delete, the list's keys still work.
+
+---
+
 ## Critical files
 
 - `flyer_flipper/flyer_flipper.sln`

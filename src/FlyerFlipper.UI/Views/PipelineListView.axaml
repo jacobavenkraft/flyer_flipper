@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:FlyerFlipper.UI.ViewModels"
+             xmlns:b="using:FlyerFlipper.UI.Behaviors"
              x:Class="FlyerFlipper.UI.Views.PipelineListView"
              x:DataType="vm:PipelineListViewModel">
 
@@ -21,7 +22,9 @@
                  MinWidth="160"
                  ItemsSource="{Binding Items}"
                  SelectedIndex="{Binding SelectedIndex}"
-                 SelectionMode="Single,AlwaysSelected">
+                 SelectionMode="Single,AlwaysSelected"
+                 b:ListRows.DoubleClickCommand="{Binding RenameSelectedCommand}"
+                 b:ListRows.KeepFocus="True">
           <ListBox.KeyBindings>
             <KeyBinding Gesture="Space" Command="{Binding ToggleSelectedCommand}"/>
             <KeyBinding Gesture="Ctrl+Up" Command="{Binding MoveUpCommand}"/>
@@ -53,13 +56,12 @@
                 <Panel>
                   <TextBlock Text="{Binding Name}" VerticalAlignment="Center" FontSize="14"
                              IsVisible="{Binding !IsEditing}"/>
-                  <!-- Enter keeps the name, Escape drops it, clicking away keeps it (code-behind). -->
+                  <!-- Enter keeps the name, Escape drops it, clicking away keeps it. -->
                   <TextBox Classes="rename"
                            Text="{Binding EditName}"
                            IsVisible="{Binding IsEditing}"
-                           PropertyChanged="OnRenameBoxPropertyChanged"
-                           KeyDown="OnRenameBoxKeyDown"
-                           LostFocus="OnRenameBoxLostFocus"/>
+                           b:InPlaceEdit.CommitCommand="{Binding CommitRenameCommand}"
+                           b:InPlaceEdit.CancelCommand="{Binding CancelRenameCommand}"/>
                 </Panel>
               </DockPanel>
             </DataTemplate>

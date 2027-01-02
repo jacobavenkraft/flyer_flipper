@@ -63,6 +63,7 @@ public sealed partial class PipelineStepItem : ObservableObject, IDisposable
     }
 
     /// <summary>Gives the step the typed name; blank, or the type's own name, goes back to the type's name.</summary>
+    [RelayCommand]
     public void CommitRename()
     {
         if (!IsEditing)
@@ -75,6 +76,7 @@ public sealed partial class PipelineStepItem : ObservableObject, IDisposable
     }
 
     /// <summary>Hides the edit box, keeping the name as it was.</summary>
+    [RelayCommand]
     public void CancelRename() => IsEditing = false;
 
     partial void OnIsEditingChanged(bool value) => _editingChanged?.Invoke();
