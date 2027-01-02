@@ -729,7 +729,7 @@ the steps and through their settings, and reaches *Presets* last.
 
 ---
 
-### Slice 34 — The thumbnail grid's behaviors (refactor; last of the code-behind candidates; done, approved 2027-01-01)
+### Slice 34 — The thumbnail grid's behaviors (refactor; seventh of the code-behind candidates; done, approved 2027-01-01)
 
 - `ThumbnailGridView`'s code-behind keeps only its constructor. Its parts are now attached properties in `UI/Behaviors`:
   - `ImageClicks.Grid`: a click on a thumbnail selects it, and a double-click opens it.
@@ -743,6 +743,19 @@ part-way down a large folder (the first image shown stays on screen). Move with 
 go on several screens' worth, and press Escape: the grid shows that image. With the focus in the folder box, click in the grid: the arrows move it.
 Open *Formats*, a combo box, *Add*, *Presets* and the *File* menu in turn, and click a thumbnail: one click closes the list, selects the
 thumbnail, and the arrows work. Clicking what opened the list closes it.
+
+---
+
+### Slice 35 — The title bar's buttons as a behavior (refactor; eighth of the code-behind candidates)
+
+- `UI/Behaviors/WindowButton.cs`: the attached property `Action` (`Minimize`, `ToggleMaximized` or `Close`) makes a button do that to
+  its window. `CaptionBar`'s code-behind keeps only its constructor; no visible change.
+- The title is a binding to the window's. The maximize button's icon and tooltip are styles, switched by one bound class, `enlarged`.
+- Still to do (user's choice): `PipelineListView`, in two slices: renaming a step in place, then dragging steps to reorder them.
+  `PresetsButton` builds a menu in code-behind, which would be a different kind of cleanup.
+
+*Manual check (STOP — wait for user):* minimize, maximize, restore and close with the buttons. The maximize button's icon and tooltip
+change with the window, also after double-clicking the title bar, dragging a maximized window loose, and Win+Up / Win+Down.
 
 ---
 

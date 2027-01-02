@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:b="using:FlyerFlipper.UI.Behaviors"
+             xmlns:chrome="using:FlyerFlipper.UI.Chrome"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d"
@@ -35,6 +36,22 @@
     <Style Selector="Button.close:pointerover Path">
       <Setter Property="Stroke" Value="White"/>
     </Style>
+    <!-- The maximize button restores down a window that is maximized or full-screen. -->
+    <Style Selector="Button#MaximizeButton">
+      <Setter Property="ToolTip.Tip" Value="Maximize"/>
+    </Style>
+    <Style Selector="Button#MaximizeButton.enlarged">
+      <Setter Property="ToolTip.Tip" Value="Restore Down"/>
+    </Style>
+    <Style Selector="Path#RestoreGlyph">
+      <Setter Property="IsVisible" Value="False"/>
+    </Style>
+    <Style Selector="Button.enlarged Path#RestoreGlyph">
+      <Setter Property="IsVisible" Value="True"/>
+    </Style>
+    <Style Selector="Button.enlarged Path#MaximizeGlyph">
+      <Setter Property="IsVisible" Value="False"/>
+    </Style>
     <!-- An inactive window dims its caption, the way a native one does. -->
     <Style Selector="Border#Root">
       <Setter Property="Background" Value="{DynamicResource SystemChromeLowColor}"/>
@@ -57,6 +74,7 @@
 
       <TextBlock x:Name="TitleText"
                  Grid.Column="1"
+                 Text="{Binding $parent[Window].Title}"
                  Margin="10,0,0,0"
                  VerticalAlignment="Center"
                  FontSize="12"
@@ -64,19 +82,20 @@
                  Foreground="{DynamicResource SystemBaseHighColor}"/>
 
       <StackPanel Grid.Column="2" Orientation="Horizontal">
-        <Button x:Name="MinimizeButton" Classes="caption" Click="OnMinimize" ToolTip.Tip="Minimize">
+        <Button x:Name="MinimizeButton" Classes="caption" b:WindowButton.Action="Minimize" ToolTip.Tip="Minimize">
           <Path Data="M 0,0 H 10"/>
         </Button>
 
-        <Button x:Name="MaximizeButton" Classes="caption" Click="OnToggleMaximize">
+        <Button x:Name="MaximizeButton" Classes="caption" b:WindowButton.Action="ToggleMaximized"
+                Classes.enlarged="{Binding $parent[Window].WindowState, Converter={x:Static chrome:WindowChromeConverters.IsEnlarged}}">
           <Panel>
-            <!-- Maximize: one square. Restore: two, offset. Swapped in code-behind on WindowState. -->
+            <!-- Maximize: one square. Restore: two, offset. The styles above show one of them. -->
             <Path x:Name="MaximizeGlyph" Data="M 0,0 H 10 V 10 H 0 Z"/>
-            <Path x:Name="RestoreGlyph" IsVisible="False" Data="M 0,2.5 H 7.5 V 10 H 0 Z M 2.5,2.5 V 0 H 10 V 7.5 H 7.5"/>
+            <Path x:Name="RestoreGlyph" Data="M 0,2.5 H 7.5 V 10 H 0 Z M 2.5,2.5 V 0 H 10 V 7.5 H 7.5"/>
           </Panel>
         </Button>
 
-        <Button x:Name="CloseButton" Classes="caption close" Click="OnClose" ToolTip.Tip="Close">
+        <Button x:Name="CloseButton" Classes="caption close" b:WindowButton.Action="Close" ToolTip.Tip="Close">
           <Path Data="M 0,0 L 10,10 M 10,0 L 0,10"/>
         </Button>
       </StackPanel>

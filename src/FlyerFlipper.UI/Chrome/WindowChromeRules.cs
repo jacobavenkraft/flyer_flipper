@@ -7,6 +7,9 @@ namespace FlyerFlipper.UI.Chrome;
 /// </summary>
 public static class WindowChromeRules
 {
+    /// <summary>Whether the window is maximized or full-screen, so that its maximize button restores it down instead.</summary>
+    public static bool IsEnlarged(WindowState current) => current is WindowState.Maximized or WindowState.FullScreen;
+
     /// <summary>
     /// The state the maximize/restore button — or a double-click on the title bar — should move the window to.
     /// </summary>
@@ -15,7 +18,7 @@ public static class WindowChromeRules
     /// to maximized, matching what the OS title bar does when a minimized window is re-activated and toggled.
     /// </remarks>
     public static WindowState ToggleMaximized(WindowState current)
-        => current is WindowState.Maximized or WindowState.FullScreen
+        => IsEnlarged(current)
             ? WindowState.Normal
             : WindowState.Maximized;
 
@@ -24,7 +27,7 @@ public static class WindowChromeRules
     /// along its edges would let the user resize it without first restoring it down.
     /// </summary>
     public static bool ShowsResizeGrips(WindowState current, bool canResize)
-        => canResize && current is not (WindowState.Maximized or WindowState.FullScreen);
+        => canResize && !IsEnlarged(current);
 
     /// <summary>
     /// Whether dragging the title bar should start an OS move. Where the OS restores a maximized window as it is
