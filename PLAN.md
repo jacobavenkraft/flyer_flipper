@@ -729,7 +729,7 @@ the steps and through their settings, and reaches *Presets* last.
 
 ---
 
-### Slice 34 — The thumbnail grid's behaviors (refactor; last of the code-behind candidates)
+### Slice 34 — The thumbnail grid's behaviors (refactor; last of the code-behind candidates; done, approved 2027-01-01)
 
 - `ThumbnailGridView`'s code-behind keeps only its constructor. Its parts are now attached properties in `UI/Behaviors`:
   - `ImageClicks.Grid`: a click on a thumbnail selects it, and a double-click opens it.
