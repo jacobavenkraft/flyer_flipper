@@ -133,22 +133,26 @@
             <TextBlock x:Name="ImagesHeading" DockPanel.Dock="Top" Classes="sectionHeading" Text="IMAGES"/>
             <views:ImageSourceView DockPanel.Dock="Top" DataContext="{Binding ImageSource}"/>
 
-            <StackPanel x:Name="PipelineHeader" DockPanel.Dock="Top">
-              <!--
-                The Presets button shares the heading's line and adds no height (decision 32i). 4 px of the gap
-                above the heading and 5 px of the gap below move inside the line, as the heading's margin; the
-                button, laid over the heading on the right, stretches to the line's height, so it is centred on
-                the text (to half a pixel). Gaps as before: 12 px from the divider, 6 px to the list.
-              -->
-              <Border x:Name="SectionDivider" Height="1" Margin="0,12,0,8"
-                      Background="{DynamicResource SystemChromeDisabledLowColor}"/>
-              <Panel x:Name="PipelineHeadingLine" Margin="0,0,0,1">
-                <TextBlock x:Name="PipelineHeading" Classes="sectionHeading" Text="PROCESSING STEPS"
-                           Margin="0,4,0,5" HorizontalAlignment="Left" VerticalAlignment="Top"/>
-                <views:PresetsButton HorizontalAlignment="Right" DataContext="{Binding Presets}"/>
-              </Panel>
-            </StackPanel>
-            <views:PipelineListView DataContext="{Binding PipelineList}"/>
+            <!-- The steps come before their heading line here so that Tab reaches the Presets button last. -->
+            <Grid RowDefinitions="Auto,*">
+              <views:PipelineListView Grid.Row="1" DataContext="{Binding PipelineList}"/>
+
+              <StackPanel x:Name="PipelineHeader" Grid.Row="0">
+                <!--
+                  The Presets button shares the heading's line and adds no height (decision 32i). 4 px of the gap
+                  above the heading and 5 px of the gap below move inside the line, as the heading's margin; the
+                  button, laid over the heading on the right, stretches to the line's height, so it is centred on
+                  the text (to half a pixel). Gaps as before: 12 px from the divider, 6 px to the list.
+                -->
+                <Border x:Name="SectionDivider" Height="1" Margin="0,12,0,8"
+                        Background="{DynamicResource SystemChromeDisabledLowColor}"/>
+                <Panel x:Name="PipelineHeadingLine" Margin="0,0,0,1">
+                  <TextBlock x:Name="PipelineHeading" Classes="sectionHeading" Text="PROCESSING STEPS"
+                             Margin="0,4,0,5" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+                  <views:PresetsButton HorizontalAlignment="Right" DataContext="{Binding Presets}"/>
+                </Panel>
+              </StackPanel>
+            </Grid>
           </DockPanel>
         </Border>
       </views:SplitLayout.Pane>

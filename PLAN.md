@@ -724,7 +724,8 @@ Escape; with the focus in the folder box, the steps list, a drop-down (closed an
 grid's selection stays put. In single view, Left, Right and Escape work at once, and
 Alt+F opens the menu; with the focus on a title bar button, *Formats* or a combo box, they leave the images alone.
 In the grid, Alt+F, Escape, Escape: the arrows move the grid again. Choose *Export All Images…* from the menu:
-Tab and Shift+Tab stay in the dialog, Escape closes it, and the arrows move the grid again.
+Tab and Shift+Tab stay in the dialog, Escape closes it, and the arrows move the grid again. Tab from *Names* goes to
+the steps and through their settings, and reaches *Presets* last.
 
 ---
 
