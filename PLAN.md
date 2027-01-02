@@ -759,7 +759,7 @@ change with the window, also after double-clicking the title bar, dragging a max
 
 ---
 
-### Slice 36 — Renaming a step in place as behaviors (refactor; ninth of the code-behind candidates)
+### Slice 36 — Renaming a step in place as behaviors (refactor; ninth of the code-behind candidates; done, approved 2027-01-01)
 
 - `UI/Behaviors/InPlaceEdit.cs`: the attached properties `CommitCommand` and `CancelCommand`, for a text box shown in place of a name.
   It takes the focus with its text selected when it appears. Enter, Tab and clicking away keep the text, and Escape drops it.
