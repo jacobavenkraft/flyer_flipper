@@ -70,7 +70,7 @@ publish clean.
 **Slice 35 (the title bar's buttons as a behavior, a refactor): DONE — approved by the user 2027-01-01 (commit `c94289e`).** Suite at **1216/1216** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 35 section at the end.
 **Slice 36 (renaming a step in place as behaviors, a refactor): DONE — approved by the user 2027-01-01 (commit `190aee0`).** Suite at **1232/1232** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 36 section at the end.
 **Slice 37 (dragging steps to reorder them as a behavior, a refactor): DONE — approved by the user 2027-01-01 (commit `3c032e2`).** Suite at **1239/1239** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 37 section at the end.
-**Slice 38 (the Presets menu without code-behind, a refactor): BUILT 2027-01-02, waiting for the user's check; not committed.** Suite at **1244/1244** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 38 section at the end.
+**Slice 38 (the Presets menu without code-behind, a refactor): DONE — approved by the user 2027-01-02 (commit `0afd552`).** Suite at **1244/1244** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 38 section at the end. Nothing is in progress; the next piece of work is the user's choice.
 **Old open items closed (user, 2026-12-19)** — every leftover unticked box from Slices 7–13 is ticked, each with its reason. One change came out of it, **approved by the user 2026-12-26**: the main window is no longer hidden while its position is restored **on Windows** (`WindowPlacementTracker`: `hideWhileRestoring` = `!OperatingSystem.IsWindows()`). Windows honours the pre-show position, so the ~150 ms hide only delayed the window; Linux keeps it, and the user confirmed the Linux startup jump is gone. The restore check still runs everywhere. Dialogs were already shown at once on Windows. Suite **841/841** on Windows and WSL. *Manual check:* on Windows the window appears at once in its saved place (and maximized when saved so), with no blank moment.
 **Raised once the Slice 18 series was finished (user, 2026-12-12) — both settled:** thumbnails by the 2026-12-13 investigation (as designed; cap settable in `settings.json`), export by Slice 19 (parallel Export All). See PLAN.md "After Slice 18":
 1. **Thumbnails processed far beyond what is visible.** At startup, and again every time the processors change, 1800+ thumbnails seem to be processed, though the grid is virtualized. Expected: only the visible page, plus perhaps a page or two above and below.
@@ -2938,7 +2938,7 @@ PLAN.md decision 37 has the modes and limits; its Slice 25 section has the manua
 - `PipelineDragUiTests` also covers dropping at the bottom, the right button, dragging in the rename box, and both bugs.
   `ListReorderTests` covers a plain list with no line.
 
-## Slice 38 — The Presets menu without code-behind (BUILT 2027-01-02, waiting for the user's check)
+## Slice 38 — The Presets menu without code-behind (APPROVED 2027-01-02)
 
 - `PresetsButton`'s code-behind (116 lines) is now only the constructor. `PresetsViewModel.MenuItems` holds `MenuEntry` records, and a
   `ControlTheme` in the XAML makes them menu items, as the *Add* menu does. Names from the user are `PlainText`, so an underscore

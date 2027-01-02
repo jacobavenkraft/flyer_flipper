@@ -789,7 +789,7 @@ double-click to rename work as before.
 
 ---
 
-### Slice 38 — The Presets menu without code-behind (refactor; last of the big code-behind candidates)
+### Slice 38 — The Presets menu without code-behind (refactor; last of the big code-behind candidates; done, approved 2027-01-02)
 
 - `PresetsViewModel.MenuItems` says what is in the menu, as `MenuEntry` records, and `PresetsButton.axaml` says how they look.
   `PresetsButton`'s code-behind keeps only its constructor.
