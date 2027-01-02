@@ -75,6 +75,7 @@ public sealed class ChoiceDialogWindow : Window
             if (i == 0)
             {
                 button.Classes.Add("accent");
+                ViewFocus.SetWhen(button, true); // otherwise the keyboard can stay with the window behind
             }
 
             button.Click += (_, _) => Close(index);

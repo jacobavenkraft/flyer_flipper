@@ -101,6 +101,7 @@ public class MainWindowKeyboardTests
         var window = app.ShowWindow();
         await app.LoadFolderAsync(3);
         app.Viewport.ShowSingle(1);
+        Dispatcher.UIThread.RunJobs();
         var textBox = window.GetVisualDescendants().OfType<TextBox>().Single(t => t.Name == "FolderPathInput");
         textBox.Focus();
         textBox.CaretIndex = 3;
@@ -113,18 +114,19 @@ public class MainWindowKeyboardTests
     }
 
     [AvaloniaFact]
-    public async Task Arrows_Navigate_WhenLoadButtonHasFocus()
+    public async Task Arrows_DoNotNavigate_WhenLoadButtonHasFocus()
     {
         using var app = new AppHarness();
         var window = app.ShowWindow();
         await app.LoadFolderAsync(3);
         app.Viewport.ShowSingle(0);
+        Dispatcher.UIThread.RunJobs();
         var loadButton = window.GetVisualDescendants().OfType<Button>().Single(b => Equals(b.Content, "Load"));
         loadButton.Focus();
         Dispatcher.UIThread.RunJobs();
 
         Press(window, PhysicalKey.ArrowRight);
 
-        Assert.Equal(1, app.Viewport.CurrentIndex);
+        Assert.Equal(0, app.Viewport.CurrentIndex);
     }
 }

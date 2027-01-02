@@ -3,7 +3,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.LogicalTree;
 using Avalonia.VisualTree;
 
 namespace FlyerFlipper.UI.Behaviors;
@@ -24,10 +23,6 @@ public static class DropDownKeys
     public static Popup? GetPopup(Control control) => control.GetValue(PopupProperty);
 
     public static void SetPopup(Control control, Popup? value) => control.SetValue(PopupProperty, value);
-
-    /// <summary>The popup of the home-made drop-down that the source is in, be it in its button or its open list.</summary>
-    internal static Popup? FindPopup(object? source)
-        => (source as ILogical)?.GetSelfAndLogicalAncestors().OfType<Control>().Select(GetPopup).FirstOrDefault(p => p is not null);
 
     private static void OnPopupChanged(Control control, AvaloniaPropertyChangedEventArgs<Popup?> e)
     {

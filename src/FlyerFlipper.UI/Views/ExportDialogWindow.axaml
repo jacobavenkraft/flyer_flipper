@@ -39,6 +39,7 @@
           <TextBlock Text="Export to folder"/>
           <Grid ColumnDefinitions="*,Auto">
             <TextBox x:Name="OutputFolderInput"
+                     b:ViewFocus.When="True"
                      Text="{Binding OutputFolder}"
                      Watermark="Choose a folder other than the image folder"/>
             <Button x:Name="BrowseOutputButton"

@@ -11,7 +11,7 @@
         mc:Ignorable="d"
         x:Class="FlyerFlipper.UI.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
-        b:ImageKeys.ViewModel="{Binding}"
+        b:MenuFocus.ReturnsOnClose="True"
         Title="Flyer Flipper"
         Width="1000" Height="700"
         MinWidth="600" MinHeight="400"
@@ -20,7 +20,7 @@
 
   <!--
     MenuItem.InputGesture only displays the shortcut; these bindings make the keys work.
-    The keys for moving through the images come from ImageKeys: they must leave some focused controls alone.
+    The keys for moving through the images are the two views' own (ImageKeys), and work while the view has the focus.
   -->
   <Window.KeyBindings>
     <KeyBinding Gesture="Ctrl+Shift+O" Command="{Binding ToggleOrientationCommand}"/>
@@ -157,10 +157,12 @@
       <views:SplitLayout.Content>
         <Panel Background="{DynamicResource SystemChromeMediumLowColor}">
           <Panel IsVisible="{Binding IsGridMode}">
-            <views:ThumbnailGridView DataContext="{Binding ThumbnailGrid}"/>
+            <views:ThumbnailGridView DataContext="{Binding ThumbnailGrid}"
+                                     b:ViewFocus.When="{Binding $parent[Panel].IsVisible}"/>
           </Panel>
           <Panel IsVisible="{Binding IsSingleMode}">
-            <views:SingleImageView DataContext="{Binding SingleImage}"/>
+            <views:SingleImageView DataContext="{Binding SingleImage}"
+                                   b:ViewFocus.When="{Binding $parent[Panel].IsVisible}"/>
           </Panel>
 
           <!-- Save status (decision 28f): "Saving…", "Saved name", or an error that stays until dismissed. -->

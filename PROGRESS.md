@@ -1,6 +1,6 @@
 # Flyer Flipper — Progress log
 
-Last updated: 2026-12-29
+Last updated: 2027-01-01
 
 This is a session-resume checkpoint. Read this first (then `PLAN.md`) to pick up where we left off.
 
@@ -65,7 +65,7 @@ publish clean.
 **Slice 30 (the resize grips' behavior, a refactor): DONE — approved by the user 2026-12-29 (commit `22f3446`).** Suite at **1162/1162** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 30 section at the end.
 **Slice 31 (closing the Export dialog from its view model, a refactor): DONE — approved by the user 2026-12-29 (commit `018c49f`).** Suite at **1165/1165** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 31 section at the end.
 **Slice 32 (the image keys as a behavior, a refactor): DONE — approved by the user 2026-12-29 (commit `0f04bb7`).** Suite at **1174/1174** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 32 section at the end.
-**Slice 33 (keys in the drop-downs): BUILT 2026-12-29, waiting for the user's check; not committed.** Suite at **1181/1181** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 33 section at the end.
+**Slice 33 (keys in the drop-downs, and keys by focus): BUILT 2027-01-01, waiting for the user's check; partly committed (`8269dc0`).** Suite at **1189/1189** on Windows and Linux (WSL); win-x64 AOT publish clean. See the Slice 33 section at the end.
 **Old open items closed (user, 2026-12-19)** — every leftover unticked box from Slices 7–13 is ticked, each with its reason. One change came out of it, **approved by the user 2026-12-26**: the main window is no longer hidden while its position is restored **on Windows** (`WindowPlacementTracker`: `hideWhileRestoring` = `!OperatingSystem.IsWindows()`). Windows honours the pre-show position, so the ~150 ms hide only delayed the window; Linux keeps it, and the user confirmed the Linux startup jump is gone. The restore check still runs everywhere. Dialogs were already shown at once on Windows. Suite **841/841** on Windows and WSL. *Manual check:* on Windows the window appears at once in its saved place (and maximized when saved so), with no blank moment.
 **Raised once the Slice 18 series was finished (user, 2026-12-12) — both settled:** thumbnails by the 2026-12-13 investigation (as designed; cap settable in `settings.json`), export by Slice 19 (parallel Export All). See PLAN.md "After Slice 18":
 1. **Thumbnails processed far beyond what is visible.** At startup, and again every time the processors change, 1800+ thumbnails seem to be processed, though the grid is virtualized. Expected: only the visible page, plus perhaps a page or two above and below.
@@ -2865,12 +2865,21 @@ PLAN.md decision 37 has the modes and limits; its Slice 25 section has the manua
   and leaves the list open.
 - **`DialogPositioner` stays as it is (user, 2026-12-29):** one shared class already, so a behavior would only move the calls.
 
-## Slice 33 — Keys in the drop-downs (BUILT 2026-12-29, waiting for the user's check)
+## Slice 33 — Keys in the drop-downs, and keys by focus (BUILT 2027-01-01, waiting for the user's check)
 
-- Fixes the two things Slice 32 left for later. Before it, the keyboard couldn't get into the open *Formats* list at all: Tab went on
-  to the Names box, and Escape didn't close it.
-- `DropDownKeys.Popup` goes on an element around both the button and the popup. Keys pressed in the popup bubble on to its logical
-  parents, so one handler sees both.
-- Opening leaves the focus on the button, so nothing looks different for the mouse and Space still closes the list; the first Down
-  goes to the first format.
-- **Not changed:** in single view, Escape in an open menu (*File*) also goes back to the grid and leaves the menu open.
+- Part of it was committed early (`8269dc0`): `DropDownKeys` for *Formats*, whose open list the keyboard couldn't get into before.
+  Opening leaves the focus on the button, so Space still closes the list; the first Down goes to the first format.
+- **The image keys now go by the focus (user, 2027-01-01; decision 34d amended).** The window-wide handler had to know every control
+  that wanted the keys, and kept missing some: open lists, *Formats*, menus, the title bar buttons. Now each view has its own keys
+  and nothing else is affected, so **don't add exceptions to `ImageKeys`; look at what has the focus.**
+- **Something must have the focus for this to work.** Before, nothing did after startup, in single view or back from it, so Shift+Tab did
+  nothing and Alt+F didn't open the menu. `ViewFocus.When` gives the shown view the focus.
+- **`MenuFocus.ReturnsOnClose`:** Avalonia leaves the focus on *File* when the menu bar closes, so the arrows opened it again. The focus
+  now goes back to where it was.
+- Both wait while a dialog is open (`WindowActivity`).
+- **Dialogs take the focus as they open (found by the user, 2027-01-01).** Opened from the menu, *Export All Images* left the focus in the
+  main window, so Tab moved it there and Escape did nothing; Slice 32 did this too. As the menu closes, Avalonia gives the focus back to the
+  main window, and the dialog never took it. *Export* (folder box) and the question dialog (first button) now use `ViewFocus.When`;
+  *Save preset* already focused its own box. Checked in the real app on Windows; `DialogFocusTests` covers all three.
+- Consequence: in single view, Escape goes back to the grid only from the view, no longer from e.g. the folder box.
+- `ImageKeysTests` tabs through every control in the window and checks that the image keys do nothing from any of them.

@@ -3,12 +3,20 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:vm="using:FlyerFlipper.UI.ViewModels"
+             xmlns:b="using:FlyerFlipper.UI.Behaviors"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="FlyerFlipper.UI.Views.SingleImageView"
-             x:DataType="vm:SingleImageViewModel">
+             x:DataType="vm:SingleImageViewModel"
+             Focusable="True"
+             b:ImageKeys.SingleImage="{Binding}">
 
   <UserControl.Styles>
+    <!--
+      Mouse only: the view keeps the focus, and with it the keys that do the same. A focused chevron would also take
+      the focus away with it when it hides at the first or last image.
+    -->
     <Style Selector="Button.overlay">
+      <Setter Property="Focusable" Value="False"/>
       <Setter Property="Background" Value="#80000000"/>
       <Setter Property="Foreground" Value="White"/>
       <Setter Property="Padding" Value="0"/>
